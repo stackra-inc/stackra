@@ -7,8 +7,10 @@
  *          `?hmac=`, Tamara sends `?tamaraToken=`).
  * Boundary: pure. Written only for a service with an Integration that declares `webhooks` (its own or a hosted
  *           package's). The receiver verifies before anything is parsed; an unknown path answers 404 and a received
- *           event 202. The wiring binds the controller; `emitEncoreApi` writes its raw Encore adapters, one
- *           per Integration path (STA-1955).
+ *           event 202. The controller's constructor calls `WebhookReceiver.assertRouted` with every Integration it
+ *           routes, so one with no registered webhook event fails the boot rather than each delivery (STA-3960). The
+ *           wiring binds the controller; `emitEncoreApi` writes its raw Encore adapters, one per Integration path
+ *           (STA-1955).
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 15 and 16); ADR 0224 as amended (one inbound route, raw body); ADR 0294
  *                     (decision 16: a raw endpoint is a Controller).
@@ -61,10 +63,14 @@ export function emitWebhooks(ir: MemberIR): string | undefined {
     "  /** Verifies, routes and writes each delivery. */",
     "  private readonly receiver: WebhookReceiver;",
     "",
-    "  /** @param receiver - the webhook receiver. */",
+    "  /**",
+    "   * @param receiver - the webhook receiver.",
+    "   * @throws TypeError at boot when an Integration of a path has no registered webhook event.",
+    "   */",
     "  constructor(receiver: WebhookReceiver) {",
     "    super();",
     "    this.receiver = receiver;",
+    "    receiver.assertRouted(Object.values(INTEGRATIONS));",
     "  }",
     "",
     "  /** Hands one delivery to the receiver with its raw body and decoded query; 202 once written, 404 for a path nobody owns. */",

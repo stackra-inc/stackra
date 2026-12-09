@@ -9,18 +9,22 @@
  *          `aes_gcm_body` Integration (a regional gateway scheme, STA-1357) is parsed from its plaintext and
  *          keyed by the payload's numeric id; a `keyed_field_digest` Integration whose recipe reads a form-encoded body
  *          routes, keys and creates its event from the percent-decoded form fields, and a form body that fails
- *          verification is refused; an unknown event type is dropped; an unknown Integration, a connection URL of a platform-only
- *          Integration and a bad signature are refused before anything is written.
+ *          verification is refused; an unknown event type is dropped, counted and logged; a connection URL of a
+ *          platform-only Integration and a bad signature are refused before anything is written, the signature counted
+ *          and logged without the body; a verified body that is not JSON is refused as `WebhookPayloadInvalidError`
+ *          (400, the parse error its cause) and counted; an Integration with no registered webhook event fails
+ *          `assertRouted` at boot and, should a route skip that check, is answered 404 and counted (STA-3960).
  * Boundary: test only; the connection store, the outbox and the clock are in-test fakes, the secret store a map of test
  *           values, and Web Crypto runs for real.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0308 (rules 15, 16 and 20); ADR 0078 (decision 4); stackra-223 (`tolerance`).
+ * Governing contract: ADR 0022; ADR 0308 (rules 15, 16 and 20); ADR 0078 (decision 4); stackra-223 (`tolerance`);
+ *                     STA-3960.
  */
 import { Secret } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import type { Clock } from "@stackra/contracts";
+import type { Clock, Logger, Metrics } from "@stackra/contracts";
 import { Duration } from "@stackra/contracts";
-import { NotFoundError } from "@stackra/errors";
+import { ErrorKind, NotFoundError } from "@stackra/errors";
 import { WebhookEvent } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
 import {
@@ -40,6 +44,7 @@ import { vi } from "vitest";
 import { z } from "zod";
 
 import { SignatureScheme } from "#core/enums/signature-scheme.enum";
+import { WebhookPayloadInvalidError } from "#core/errors/webhook-payload-invalid.error";
 import { registerWebhookEvents } from "#core/functions/register-webhook-events.function";
 import { signWebhook } from "#core/functions/sign-webhook.function";
 import { WebhookReceiver } from "#core/services/webhook-receiver.service";
@@ -326,7 +331,10 @@ class TestSecretStore extends SecretStore {
   }
 }
 
-/** A receiver over fakes: one stored connection with its own secret, a recording outbox and a frozen clock. */
+/**
+ * A receiver over fakes: one stored connection with its own secret, a recording outbox, a frozen clock, and a
+ * recording logger and metrics.
+ */
 function setup() {
   const connections = {
     byId: vi.fn(async (_type: unknown, id: string) => {
@@ -336,13 +344,29 @@ function setup() {
   };
   const outbox = { write: vi.fn<EventOutbox["write"]>(async () => undefined) };
   const clock = { now: () => SENT };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const metrics = { counter: vi.fn(), histogram: vi.fn(), gauge: vi.fn() };
   const receiver = new WebhookReceiver(
     connections as unknown as ConnectionStore,
     new TestSecretStore(),
     outbox as unknown as EventOutbox,
     clock as unknown as Clock,
+    logger as unknown as Logger,
+    metrics as unknown as Metrics,
   );
-  return { receiver, connections, outbox };
+  return { receiver, connections, outbox, logger, metrics };
+}
+
+/** An Integration that declares webhooks but that no `registerWebhookEvents` row routes. */
+class SilentIntegration extends Integration({
+  provider: "silent",
+  category: IntegrationCategory.Other,
+  levels: [],
+  auth: { type: AuthType.None },
+  webhooks: WEBHOOKS,
+}) {
+  @Secret("SILENT_WEBHOOK_SECRET")
+  webhookSecret!: string;
 }
 
 /** The bytes of a hex text. */
@@ -686,19 +710,98 @@ describe(WebhookReceiver, () => {
     ]);
   });
 
-  it("refuses an Integration with no registered webhook event", async () => {
-    class SilentIntegration extends Integration({
-      provider: "silent",
-      category: IntegrationCategory.Other,
-      levels: [],
-      auth: { type: AuthType.None },
-    }) {}
+  /** The 500 a provider retried forever: a verified body that is not JSON threw a raw SyntaxError. */
+  it("refuses a verified body that is not JSON as a 400 that is never retried, and counts it", async () => {
+    const { receiver, outbox, logger, metrics } = setup();
+    const body = '{"event": {"name": "mail.arrived"';
+    const headers = await signWebhook({ id: "msg_bad", timestamp: SENT, body }, [PLATFORM_SECRET]);
+    const refused = await receiver
+      .receive({ integration: InboxIntegration, headers: { ...headers }, body })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    expect(refused).toBeInstanceOf(WebhookPayloadInvalidError);
+    const error = refused as WebhookPayloadInvalidError;
+    expect(error.kind).toBe(ErrorKind.Validation);
+    expect(error.retryable).toBe(false);
+    expect(error.cause).toBeInstanceOf(SyntaxError);
+    expect(error.message).not.toContain("mail.arrived");
+    expect(outbox.write).not.toHaveBeenCalled();
+    expect(metrics.counter).toHaveBeenCalledWith("webhooks.payload.invalid", 1, {
+      provider: "inbox",
+    });
+    expect(logger.warn).toHaveBeenCalledWith("webhooks.payload_invalid", { provider: "inbox" });
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain("mail.arrived");
+  });
+
+  it("counts and logs a failed signature without the body", async () => {
+    const { receiver, logger, metrics } = setup();
+    const { headers } = await delivery("mail.arrived", PLATFORM_SECRET);
+    const body = JSON.stringify({ event: { name: "mail.arrived" }, mailId: "mail_secret_body" });
+    await expect(
+      receiver.receive({
+        integration: InboxIntegration,
+        connectionId: CONNECTION_ID,
+        headers,
+        body,
+      }),
+    ).rejects.toBeInstanceOf(InvalidSignatureError);
+    expect(metrics.counter).toHaveBeenCalledWith("webhooks.signature.failed", 1, {
+      provider: "inbox",
+    });
+    expect(logger.info).toHaveBeenCalledWith("webhooks.signature_failed", {
+      provider: "inbox",
+      connectionId: CONNECTION_ID,
+    });
+    const logged = JSON.stringify([logger.info.mock.calls, metrics.counter.mock.calls]);
+    expect(logged).not.toContain("mail_secret_body");
+    expect(logged).not.toContain(PLATFORM_SECRET);
+    expect(logged).not.toContain(CONNECTION_SECRET);
+  });
+
+  it("counts an unrouted event type by provider and logs its type", async () => {
+    const { receiver, logger, metrics } = setup();
+    await expect(
+      receiver.receive({
+        integration: InboxIntegration,
+        ...(await delivery("mail.deleted", PLATFORM_SECRET)),
+      }),
+    ).resolves.toBeUndefined();
+    expect(metrics.counter).toHaveBeenCalledWith("webhooks.event.unrouted", 1, {
+      provider: "inbox",
+    });
+    expect(logger.info).toHaveBeenCalledWith("webhooks.event_unrouted", {
+      provider: "inbox",
+      eventType: "mail.deleted",
+    });
+  });
+
+  it("refuses at boot an Integration the route names that no row registers", () => {
     const { receiver } = setup();
+    expect(() => receiver.assertRouted([InboxIntegration, StatusIntegration])).not.toThrow();
+    expect(() => receiver.assertRouted([InboxIntegration, SilentIntegration])).toThrow(
+      new TypeError(
+        "SilentIntegration has no registered webhook event: gen's entry calls registerWebhookEvents",
+      ),
+    );
+  });
+
+  it("answers 404, never a 500, for an unregistered Integration that skipped the boot check", async () => {
+    const { receiver, outbox, logger, metrics } = setup();
     await expect(
       receiver.receive({
         integration: SilentIntegration,
         ...(await delivery("mail.arrived", PLATFORM_SECRET)),
       }),
-    ).rejects.toThrow("SilentIntegration has no registered webhook event");
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(outbox.write).not.toHaveBeenCalled();
+    expect(metrics.counter).toHaveBeenCalledWith("webhooks.route.missing", 1, {
+      provider: "silent",
+    });
+    expect(logger.error).toHaveBeenCalledWith("webhooks.route_missing", {
+      provider: "silent",
+      integration: "SilentIntegration",
+    });
   });
 });

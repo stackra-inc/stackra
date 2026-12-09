@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/webhooks (`SignatureScheme` for the template, the Standard
- *          Webhooks signer and verifier, one delivery attempt and its body (`attemptWebhook`, `webhookBody`), the data-driven HMAC verifier, the inbound registration and receiver, the `http` sender and the delivery
+ *          Webhooks signer and verifier, one delivery attempt and its body (`attemptWebhook`, `webhookBody`), the data-driven HMAC verifier, the inbound registration and receiver with its malformed-body refusal, the `http` sender and the delivery
  *          refusal, the S3 target parser and object key, the memory entitlement source, and Chatwoot's signature recipe
  *          (ADR 0448), the six regional gateway verifiers (STA-1357, certification pending) and the labelled-field HMAC verifier) until `stackra gen` writes
  *          the entry barrels (STA-339).
@@ -16,6 +16,7 @@ export { HttpWebhookSenderDriver } from "#core/drivers/http-webhook-sender.drive
 export { MemoryWebhookEntitlementSourceDriver } from "#core/drivers/memory-webhook-entitlement-source.driver";
 export { SignatureScheme } from "#core/enums/signature-scheme.enum";
 export { WebhookDeliveryFailedError } from "#core/errors/webhook-delivery-failed.error";
+export { WebhookPayloadInvalidError } from "#core/errors/webhook-payload-invalid.error";
 export { attemptWebhook } from "#core/functions/attempt-webhook.function";
 export { decryptAesGcmBody } from "#core/functions/decrypt-aes-gcm-body.function";
 export { registerWebhookEvents } from "#core/functions/register-webhook-events.function";
