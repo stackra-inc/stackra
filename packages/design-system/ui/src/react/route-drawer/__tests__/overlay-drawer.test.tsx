@@ -17,7 +17,7 @@
  */
 // @vitest-environment jsdom
 import { ShortcutProvider } from "@stackra/shortcuts/react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactElement } from "react";
 import { I18nProvider } from "react-aria-components";
 
@@ -152,6 +152,9 @@ describe("OverlayDrawer (web)", () => {
     window.history.replaceState(null, "", "/orders");
   });
   afterEach(() => {
+    // Unmount before the stand-ins go: a bottom sheet left open would draw again for the wider window below and build
+    // React Aria's IntersectionObserver after it is unstubbed.
+    cleanup();
     Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

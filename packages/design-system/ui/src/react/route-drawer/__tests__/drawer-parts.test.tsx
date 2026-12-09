@@ -15,7 +15,7 @@
  */
 // @vitest-environment jsdom
 import { ShortcutProvider } from "@stackra/shortcuts/react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 
 import { ROUTE_DRAWER_WIDTHS_KEY } from "#core/constants/route-drawer-widths-key.constant";
@@ -138,6 +138,9 @@ describe("Drawer parts (web)", () => {
     window.history.replaceState(null, "", "/orders");
   });
   afterEach(() => {
+    // Unmount before the stand-ins go: a bottom sheet left open would draw again for the wider window below and build
+    // React Aria's IntersectionObserver after it is unstubbed.
+    cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     setWindowWidth(1024);
