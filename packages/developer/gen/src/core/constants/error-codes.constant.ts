@@ -5290,6 +5290,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
   },
   {
+    code: "service_not_hosted",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "A call reached a service member this process does not host (`STACKRA_HOSTED_SERVICES`): a wiring fault, not the caller's.",
+    fix: "Check `STACKRA_HOSTED_SERVICES` and the routing so the member's calls reach the process that hosts it. Retryable once fixed.",
+  },
+  {
     code: "service_token_unavailable",
     tool: "runtime",
     group: "Unavailable refusals (503)",
