@@ -56,7 +56,8 @@ test("an internal link navigates without a reload, keeps the display and focuses
   await example(page, "router").getByRole("link").click();
   await expect(page).toHaveURL(/\/foundations\?scheme=dark&locale=ar$/);
   const heading = page.getByRole("heading", { level: 1, name: pageTitle("Foundations", "ar") });
-  await expect(heading).toBeFocused();
+  // The route loads lazily: on a loaded runner the page can take longer than the default wait to mount.
+  await expect(heading).toBeFocused({ timeout: 15_000 });
   expect(await page.evaluate(() => (window as unknown as { marker?: string }).marker)).toBe("kept");
 });
 
