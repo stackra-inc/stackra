@@ -11,7 +11,8 @@
  *           local origin serves the one surface it was started for. Clients call the page's own origin (`ClientsConfig`
  *           with no `baseUrl`), so the API base is a runtime choice here, not a rebuild.
  * Runtime: node
- * Governing contract: ADR 0437 (decisions 2 and 3); ADR 0436 (decisions 4 and 7); STA-1676.
+ * Governing contract: ADR 0437 (decisions 2 and 3); ADR 0436 (decisions 4 and 7); STA-1676; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923: the API proxy is a timed outbound call).
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -27,6 +28,7 @@ import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.c
 import { PREVIEW_SERVE_SETTINGS } from "#node/constants/preview-serve-settings.constant";
 import { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.constant";
 import { LocalEdgeKvDriver } from "#node/drivers/local-edge-kv.driver";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { readBundles } from "#node/functions/read-bundles.function";
 import { releaseOf } from "#node/functions/release-of.function";
 import { renderShellPage } from "#node/functions/render-shell-page.function";
@@ -114,6 +116,8 @@ export async function previewServe(request: PreviewServeRequest): Promise<Previe
   const releaseKey = `${EdgeKvPrefix.Release}:${build.product}:${request.surface}`;
   const shellKey = `${EdgeKvPrefix.Shell}:${name}:${major}`;
 
+  // The proxy's own `fetch`, bounded by `RunwayConfig.providerTimeout` (30 s).
+  const forward = providerFetch("runway.preview_proxy");
   const handle = async (incoming: IncomingMessage, response: ServerResponse): Promise<void> => {
     // The caller's own routes first (the dev sign-in), then the edge's.
     if (request.intercept !== undefined && (await request.intercept(incoming, response))) return;
@@ -136,7 +140,8 @@ export async function previewServe(request: PreviewServeRequest): Promise<Previe
         ),
       );
       try {
-        const answer = await fetch(`${request.api.replace(/\/+$/, "")}${incoming.url ?? "/"}`, {
+        // Through `outboundFetch`: an API upstream that never answers is a 502 after the provider timeout, not a hung page.
+        const answer = await forward(`${request.api.replace(/\/+$/, "")}${incoming.url ?? "/"}`, {
           method,
           headers,
           redirect: "manual",

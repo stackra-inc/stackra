@@ -18,12 +18,14 @@
  * Runtime: node
  * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0173; the owner's ruling of 2026-12-05 (self-hosted
  *                     Infisical) and of 2026-12-09 (Runway provisions the vault end to end); STA-3858.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { VaultProvisioner } from "#core/ports/vault-provisioner.port";
 import type { VaultProject } from "#core/types/vault-project.type";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 
@@ -69,8 +71,8 @@ export class InfisicalVaultProvisionerDriver extends Driver(VaultProvisioner) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.infisical_vault_provisioner");
 
   /** The access token, once logged in. */
   private token: string | undefined;

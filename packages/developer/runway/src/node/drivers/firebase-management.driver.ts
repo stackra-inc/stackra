@@ -7,6 +7,7 @@
  *           Linking Analytics answers false on 403: the identity lacks the owner's one-time Analytics grant.
  * Runtime: node
  * Governing contract: ADR 0482 (decision 5).
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { Driver } from "@stackra/container";
 
@@ -14,6 +15,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { Firebase } from "#core/ports/firebase.port";
 import { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
 import { awaitOperation } from "#node/functions/await-operation.function";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
 import type { JsonAnswer } from "#node/types/json-answer.type";
@@ -38,8 +40,8 @@ export class FirebaseManagementDriver extends Driver(Firebase) {
   /** The job's environment; a test replaces it. */
   env: Readonly<Record<string, string | undefined>> = process.env;
 
-  /** `fetch`; a test replaces it. */
-  fetch: typeof fetch = globalThis.fetch;
+  /** `fetch` with the configured provider timeout (`RunwayConfig.providerTimeout`, 30 s); a test replaces it. */
+  fetch: typeof fetch = providerFetch("runway.firebase_management");
 
   /** Milliseconds between operation polls; a test sets 0. */
   intervalMs = 2000;

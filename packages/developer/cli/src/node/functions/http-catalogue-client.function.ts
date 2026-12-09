@@ -11,12 +11,14 @@
  *           still refused. An answer the schema refuses
  *           is one line naming the first field, never the raw issue list (STA-3462, R9).
  * Runtime: node
- * Governing contract: ADR 0453 (decisions 4, 8, 10 and 12).
+ * Governing contract: ADR 0453 (decisions 4, 8, 10 and 12); ADR 0260 (amendment 2026-12-09, STA-3923: timed).
  */
 import { createHash } from "node:crypto";
 
 import { CATALOGUE_ITEM_SCHEMA } from "@stackra/skills/contracts";
 
+import { CLI_OUTBOUND_TIMEOUTS } from "#node/constants/cli-outbound-timeouts.constant";
+import { cliFetch } from "#node/functions/cli-fetch.function";
 import type { CatalogueClient } from "#node/types/catalogue-client.type";
 import type { RegistryAccess } from "#node/types/registry-access.type";
 
@@ -56,13 +58,13 @@ function tarballUrl(tarball: string, name: string, base: URL): URL {
  * The registry client `stackra add` uses.
  *
  * @param access - the registry origin and licence token.
- * @param fetcher - the fetch to use; the global one by default.
+ * @param fetcher - the fetch to use; by default `outboundFetch` bounded by `CLI_OUTBOUND_TIMEOUTS.registry` (10 s).
  * @example
  * const client = httpCatalogueClient({ origin: "https://npm.figentra.com/", token: undefined });
  */
 export function httpCatalogueClient(
   { origin, token }: RegistryAccess,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = cliFetch("cli.registry", CLI_OUTBOUND_TIMEOUTS.registry),
 ): CatalogueClient {
   const base = new URL(origin);
   const get = async (url: URL): Promise<Response> => {

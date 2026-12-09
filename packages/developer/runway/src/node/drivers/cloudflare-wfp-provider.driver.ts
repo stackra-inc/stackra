@@ -31,6 +31,7 @@
  * Runtime: node
  * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0542 (decisions 2 to 4 and 8, amendment of 2026-12-08);
  *                     ADR 0173; ADR 0091.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -72,6 +73,7 @@ import type { WorkerBundleFacts } from "#core/types/worker-bundle-facts.type";
 import type { WorkerBundleInput } from "#core/types/worker-bundle-input.type";
 import type { WorkerExporter } from "#core/types/worker-exporter.type";
 import { CloudflareWorkersForPlatformsDriver } from "#node/drivers/cloudflare-workers-for-platforms.driver";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { SmokeAnswer } from "#node/types/smoke-answer.type";
@@ -139,9 +141,9 @@ export class CloudflareWfpProviderDriver extends Driver(RunwayProvider) {
   api: (account: string, token: string) => WorkersForPlatforms = (account, token) =>
     CloudflareWorkersForPlatformsDriver.connect(account, token);
 
-  /** The verify request; a test replaces it. */
+  /** The verify request, bounded by `RunwayConfig.providerTimeout` (30 s) through `providerFetch`; a test replaces it. */
   fetch: (url: string) => Promise<SmokeAnswer> = (url) =>
-    globalThis.fetch(url, { redirect: "manual", signal: AbortSignal.timeout(30_000) });
+    providerFetch("runway.cloudflare_wfp_smoke")(url, { redirect: "manual" });
 
   /** Where the phase lines go, every secret masked; standard error by default. A test replaces it. */
   log: (line: string) => void = (line) => {

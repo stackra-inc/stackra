@@ -11,8 +11,11 @@
  *           nothing. The token comes from the caller (the vault, through the environment), never from a file.
  * Runtime: node
  * Governing contract: ADR 0185 (decision 1); ADR 0184; STA-3706.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: outbound calls are timed).
  */
 import { isDeepStrictEqual } from "node:util";
+
+import type { Duration } from "@stackra/contracts";
 
 import type { UptimeMonitorSpec } from "#core/types/uptime-monitor-spec.type";
 import { uptimeApi } from "#node/functions/uptime-api.function";
@@ -21,7 +24,8 @@ import type { UptimeApplyResult } from "#node/types/uptime-apply-result.type";
 /**
  * Makes the account's monitors match `specs`.
  *
- * @param options - the API token, the specs, whether to only report, and, for a test, a fetch.
+ * @param options - the API token, the specs, whether to only report, the time each call is given
+ *                  (`InfraObservabilityConfig.uptimeTimeout`) and, for a test, a fetch.
  * @returns the names created, updated and already matching.
  * @throws UptimeApiError when the API refuses a call.
  * @example
@@ -32,9 +36,10 @@ export async function applyUptimeMonitors(options: {
   readonly token: string;
   readonly specs: readonly UptimeMonitorSpec[];
   readonly dryRun?: boolean;
+  readonly timeout?: Duration;
   readonly fetch?: typeof fetch;
 }): Promise<UptimeApplyResult> {
-  const api = uptimeApi(options.token, options.fetch);
+  const api = uptimeApi(options.token, options.fetch, options.timeout);
   const existing = new Map(
     (await api.list()).map((monitor) => [
       String(monitor.attributes["pronounceable_name"]),

@@ -13,23 +13,34 @@
  * Runtime: node
  * Governing contract: ADR 0468 (the owner's approval); ADR 0523 (no self-asserted trust); ADR 0173; STA-2099;
  *                     STA-2100.
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: the call is timed by `providerFetch`).
  */
 import { createPublicKey, verify, type webcrypto } from "node:crypto";
 
+import type { Duration } from "@stackra/contracts";
+
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { RootRunway } from "#core/types/root-runway.type";
+import { PROVIDER_TIMEOUTS } from "#node/constants/provider-timeouts.constant";
 import { RUNWAY_OIDC } from "#node/constants/runway-oidc.constant";
+import { providerFetch } from "#node/functions/provider-fetch.function";
 import type { GithubJobClaims } from "#node/types/github-job-claims.type";
 
 /** A fetch that answers JSON: `fetch`, or a test's fake. */
 type JsonFetch = (url: string, headers: Record<string, string>) => Promise<unknown>;
 
-const fetchJson: JsonFetch = async (url, headers) => {
-  const response = await globalThis.fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
-  if (!response.ok)
-    throw new RunwayUnresolvedError(`${new URL(url).host} answered ${response.status}`);
-  return response.json();
-};
+/**
+ * The JSON fetch of the proof: GitHub's token endpoint and key set, each bounded by `timeout` (the configured
+ * `RunwayConfig.providerTimeout`) through `providerFetch`.
+ */
+const jsonFetchWithin =
+  (timeout: Duration): JsonFetch =>
+  async (url, headers) => {
+    const response = await providerFetch("runway.github_oidc", timeout)(url, { headers });
+    if (!response.ok)
+      throw new RunwayUnresolvedError(`${new URL(url).host} answered ${response.status}`);
+    return response.json();
+  };
 
 const part = (text: string): Record<string, unknown> => {
   const value: unknown = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
@@ -44,6 +55,7 @@ const part = (text: string): Record<string, unknown> => {
  * @param input.environment - the runway environment whose approval the job must sit behind; omit for "in CI only".
  * @param input.env - where the runner's token request pair is read; `process.env` by default.
  * @param input.fetch - the JSON fetch; a test's fake.
+ * @param input.timeout - the time each GitHub call is given (`RunwayConfig.providerTimeout`); the shipped 30 s when absent.
  * @param input.now - seconds since the epoch; a test's clock.
  * @throws RunwayUnresolvedError when there is no token, it does not verify, or a claim does not match.
  * @example
@@ -54,10 +66,11 @@ export async function proveGithubJob(input: {
   readonly environment?: string | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   readonly fetch?: JsonFetch | undefined;
+  readonly timeout?: Duration | undefined;
   readonly now?: number | undefined;
 }): Promise<GithubJobClaims> {
   const env = input.env ?? process.env;
-  const get = input.fetch ?? fetchJson;
+  const get = input.fetch ?? jsonFetchWithin(input.timeout ?? PROVIDER_TIMEOUTS.provider);
   const { github } = input;
   const refuse = (why: string) =>
     new RunwayUnresolvedError(

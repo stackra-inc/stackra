@@ -53,6 +53,10 @@ and only parses and prints; the work stays in the functions it calls.
   before it throws.
 - `providers.npm.registry` is the one registry setting (ADR 0453): never hard-code a registry URL in code or a
   member's `publishConfig`; the release workflow passes it to `runway-npm.yml` as its `registry` input.
+- A provider driver's HTTP call goes through `providerFetch(name, timeout?)` (`outboundFetch` with the configured
+  `RunwayConfig.providerTimeout`, 30 s, or `uploadTimeout`, 60 s, for a Worker bundle upload), never the global `fetch`
+  or an `AbortSignal.timeout` of its own (ADR 0260 amendment 2026-12-09, STA-3923; the `stackra/no-raw-fetch` rule).
+  A new driver exposes `fetch: typeof fetch = providerFetch("runway.<what>")` so a test replaces it.
 - Provider settings are runway data (`targets.<destination>`, `environments.<env>.encore|mobile`, a dedicated
   deployment's own blocks); a provider never hard-codes a branch, channel or profile.
 - The engine-cloud app id is `RunwayConfig.encoreApp` from `STACKRA_RUNWAY_ENCORE_APP` only (the runway file's

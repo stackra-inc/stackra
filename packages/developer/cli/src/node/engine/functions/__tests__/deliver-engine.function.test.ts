@@ -9,12 +9,12 @@
  *          findings M2, M3, L2 to L5): a stalled download stops, an endless one stops and is deleted, a 206 that does
  *          not continue the file starts over, a shared-writable cache folder is refused, a binary changed after
  *          delivery is not run but delivered again, an archive with a link out of its folder is refused, and an engine
- *          that does not start says so.
+ *          that does not start says so. A host that never answers is given up on after the configured `timeout`.
  * Boundary: test only. The server listens on 127.0.0.1 with a random port; the archives hold a `bin/encore` shell
  *           script that prints a version, so no real engine is downloaded or run. The cache lives in a temporary
  *           folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3270.
+ * Governing contract: ADR 0022 (test placement); STA-3270; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -34,6 +34,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Duration } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -60,6 +61,8 @@ type Behaviour = {
   wrongRangeStart?: boolean;
   /** Send bytes for ever (a bad mirror). */
   endless?: boolean;
+  /** Accept the request and never answer, not even the headers (a hung host). */
+  hang?: boolean;
 };
 
 let work: string;
@@ -110,6 +113,8 @@ async function serve(): Promise<void> {
       response.writeHead(404).end();
       return;
     }
+    // A hung host: the connection stays open and nothing is written.
+    if (behaviour.hang === true) return;
     const answer = (): void => {
       if (behaviour.endless === true) {
         response.writeHead(200);
@@ -321,6 +326,14 @@ describe("deliverEngine", () => {
       ),
     ).rejects.toThrow(/must be an https:\/\/ address/);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a host that never answers, after the configured timeout", async () => {
+    behaviour.hang = true;
+    // 0.2 s for the response headers, not the 60 s default; a GET is tried twice, so two requests arrive.
+    const run = options(archiveSha(), { timeout: Duration.seconds(0.2) });
+    await expect(deliverEngine(run)).rejects.toThrow(/cannot be reached/);
+    expect(requests).toHaveLength(2);
   });
 
   it("stops a stalled download and resumes it on the next run", async () => {
