@@ -5353,6 +5353,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Retry with backoff: the dependency is down, slow or not configured. If it lasts, check the provider's status and the driver's settings.",
   },
   {
+    code: "upstream_failed",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "An upstream the service calls (a third-party API, an identity provider, a webhook target) answered with a 5xx status or 429.",
+    fix: "Retry with backoff. If it lasts, check the provider's status; the details name the host and the status. Retryable.",
+  },
+  {
+    code: "upstream_unreachable",
+    tool: "runtime",
+    group: "Unavailable refusals (503)",
+    anchor: "unavailable-refusals-503",
+    cause:
+      "An upstream could not be reached: its name did not resolve, the connection was refused or reset, or TLS failed.",
+    fix: "Retry with backoff. If it lasts, check DNS, the firewall and the certificate from where the service runs. Retryable.",
+  },
+  {
     code: "verification_unavailable",
     tool: "runtime",
     group: "Unavailable refusals (503)",
@@ -5502,5 +5520,14 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "The failure of a stored job whose key names no action this process registered: a job queued by a newer or older release than the worker that reserved it.",
     fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "upstream_refused",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "An upstream answered with a 4xx status other than 429 (bad credentials, a malformed call, a missing resource); it is the service's fault, never passed through.",
+    fix: "Check the credentials and settings the service uses for that host (the details name the host and the status). Not retryable as it stands.",
   },
 ];
