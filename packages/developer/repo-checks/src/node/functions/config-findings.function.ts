@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `configFindings(context)`, the `config` phase of `stackra check`: JSON versus JSONC versus YAML, YAML flow
- *          mappings (each file must also parse), `.stackra/` in `.gitignore`, golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index and the ADR links of customer pages (STA-2851), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), and an upgrade note for every breaking `@stackra/*` release (STA-2835).
+ *          mappings (each file must also parse), `.stackra/` in `.gitignore`, no engine output in a member (`checkEngineOutput`, ADR 0091 amendment of 2026-12-09), golden files git would ignore (STA-1807), the ADR number register (STA-1732), the ADR index and the ADR links of customer pages (STA-2851), mise npm pins that match the catalogs (STA-1865), gen tasks that carry STACKRA_GEN_STRICT, a current `.agents/constitution.md`, the skill and agent source rules (STA-2098 H6), and an upgrade note for every breaking `@stackra/*` release (STA-2835).
  * Boundary: reads the listed files; returns findings and never prints.
  * Runtime: node
- * Governing contract: the YAML standard (STA-299); ADR 0295 (decision 5); STA-1732; ADR 0013 (decision 5); STA-2851.
+ * Governing contract: the YAML standard (STA-299); ADR 0295 (decision 5); STA-1732; ADR 0013 (decision 5); STA-2851;
+ *                     ADR 0091 (amendment of 2026-12-09); STA-3916.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import { checkAdrIndex } from "#node/functions/check-adr-index.function";
 import { checkAdrNumbers } from "#node/functions/check-adr-numbers.function";
 import { checkCustomerAdrLinks } from "#node/functions/check-customer-adr-links.function";
 import { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
+import { checkEngineOutput } from "#node/functions/check-engine-output.function";
 import { checkGitignore } from "#node/functions/check-gitignore.function";
 import { checkJsonConfigs } from "#node/functions/check-json-configs.function";
 import { checkToolPins } from "#node/functions/check-tool-pins.function";
@@ -67,11 +69,10 @@ export function configFindings(context: RepoContext): RawFinding[] {
       ),
     ...of(
       "gitignore-stackra",
-      checkGitignore(
-        existsSync(gitignore) ? readFileSync(gitignore, "utf8") : undefined,
-        context.files.some((file) => /^services\/[^/]+\/package\.json$/.test(file)),
-      ),
+      checkGitignore(existsSync(gitignore) ? readFileSync(gitignore, "utf8") : undefined),
     ),
+    // No engine output in the repository: the engine tree lives outside the source tree (ADR 0091, 2026-12-09).
+    ...of("engine-output-committed", checkEngineOutput(files)),
     ...ignoredGoldenFindings(context),
     ...constitutionFindings(context),
     ...agentSourceFindings(context),

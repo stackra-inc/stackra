@@ -69,6 +69,7 @@ export { checkCatalogues } from "#node/functions/check-catalogues.function";
 export { checkCustomerAdrLinks } from "#node/functions/check-customer-adr-links.function";
 export { checkDocFile } from "#node/functions/check-doc-file.function";
 export { checkExports } from "#node/functions/check-exports.function";
+export { checkEngineOutput } from "#node/functions/check-engine-output.function";
 export { checkGitignore } from "#node/functions/check-gitignore.function";
 export { checkIgnoredGoldens } from "#node/functions/check-ignored-goldens.function";
 export { checkImports } from "#node/functions/check-imports.function";
