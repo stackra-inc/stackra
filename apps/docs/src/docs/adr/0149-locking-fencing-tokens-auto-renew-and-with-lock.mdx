@@ -30,6 +30,21 @@ tokens and be easy to use.
 
 planned — the lock conformance suite checks TTL expiry, renewal and the fencing rule on each driver.
 
+## Amendment 2026-12-09: a lost lease is signalled, logged and counted (STA-3965)
+
+**Context.** `Locks` swallowed a failed lease renewal. The holder kept running after it had lost the lock, with no signal,
+log or counter.
+
+**Decision.**
+
+1. The work `Locks.with` and `Locks.tryWith` run receives an `AbortSignal` as its second argument. It aborts with
+   `LockLeaseLostError` when a renewal throws or the store answers `false`, and renewing stops.
+2. The loss is logged as `locking.lease_lost` at error level through the bound `Logger`, and counted as
+   `locking.lease_lost` through the bound `Metrics`. Both are read optionally from the injected `Container`.
+3. Holders must honour the signal. Long critical sections check it between steps (`signal.throwIfAborted()`). The
+   scheduler's tick, the outbox relay and the workflow engine do. Work that ignores it runs without the lock, guarded only
+   by the fencing token of decision 3.
+
 ## Alternatives
 
 - Valkey as the default: not chosen; it is optional.

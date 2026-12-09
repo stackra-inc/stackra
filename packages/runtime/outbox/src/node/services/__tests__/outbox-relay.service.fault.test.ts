@@ -209,7 +209,7 @@ describe("OutboxRelayService under injected faults", () => {
       {
         id: "evt_A",
         attempts: 1,
-        lastError: { message: "the deliveries table refused the write" },
+        lastError: { code: "internal", message: "internal" },
       },
     ]);
   });

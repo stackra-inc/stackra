@@ -4,7 +4,7 @@
  *          `scheduled` handlers the runtime calls.
  * Boundary: a type only. Each handler boots the container once per isolate, opens a request container and the
  *           invocation scopes, and never lets an error escape unreported: `fetch` answers the ADR 0140 envelope,
- *           `queue` retries what it did not settle, `scheduled` rethrows after reporting so the runtime records the
+ *           `queue` settles each message the handler did not, as the shared `retryDecision` rules (STA-3965), `scheduled` rethrows after reporting so the runtime records the
  *           failed firing.
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 1); ADR 0297.

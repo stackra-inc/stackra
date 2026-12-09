@@ -33,7 +33,10 @@
  *           call keyed `<step key>:<index>` so a retried attempt replays the calls an idempotent action already made. A
  *           document run of a stored automation keeps its id (`WorkflowRun.automation`) so the journal lists an
  *           automation's runs. The lifecycle events are domain events on the bound `EventBus`, dispatched after the row
- *           commits; the bus records a failing listener and the run never sees it.
+ *           commits; the bus records a failing listener and the run never sees it. A failed attempt follows the shared
+ *           `retryDecision` of @stackra/errors (a refusal that is not retryable fails the step at once) and the step
+ *           row keeps `failureOf(error)`, never an unknown error's own text; a run whose lock lease is lost stops
+ *           before its next step and the next holder resumes it (STA-3965).
  * Runtime: isomorphic
  * Governing contract: ADR 0102 (decisions 1, 2 and 7); ADR 0151 (decisions 2 and 3: the native driver behind the
  *                     engine port, which is @stackra/actions' `WorkflowRunner`); ADR 0292 (decision 2); ADR 0152 (0294
@@ -41,7 +44,7 @@
  *                     pin, one graph format); ADR 0101 (0294 note: `ctx.run`); ADR 0149 (locks); ADR 0122 (decision
  *                     3); ADR 0153 (decision 2: an automation runs as its principal); ADR 0245 (decision 8: a plan is
  *                     an ephemeral workflow); OS-232 (for-each and chain depth, both configured); ADR 0141
- *                     (correlation).
+ *                     (correlation); ADR 0148 and ADR 0149 (2026-12-09 amendments, STA-3965).
  */
 import { ActionPipeline, ClaimNotLoadedError, inRowOwner } from "@stackra/actions";
 import type { ExtensionContext, Resolver } from "@stackra/actions";
@@ -51,7 +54,7 @@ import { Driver, kindOf } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
 import { ActorKind, backoffDelay, Duration, Logger } from "@stackra/contracts";
 import type { Clock, Json, PublicId, RetryPolicy, ScopeRef } from "@stackra/contracts";
-import { isRefusal, WorkflowTimedOutError } from "@stackra/errors";
+import { failureOf, RetryDecision, retryDecision, WorkflowTimedOutError } from "@stackra/errors";
 import { EventBus } from "@stackra/events";
 import type { Event } from "@stackra/events";
 import { EventOutbox } from "@stackra/events/contracts";
@@ -166,14 +169,8 @@ const toJson = (value: unknown): unknown =>
   // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip on purpose: it is what the wire does (Dates become strings, undefined and functions drop)
   value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown);
 
-/** How `error` is recorded. */
-const errorOf = (error: unknown): WorkflowError => ({
-  code: isRefusal(error) ? error.code : "internal",
-  message: error instanceof Error ? error.message : String(error),
-});
-
-/** Whether another attempt may succeed: any error but a refusal that says it will not. */
-const retryable = (error: unknown): boolean => (isRefusal(error) ? error.retryable : true);
+/** How `error` is recorded: the shared `failureOf`, never an unknown error's own text (STA-3965). */
+const errorOf = (error: unknown): WorkflowError => failureOf(error);
 
 /** Whether `event` leaves the service through the outbox. */
 const isIntegration = (event: Event): boolean =>
@@ -639,7 +636,7 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
     const id = await mintId("wfr", key);
     const scope = await this.journal.currentScope();
     const ownerId = await this.journal.currentOwner();
-    return this.locks.with(lockKey(id), WORKFLOW_DEFAULTS.lease, async () => {
+    return this.locks.with(lockKey(id), WORKFLOW_DEFAULTS.lease, async (_lease, signal) => {
       if (key !== undefined && (await this.journal.find(id)) !== undefined) return undefined;
       const startedAt = this.clock.now();
       const run = await this.save(
@@ -670,7 +667,7 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
         run,
         startedAt,
       );
-      const outcome = await this.advance(run, instance, plan, startedAt);
+      const outcome = await this.advance(run, instance, plan, startedAt, signal);
       if (outcome.failed) throw outcome.error;
       return outcome;
     });
@@ -685,7 +682,7 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
    */
   private async resume(claim: RunClaim, now: Date): Promise<boolean> {
     let advanced = false;
-    await this.locks.tryWith(lockKey(claim.id), WORKFLOW_DEFAULTS.lease, async () => {
+    await this.locks.tryWith(lockKey(claim.id), WORKFLOW_DEFAULTS.lease, async (_lease, signal) => {
       const run = await this.journal.transaction(undefined, () =>
         inRowOwner(this.optional(CallIsolation), WORKFLOW_ACTOR_ID, claim.ownerId, claim.id, () =>
           this.journal.find(claim.id),
@@ -695,7 +692,7 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
       if (!ACTIVE.has(run.status)) return;
       const target = this.targetOf(run);
       if (target === undefined) return;
-      await this.advance(run, target.instance, target.plan, now);
+      await this.advance(run, target.instance, target.plan, now, signal);
       advanced = true;
     });
     return advanced;
@@ -785,17 +782,23 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
     return results;
   }
 
-  /** Runs the steps of `start` that are not done, in plan order, until the run completes, parks or compensates. */
+  /**
+   * Runs the steps of `start` that are not done, in plan order, until the run completes, parks or compensates. Before
+   * each step it honours `signal`, the run lock's lease-lost signal: a run whose lease was lost stops there with
+   * `LockLeaseLostError`, its committed steps kept, and the next holder resumes it (STA-3965).
+   */
   private async advance(
     start: WorkflowRun,
     instance: object,
     plan: WorkflowPlan,
     now: Date,
+    signal?: AbortSignal,
   ): Promise<Outcome> {
     if (start.status === WorkflowRunStatus.Compensating)
       return this.compensate(start, instance, plan, now);
     let run = start;
     for (const step of plan.steps) {
+      signal?.throwIfAborted();
       const at = this.instant(now);
       const record = recordOf(run, step.name);
       if (record?.status === StepStatus.Done || record?.status === StepStatus.Skipped) continue;
@@ -969,7 +972,13 @@ export class NativeWorkflowRunnerDriver extends Driver(WorkflowRunner) {
         const late =
           current.deadlineAt !== undefined &&
           this.clock.now().getTime() + delay >= current.deadlineAt.getTime();
-        if (!retryable(error) || attempt >= attempts || late)
+        // The shared rule (STA-3965): a refusal that is not retryable fails the step at once; a failed step is never
+        // dead-lettered here, it fails the run, which compensates.
+        const decision = retryDecision(error, attempt, {
+          maxAttempts: attempts,
+          deadLetter: false,
+        });
+        if (decision !== RetryDecision.Retry || late)
           return {
             kind: "failed",
             run: withStep(current, {

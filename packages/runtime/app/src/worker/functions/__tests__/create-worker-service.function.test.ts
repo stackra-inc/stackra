@@ -9,7 +9,8 @@
  *          invocation scopes outermost first, readiness inside them; the buffering telemetry (the error reporter and
  *          the `Logger`) flushed through `waitUntil` after every invocation; the trace carrier filled by the guards;
  *          the upgrade hook after the guards (a refused guard is the generic 401) and falling through to the routes;
- *          `queue` handing a batch to its handler, retrying it on a throw or an unknown queue; `scheduled` running its
+ *          `queue` handing a batch to its handler, retrying each message it left on a throw or an unknown queue and
+ *          acknowledging them after a refusal that is not retryable (STA-3965); `scheduled` running its
  *          handler, dropping an unknown expression with `noRetry` and rethrowing a handler's throw after reporting it;
  *          the correlation id from `cf-ray`.
  * Boundary: test only; in-memory bindings and a hand-written wiring stand in for gen's Workers wiring.
@@ -21,7 +22,7 @@ import { Driver, Module } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
 import { HealthIndicator, HealthStatus, Logger, Tracer } from "@stackra/contracts";
 import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
-import { UnauthenticatedError } from "@stackra/errors";
+import { ErrorKind, Refusal, UnauthenticatedError } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { registerSchemas, Schema } from "@stackra/validation";
@@ -155,10 +156,22 @@ const ROUTES: WorkerRoute[] = [
   },
 ];
 
-/** A batch whose ack and retry are spies. */
-function batchOf(queue: string): WorkerMessageBatch {
-  return { queue, messages: [], ackAll: vi.fn(), retryAll: vi.fn() };
+/** A message whose ack and retry are spies. */
+function messageOf(id: string) {
+  return { id, timestamp: new Date(0), body: {}, attempts: 1, ack: vi.fn(), retry: vi.fn() };
 }
+
+/** A batch of `count` messages whose acks and retries, and the batch's own, are spies. */
+function batchOf(queue: string, count = 1) {
+  const messages = Array.from({ length: count }, (_, index) => messageOf(`msg_${index + 1}`));
+  return { queue, messages, ackAll: vi.fn(), retryAll: vi.fn() } satisfies WorkerMessageBatch;
+}
+
+/** A refusal no retry changes. */
+class NoteGoneError extends Refusal({
+  kind: ErrorKind.Conflict,
+  retryable: false,
+}) {}
 
 /** A firing of `cron` whose `noRetry` is a spy. */
 function firing(cron: string): WorkerScheduledController {
@@ -511,7 +524,7 @@ describe("createWorkerService", () => {
     expect(TestGuard.checks).toBe(2);
   });
 
-  it("hands a batch to its queue's handler and retries it on a throw or an unknown queue", async () => {
+  it("hands a batch to its queue's handler and retries each message on a throw or an unknown queue", async () => {
     const handled: string[] = [];
     const service = createWorkerService(wiringOf(), {
       routes: [],
@@ -526,19 +539,54 @@ describe("createWorkerService", () => {
     const ok = batchOf("notes-jobs");
     await service.queue(ok, ENV, ctx);
     expect(handled).toEqual(["notes-jobs"]);
-    expect(ok.retryAll).not.toHaveBeenCalled();
+    expect(ok.messages[0]?.retry).not.toHaveBeenCalled();
 
-    const broken = batchOf("notes-broken");
+    const broken = batchOf("notes-broken", 2);
     await service.queue(broken, ENV, ctx);
-    expect(broken.retryAll).toHaveBeenCalledTimes(1);
+    for (const message of broken.messages) {
+      expect(message.retry).toHaveBeenCalledTimes(1);
+      expect(message.ack).not.toHaveBeenCalled();
+    }
 
     const unknown = batchOf("nobody-consumes");
     await service.queue(unknown, ENV, ctx);
-    expect(unknown.retryAll).toHaveBeenCalledTimes(1);
+    expect(unknown.messages[0]?.retry).toHaveBeenCalledTimes(1);
     expect(RecordingReporterDriver.errors).toEqual([
       expect.objectContaining({ message: "handler failed" }),
       expect.any(WorkerHandlerMissingError),
     ]);
+    for (const batch of [ok, broken, unknown]) expect(batch.retryAll).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges, never retries, the messages a handler left after a refusal that is not retryable (STA-3965)", async () => {
+    const service = createWorkerService(wiringOf(), {
+      routes: [],
+      queues: { "notes-gone": () => Promise.reject(NoteGoneError.create()) },
+    });
+    const gone = batchOf("notes-gone", 2);
+    await service.queue(gone, ENV, ctx);
+    for (const message of gone.messages) {
+      expect(message.ack).toHaveBeenCalledTimes(1);
+      expect(message.retry).not.toHaveBeenCalled();
+    }
+  });
+
+  it("settles only the messages the handler left: one it acked is never retried after its throw (STA-3965)", async () => {
+    const service = createWorkerService(wiringOf(), {
+      routes: [],
+      queues: {
+        "notes-half": async (batch) => {
+          batch.messages[0]?.ack();
+          throw new Error("second message failed");
+        },
+      },
+    });
+    const half = batchOf("notes-half", 2);
+    await service.queue(half, ENV, ctx);
+    expect(half.messages[0]?.ack).toHaveBeenCalledTimes(1);
+    expect(half.messages[0]?.retry).not.toHaveBeenCalled();
+    expect(half.messages[1]?.retry).toHaveBeenCalledTimes(1);
+    expect(half.messages[1]?.ack).not.toHaveBeenCalled();
   });
 
   it("finds a queue's handler under the per-environment prefix Runway deploys it with", async () => {
@@ -557,7 +605,7 @@ describe("createWorkerService", () => {
     const glued = batchOf("stagingjobs");
     await service.queue(glued, ENV, ctx);
     expect(handled).toEqual(["notes-jobs", "jobs"]);
-    expect(glued.retryAll).toHaveBeenCalledTimes(1);
+    expect(glued.messages[0]?.retry).toHaveBeenCalledTimes(1);
   });
 
   it("runs a firing's handler, drops an unknown expression and rethrows a handler's throw", async () => {

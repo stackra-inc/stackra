@@ -8,7 +8,8 @@
  * Boundary: each message is settled alone, one after another, so one failure never fails the batch. A failed receipt
  *           (a listener's store down, an event this release does not know yet) is logged and retried after the job
  *           backoff by the message's delivery attempts, and dead-lettered by the queue's `max_retries` and dead letter
- *           queue (Runway settings); a receipt that answers `false` (received before, or a newer version than this
+ *           queue (Runway settings); a refusal that is not retryable is logged and acknowledged at once (the shared
+ *           `retryDecision` of @stackra/errors, STA-3965); a receipt that answers `false` (received before, or a newer version than this
  *           release reads, whose producer publishes the older one too) is acknowledged; a body that is not an envelope
  *           is logged and acked so a poison message cannot loop. A queue is declared by one publishing service, so
  *           the generated entry passes that service as `owner`; another service's relay can still reach the queue, so
@@ -24,6 +25,7 @@
  */
 import type { Container } from "@stackra/container";
 import { backoffDelay, Logger } from "@stackra/contracts";
+import { RetryDecision, retryDecision } from "@stackra/errors";
 import { JOB_BACKOFF } from "@stackra/queue";
 
 import type { EventEnvelope } from "#contracts/types/event-envelope.type";
@@ -31,6 +33,9 @@ import { OUTBOX_LOG_EVENTS } from "#core/constants/outbox-log-events.constant";
 import { InboxService } from "#node/services/inbox.service";
 import { EVENT_MESSAGE_SCHEMA } from "#worker/constants/event-message-schema.constant";
 import type { EventMessageBatch } from "#worker/types/event-message-batch.type";
+
+/** A receipt's retry budget: the queue's `max_retries` and dead letter queue (Runway settings) bound it. */
+const WORKERS_QUEUE_PLAN = Object.freeze({ maxAttempts: Number.POSITIVE_INFINITY });
 
 /** Queues' longest retry delay: 12 hours. */
 const MAX_DELAY_SECONDS = 43_200;
@@ -86,14 +91,21 @@ async function receive(
     await (owner === undefined ? inbox.receive(envelope) : inbox.receiveFromTopic(envelope, owner));
     message.ack();
   } catch (error) {
+    // The queue's `max_retries` bounds the attempts; a refusal that is not retryable is acked at once (STA-3965).
+    const decision = retryDecision(error, message.attempts, WORKERS_QUEUE_PLAN);
     logger?.error(OUTBOX_LOG_EVENTS.receiptFailed, {
       queue,
       messageId: message.id,
       eventId: envelope.id,
       type: envelope.type,
       attempts: message.attempts,
+      decision,
       cause: error,
     });
+    if (decision !== RetryDecision.Retry) {
+      message.ack();
+      return;
+    }
     const wait = backoffDelay(JOB_BACKOFF, Math.max(1, Math.trunc(message.attempts)));
     message.retry({
       delaySeconds: Math.min(MAX_DELAY_SECONDS, Math.max(1, Math.ceil(wait / 1000))),

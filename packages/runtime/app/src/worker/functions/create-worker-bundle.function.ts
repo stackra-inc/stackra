@@ -40,6 +40,7 @@ import { WORKER_BUNDLE_DEFAULTS } from "#worker/constants/worker-bundle-defaults
 import { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
 import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
 import { answerWorkerVersion } from "#worker/functions/answer-worker-version.function";
+import { trackedBatch } from "#worker/functions/tracked-batch.function";
 import type { WorkerBundleMember } from "#worker/types/worker-bundle-member.type";
 import type { WorkerBundleOptions } from "#worker/types/worker-bundle-options.type";
 import type { WorkerExecutionContext } from "#worker/types/worker-execution-context.type";
@@ -379,10 +380,10 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     async queue(batch, raw, ctx): Promise<void> {
       const member = consumerOf(members, batch.queue);
       if (member === undefined) {
-        reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
-          correlationId: mintPublicId("req"),
-        });
-        batch.retryAll();
+        const missing = new WorkerHandlerMissingError("queue", batch.queue);
+        reporter.report(missing, { correlationId: mintPublicId("req") });
+        // An unknown error: each message is retried, so none is lost while the deployed config is fixed.
+        trackedBatch(batch).settleFailed(missing);
         return;
       }
       await current.run({ env: raw, ctx }, () => member.service.queue(batch, raw, ctx));

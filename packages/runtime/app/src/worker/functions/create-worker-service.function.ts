@@ -23,7 +23,8 @@
  *            spans, metrics and reports of a call would wait for a timer that never fires.
  * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers the ADR 0140 envelope
  *           (`answerFailure`: a refusal its status, anything else reported once and 500 `internal`), `queue` reports a
- *           throw and retries every message the handler did not settle, `scheduled` reports a throw and rethrows so the
+ *           throw and settles each message the handler did not settle alone (`trackedBatch`: retried when the error
+ *           is retryable or unknown, acknowledged when it is a refusal that is not retryable, STA-3965), `scheduled` reports a throw and rethrows so the
  *           runtime records the failed firing. A path no route serves is 404 `not_found`; a path served under another
  *           method only is 405 `method_not_allowed` with `Allow`; an `OPTIONS` preflight on a served path is answered
  *           by `answerWorkerCall`. The request guards run once per request: inside `serveGuardedCall` for a routed
@@ -70,6 +71,7 @@ import { answerWorkerVersion } from "#worker/functions/answer-worker-version.fun
 import { matchWorkerRoute } from "#worker/functions/match-worker-route.function";
 import { resolveWorkerEnv } from "#worker/functions/resolve-worker-env.function";
 import { runRequestGuards } from "#worker/functions/run-request-guards.function";
+import { trackedBatch } from "#worker/functions/tracked-batch.function";
 import { workerVersionOf } from "#worker/functions/worker-version-of.function";
 import type { WorkerExecutionContext } from "#worker/types/worker-execution-context.type";
 import type { WorkerInvocation } from "#worker/types/worker-invocation.type";
@@ -379,22 +381,23 @@ export function createWorkerService(
         correlationId: mintPublicId("req"),
       };
       let reporter = fallback;
+      const tracked = trackedBatch(batch);
       try {
         const isolate = await boot(invocation);
         reporter = isolate.booted.reporter;
         const handler = queueHandlerOf(options.queues, batch.queue);
         if (handler === undefined) {
-          reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
-            correlationId: invocation.correlationId,
-          });
-          batch.retryAll();
+          const missing = new WorkerHandlerMissingError("queue", batch.queue);
+          reporter.report(missing, { correlationId: invocation.correlationId });
+          tracked.settleFailed(missing);
           return;
         }
-        await invoke(isolate, (container) => handler(batch, container, invocation));
+        await invoke(isolate, (container) => handler(tracked.batch, container, invocation));
       } catch (error) {
-        // Every message the handler did not ack or retry itself is retried; none is lost.
+        // Each message the handler did not ack or retry itself is settled alone: retried when the error is retryable
+        // or unknown, acknowledged when it is a refusal no retry changes (STA-3965); none is lost silently.
         reporter.report(error, { correlationId: invocation.correlationId });
-        batch.retryAll();
+        tracked.settleFailed(error);
       } finally {
         flushAfter(ctx);
       }

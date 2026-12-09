@@ -394,6 +394,11 @@ describe(NativeWorkflowRunnerDriver, () => {
       ["authorize", StepStatus.Failed],
     ]);
     expect(order.calls.slice(-2)).toEqual(["undoCreate:ord_1", "undoReserve"]);
+    // Not retryable: the shared rule fails the step at its first attempt, keeping the refusal's code (STA-3965).
+    expect(run?.steps.find((step) => step.name === "authorize")).toMatchObject({
+      attempts: 1,
+      error: { code: "card_declined" },
+    });
   });
 
   it("parks a retry until its backoff passes, answers at once, and runs it on the worker's tick (STA-2613)", async () => {
@@ -505,7 +510,7 @@ describe(NativeWorkflowRunnerDriver, () => {
     expect(run?.status).toBe(WorkflowRunStatus.Failed);
     expect(run?.steps[0]).toMatchObject({
       status: StepStatus.Done,
-      error: { code: "internal", message: "release failed" },
+      error: { code: "internal", message: "internal" },
     });
   });
 

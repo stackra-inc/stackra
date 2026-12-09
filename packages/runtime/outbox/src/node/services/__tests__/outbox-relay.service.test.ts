@@ -3,7 +3,9 @@
  * Purpose: unit tests of `OutboxRelayService`: a tick publishes a due event as its envelope and deletes it; holds a
  *          part batch inside the batch window; hands a row
  *          change to each bound consumer of its model in the row's scope (or none) and skips an unbound one; retries a
- *          failed delivery after its backoff and dead-letters (and logs) it after the last attempt; does nothing while
+ *          failed delivery after its backoff and dead-letters (and logs) it after the last attempt, or at once for a
+ *          refusal that is not retryable, keeping only `internal` of an unknown error (STA-3965); stops a tick whose
+ *          lease was lost before its next delivery; does nothing while
  *          another relay holds the lock; refuses to run before `connect`; `work` ticks until aborted. From the change
  *          log it hands each bound consumer the changes after its cursor run by run in each run's scope (coalesced to
  *          `consumeMany` when the consumer has it), saves the cursor, keeps the log, backs a failed consumer off from
@@ -41,7 +43,9 @@ import {
   type ScopeRef,
 } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
-import { Locks, MemoryLockDriver } from "@stackra/locking";
+import { ErrorKind, Refusal } from "@stackra/errors";
+import { LockLeaseLostError, Locks, MemoryLockDriver } from "@stackra/locking";
+import type { LockedWork } from "@stackra/locking";
 import { HeartbeatConfig, HeartbeatService } from "@stackra/queue";
 import { EventBus, IntegrationEvent, Listener, type ListenerContext } from "@stackra/events";
 import { describe, expect, it } from "@stackra/testing";
@@ -71,9 +75,34 @@ class RecordingPublisher extends Driver(EventPublisher) {
 
   failing = false;
 
+  /** When set, what every publish throws instead. */
+  failWith: unknown = undefined;
+
   async publish(envelope: EventEnvelope): Promise<void> {
+    if (this.failWith !== undefined) throw this.failWith;
     if (this.failing) throw new TypeError("transport down");
     this.published.push(envelope);
+  }
+}
+
+/** A refusal that no retry changes: the order is gone. */
+class OrderGoneError extends Refusal({
+  kind: ErrorKind.Conflict,
+  retryable: false,
+}) {}
+
+/** `Locks` whose every lease is lost before its work runs, as a lease whose renewal failed mid-tick. */
+class LostLeaseLocks extends Locks {
+  override tryWith(
+    keys: string | readonly string[],
+    ttl: Duration,
+    work: LockedWork<void>,
+  ): Promise<boolean> {
+    return super.tryWith(keys, ttl, (lease) => {
+      const lost = new AbortController();
+      lost.abort(new LockLeaseLostError(lease.keys));
+      return work(lease, lost.signal);
+    });
   }
 }
 
@@ -108,11 +137,15 @@ class BatchConsumer {
 
   failing = false;
 
+  /** When set, what every delivery throws instead. */
+  failWith: unknown = undefined;
+
   async consume(): Promise<void> {
     throw new TypeError("consumeMany is used");
   }
 
   async consumeMany(changes: readonly RowChange[]): Promise<void> {
+    if (this.failWith !== undefined) throw this.failWith;
     if (this.failing) throw new TypeError("index down");
     this.batches.push(changes);
   }
@@ -217,6 +250,7 @@ function relayOf(
   lockDriver = new MemoryLockDriver(clock),
   batchWindowSeconds = 0,
   extra: readonly (readonly [AnyClass, object])[] = [],
+  LocksType: typeof Locks = Locks,
 ) {
   const store = new MemoryOutboxDriver();
   const feed = new MemoryChangeFeedDriver();
@@ -246,7 +280,7 @@ function relayOf(
     store,
     feed,
     publisher,
-    new Locks(lockDriver, clock),
+    new LocksType(lockDriver, clock),
     database,
     clock,
     buildConfig(OutboxConfig, { values: { batchWindowSeconds } }),
@@ -499,7 +533,7 @@ describe(OutboxRelayService, () => {
     expect(retried).toMatchObject({
       id: "evt_A",
       attempts: 9,
-      lastError: { code: "internal", message: "transport down" },
+      lastError: { code: "internal", message: "internal" },
     });
     // the ninth exponential wait: ten seconds doubled eight times, up to half again of jitter, capped at an hour
     const wait = (retried?.availableAt.getTime() ?? 0) - NOON.getTime();
@@ -507,6 +541,57 @@ describe(OutboxRelayService, () => {
     expect(wait).toBeLessThanOrEqual(3_600_000);
     expect(dead).toMatchObject({ id: "evt_B", attempts: 10, deadAt: NOON });
     expect(logger.errors).toEqual(["outbox.message_dead"]);
+  });
+
+  it("dead-letters at once a delivery refused as not retryable, keeping the refusal's code and message (STA-3965)", async () => {
+    const { relay, store, publisher, logger } = relayOf();
+    publisher.failWith = OrderGoneError.create();
+    await store.write([eventMessage({ id: "evt_A", attempts: 0 })]);
+    await expect(relay.relay()).resolves.toBe(1);
+    expect(store.stored()).toMatchObject([
+      {
+        id: "evt_A",
+        attempts: 1,
+        deadAt: NOON,
+        lastError: { code: "order_gone", message: OrderGoneError.create().message },
+      },
+    ]);
+    expect(logger.errors).toEqual(["outbox.message_dead"]);
+  });
+
+  it("keeps no unknown error's own text on a retried message, only `internal` (STA-3965)", async () => {
+    const { relay, store, publisher } = relayOf();
+    publisher.failWith = new Error("connect ECONNREFUSED 10.0.0.7:5432 password=hunter2");
+    await store.write([eventMessage({ id: "evt_A", attempts: 0 })]);
+    await relay.relay();
+    expect(store.stored()[0]?.lastError).toEqual({ code: "internal", message: "internal" });
+  });
+
+  it("stalls a consumer refused as not retryable at once, dropping nothing (STA-3965)", async () => {
+    const { relay, feed, batch, logger } = relayOf();
+    batch.failWith = OrderGoneError.create();
+    await feed.append([
+      {
+        change: { model: "Order", id: "ord_1", kind: RowChangeKind.Created, fields: [] },
+        meta: {},
+        occurredAt: NOON,
+      },
+    ]);
+    await relay.relay();
+    await expect(feed.cursor("BatchConsumer")).resolves.toMatchObject({
+      attempts: 1,
+      stalledAt: NOON,
+      lastError: { code: "order_gone" },
+    });
+    expect(logger.errors).toEqual(["outbox.consumer_stalled"]);
+  });
+
+  it("stops a tick whose lease was lost before its next delivery, publishing nothing (STA-3965)", async () => {
+    const { relay, store, publisher } = relayOf(new MemoryLockDriver(clock), 0, [], LostLeaseLocks);
+    await store.write([eventMessage({ id: "evt_A" })]);
+    await expect(relay.relay()).rejects.toBeInstanceOf(LockLeaseLostError);
+    expect(publisher.published).toEqual([]);
+    expect(store.stored()).toMatchObject([{ id: "evt_A", attempts: 0 }]);
   });
 
   it("does nothing while another relay holds the lock", async () => {
@@ -601,7 +686,7 @@ describe(OutboxRelayService, () => {
     const retried = await feed.cursor("BatchConsumer");
     expect(retried).toMatchObject({
       attempts: 1,
-      lastError: { code: "internal", message: "index down" },
+      lastError: { code: "internal", message: "internal" },
     });
     expect(retried?.position).toBeUndefined();
     expect((retried?.availableAt.getTime() ?? 0) > NOON.getTime()).toBe(true);

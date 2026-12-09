@@ -12,6 +12,6 @@ export interface OutboxError {
   /** The refusal's code (`unknown_event`), or `internal` for any other error. */
   readonly code: string;
 
-  /** The error's message. */
+  /** The refusal's message, or `internal` for any other error (`failureOf` of @stackra/errors, STA-3965). */
   readonly message: string;
 }

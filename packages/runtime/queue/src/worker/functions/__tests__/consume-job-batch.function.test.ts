@@ -6,7 +6,7 @@
  *          duplicate or early delivery is retried with the time remaining; a settled one is acknowledged; a body that
  *          is not a job is logged and acknowledged; a scoped job with no isolation bound, and a store or broker failing
  *          while the outcome is recorded, are logged and retried after the job backoff, one message never failing the
- *          batch.
+ *          batch; a refusal that is not retryable is logged and acknowledged at once (STA-3965).
  * Boundary: test only; a map resolver with an allowing `AccessControl`, the `cloudflare_queues` driver over a stand-in
  *           database and a recording broker, a manual clock, and messages built from what the broker recorded, as
  *           Cloudflare Queues would deliver them.
@@ -77,6 +77,12 @@ class RecordingLogger extends Logger {
 }
 
 class ProviderDownError extends Refusal({ kind: ErrorKind.Unavailable }) {}
+
+/** A refusal no retry changes. */
+class RowGoneError extends Refusal({
+  kind: ErrorKind.Conflict,
+  retryable: false,
+}) {}
 
 /** Indexes a note; its input says how it ends. */
 class IndexNoteAction extends Action({
@@ -312,5 +318,18 @@ describe(consumeJobBatch, () => {
     expect(failing.retry).toHaveBeenCalledOnce();
     expect(index.indexed).toEqual(["not_2"]);
     expect(fine.ack).toHaveBeenCalledOnce();
+  });
+
+  it("logs and acknowledges at once a delivery refused as not retryable, never retrying it (STA-3965)", async () => {
+    const { queue, broker, container, logger, driver } = setup();
+    await queue.push(IndexNoteAction, { noteId: "not_1" });
+    driver.claim = async () => {
+      throw RowGoneError.create();
+    };
+    const message = messageOf(broker.sentAt(0));
+    await consumeJobBatch(batchOf([message]), container);
+    expect(logger.errors).toEqual([QUEUE_LOG_EVENTS.deliveryFailed]);
+    expect(message.ack).toHaveBeenCalledOnce();
+    expect(message.retry).not.toHaveBeenCalled();
   });
 });

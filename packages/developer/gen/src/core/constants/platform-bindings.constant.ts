@@ -55,6 +55,8 @@ export const PLATFORM_BINDINGS: Readonly<Record<string, readonly (ClassRef | Tok
     "@stackra/locking#Locks": [
       { name: "LockDriver", from: "@stackra/locking/contracts" },
       { name: "Clock", from: "@stackra/contracts" },
+      // The lost-lease log and counter read the optional Logger and Metrics from it (STA-3965).
+      { name: "Container", from: "@stackra/container" },
     ],
     "@stackra/database#SequenceService": [
       { name: "Database", from: "@stackra/database" },
