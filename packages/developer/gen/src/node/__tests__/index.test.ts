@@ -24,6 +24,7 @@ describe("@stackra/gen/node", () => {
       "generate",
       "generateDocsSite",
       "isDocsMember",
+      "loadDocsSiteSeo",
       "mergeSystemGraphs",
       "openHost",
       "readDocsMember",

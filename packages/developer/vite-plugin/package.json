@@ -69,8 +69,6 @@
     "clean": "rm -rf dist coverage .turbo"
   },
   "dependencies": {
-    "@cloudflare/vite-plugin": "catalog:frontend",
-    "@react-router/dev": "catalog:frontend",
     "@stackra/contracts": "workspace:*",
     "@stackra/gen": "workspace:*",
     "@stackra/i18n": "workspace:*",
@@ -78,6 +76,8 @@
     "@vitejs/plugin-react": "catalog:frontend"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "catalog:frontend",
+    "@react-router/dev": "catalog:frontend",
     "@sentry/vite-plugin": "catalog:frontend",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
@@ -94,11 +94,19 @@
     "vitest": "catalog:quality"
   },
   "peerDependencies": {
+    "@cloudflare/vite-plugin": "catalog:frontend",
+    "@react-router/dev": "catalog:frontend",
     "@sentry/vite-plugin": "catalog:frontend",
     "vite": "catalog:frontend",
     "vite-plugin-pwa": "catalog:frontend"
   },
   "peerDependenciesMeta": {
+    "@cloudflare/vite-plugin": {
+      "optional": true
+    },
+    "@react-router/dev": {
+      "optional": true
+    },
     "@sentry/vite-plugin": {
       "optional": true
     },

@@ -16,12 +16,17 @@ and turns a member's `stackra.config.ts` plus the options gen writes into one Vi
 
 **Tier:** `tier:lib` (`packages/developer/vite-plugin`). One entry, `.`, which runs in Node inside a Vite build.
 Depends on `@stackra/gen` (the class-component pass), `@stackra/i18n` (the locales of the pages),
-`@stackra/contracts` (the target codes and the dev server type, `DevServerOptions`; never `@stackra/runway`, STA-3931), and the framework plugins it wires: `@vitejs/plugin-react`,
-`@tailwindcss/vite`, `@react-router/dev` and `@cloudflare/vite-plugin`. `vite` is a peer, and so are
-`vite-plugin-pwa` and `@sentry/vite-plugin`, both optional: only a member that builds the PWA target adds the first
-(`pnpm add -D vite-plugin-pwa`) and only one that uploads source maps adds the second (`pnpm add -D @sentry/vite-plugin`,
-which brings the Sentry CLI binary), so every other member installs neither the workbox tree nor the Sentry binary.
-Without its peer the PWA target, or the `sourcemaps` option, stops with one error that says what to add.
+`@stackra/contracts` (the target codes and the dev server type, `DevServerOptions`; never `@stackra/runway`, STA-3931), and the framework plugins every member uses: `@vitejs/plugin-react` and
+`@tailwindcss/vite`. `vite` is a peer. Four more are optional peers, each added only by the member that needs it (STA-3932):
+
+- `@cloudflare/vite-plugin` and `@react-router/dev`, for a server-rendered member (`render: "server"`):
+  `pnpm add -D @cloudflare/vite-plugin @react-router/dev`;
+- `vite-plugin-pwa`, for the PWA target: `pnpm add -D vite-plugin-pwa`;
+- `@sentry/vite-plugin`, to upload source maps (it brings the Sentry CLI binary): `pnpm add -D @sentry/vite-plugin`.
+
+So a single-page app installs neither the Workers runtime nor React Router's dev server, and no member installs the
+workbox tree or the Sentry binary it does not use. Without its peer, a server-rendered build, the PWA target or the
+`sourcemaps` option stops with one error that says what to add.
 
 ## What is here
 

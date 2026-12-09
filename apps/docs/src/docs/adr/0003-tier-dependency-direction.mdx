@@ -59,6 +59,11 @@ amendment of 2026-12-09).
    (`installClosure`) and fails when it holds a `runtime` package or grows past its budget: `CLI_INSTALL_BUDGET` for the
    CLI, `TOOLING_INSTALL_BUDGETS` for runway and the Vite plugin. A budget is raised only on purpose, in the change that
    adds the dependency, with the reason in its changeset.
+4. **A package that one path of a tool needs is an optional peer** (STA-3932), loaded on that path with one error that
+   names the package to add when it is missing: gen's `@stackra/seo` (only the Fumadocs docs site), the Vite plugin's
+   `@cloudflare/vite-plugin` and `@react-router/dev` (only a server-rendered member), as `@sentry/vite-plugin` and
+   `vite-plugin-pwa` already were. A table a tool reads from a domain package moves down to contracts instead, as the
+   ISO 4217 exponents did (`CURRENCY_EXPONENTS`, so gen no longer installs `@stackra/money`).
 
 ## Supersedes and sources
 

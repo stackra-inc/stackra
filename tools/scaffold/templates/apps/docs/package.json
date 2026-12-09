@@ -17,6 +17,7 @@
     "@stackra/cli": "workspace:*",
     "@stackra/contracts": "workspace:*",
     "@stackra/gen": "workspace:*",
+    "@stackra/seo": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
     "@types/node": "catalog:",
     "mint": "catalog:docs",

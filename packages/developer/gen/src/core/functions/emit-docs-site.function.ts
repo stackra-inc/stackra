@@ -809,6 +809,12 @@ function fumadocsSite(
 ): DocsSite {
   const { config } = input;
   const from = (input.source ?? DOCS_APP_SOURCE).config;
+  // `@stackra/seo` is an optional peer of gen (STA-3932): the node side loads it and hands it in.
+  if (input.seo === undefined)
+    throw new Error(
+      "emitDocsSite: the Fumadocs renderer needs `seo`, @stackra/seo's functions (`loadDocsSiteSeo()` from @stackra/gen/node)",
+    );
+  const kit = input.seo;
   const locales: readonly DocsLocale[] = config.locales ?? [];
   const reference = services.map((service) => ({
     id: `api-reference/${kebabCase(service.key)}`,
@@ -959,6 +965,7 @@ function fumadocsSite(
       wordmark: svgAsset(config.logo?.dark),
     },
     seoPages,
+    kit,
   );
 
   const site = {

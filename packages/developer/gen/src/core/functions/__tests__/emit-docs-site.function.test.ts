@@ -17,6 +17,7 @@
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
+import { DOCS_SITE_SEO_KIT as seo } from "#core/__tests__/fixtures/docs-site-seo-kit.fixture";
 import { DOCS_MEMBER_SOURCE } from "#core/constants/docs-member-source.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { emitDocsSite } from "#core/functions/emit-docs-site.function";
@@ -252,8 +253,18 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     { path: "snippets/steps.mdx", content: "<Tip>Install first.</Tip>\n" },
   ];
 
+  /** STA-3932: `@stackra/seo` is an optional peer of gen; the node side loads it and hands it in. */
+  it("refuses to write a Fumadocs site with no SEO kit, and names the loader", () => {
+    expect(() =>
+      emitDocsSite({ config: CONFIG, files: FUMADOCS_FILES, services: [] }, "fumadocs"),
+    ).toThrow(/loadDocsSiteSeo/);
+  });
+
   const fumadocs = (patch: Partial<DocsSiteInput> = {}) =>
-    emitDocsSite({ config: CONFIG, files: FUMADOCS_FILES, services: [], ...patch }, "fumadocs");
+    emitDocsSite(
+      { config: CONFIG, files: FUMADOCS_FILES, services: [], seo, ...patch },
+      "fumadocs",
+    );
 
   const fumadocsCodes = (patch: Partial<DocsSiteInput>) =>
     fumadocs(patch).errors.map((error) => error.code);
@@ -726,7 +737,7 @@ describe("emitDocsSite with locales", () => {
   ];
   const site = (patch: Partial<DocsSiteInput["config"]> = {}, files = FILES_EN_AR) =>
     emitDocsSite(
-      { config: { ...CONFIG, raw: {}, locales: LOCALES, ...patch }, files, services: [] },
+      { config: { ...CONFIG, raw: {}, locales: LOCALES, ...patch }, files, services: [], seo },
       "fumadocs",
     );
   const text = (result: ReturnType<typeof site>, path: string): string =>
@@ -736,7 +747,7 @@ describe("emitDocsSite with locales", () => {
   it("keeps a single-language site byte-identical when locales is empty", () => {
     const files = FILES_EN_AR.filter((file) => !file.path.includes(".ar."));
     expect(site({ locales: [] }, files)).toEqual(
-      emitDocsSite({ config: { ...CONFIG, raw: {} }, files, services: [] }, "fumadocs"),
+      emitDocsSite({ config: { ...CONFIG, raw: {} }, files, services: [], seo }, "fumadocs"),
     );
   });
 

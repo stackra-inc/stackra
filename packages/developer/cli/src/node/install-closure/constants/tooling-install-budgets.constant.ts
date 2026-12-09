@@ -28,9 +28,12 @@ export const TOOLING_INSTALL_BUDGETS: Readonly<Record<string, ToolingInstallBudg
       packages: 70,
       forbiddenCategories: Object.freeze(["runtime"]),
     }),
-    /** The Vite plugin: 395 when the guard landed (13 workspace, 382 external); runway came with it before STA-3931. */
+    /**
+     * The Vite plugin: 193 (12 workspace, 181 external) since its Workers and React Router plugins became optional
+     * peers and gen dropped seo and money (STA-3932); 395 when the guard landed; 453 with runway before STA-3931.
+     */
     "@stackra/vite-plugin": Object.freeze({
-      packages: 400,
+      packages: 200,
       forbiddenCategories: Object.freeze(["runtime"]),
     }),
   });

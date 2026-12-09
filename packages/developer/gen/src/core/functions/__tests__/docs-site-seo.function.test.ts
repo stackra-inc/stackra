@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { DOCS_SITE_SEO_KIT as seo } from "#core/__tests__/fixtures/docs-site-seo-kit.fixture";
 import { docsSiteSeo } from "#core/functions/docs-site-seo.function";
 import type { DocsSeoPage } from "#core/types/docs-seo-page.type";
 import type { DocsSeoSite } from "#core/types/docs-seo-site.type";
@@ -77,7 +78,7 @@ const text = (files: { path: string; content: string }[], path: string): string 
 
 /** The head of `url` as `tag attr=value… | text` lines. */
 function head(url: string, site = SITE, pages = PAGES): string[] {
-  const heads = JSON.parse(text(docsSiteSeo(site, pages).files, "app/seo.json")) as Record<
+  const heads = JSON.parse(text(docsSiteSeo(site, pages, seo).files, "app/seo.json")) as Record<
     string,
     { tag: string; attributes: Record<string, string>; text?: string }[]
   >;
@@ -97,7 +98,7 @@ const jsonLd = (url: string): Record<string, unknown>[] =>
 
 describe("docsSiteSeo", () => {
   it("writes the SEO files, sorted by path", () => {
-    expect(docsSiteSeo(SITE, PAGES).files.map((file) => file.path)).toEqual([
+    expect(docsSiteSeo(SITE, PAGES, seo).files.map((file) => file.path)).toEqual([
       "app/seo.json",
       "public/robots.txt",
       "public/site.webmanifest",
@@ -213,7 +214,7 @@ describe("docsSiteSeo", () => {
   });
 
   it("writes the sitemap with lastmod, alternates and each card", () => {
-    const sitemap = text(docsSiteSeo(SITE, PAGES).files, "public/sitemap.xml");
+    const sitemap = text(docsSiteSeo(SITE, PAGES, seo).files, "public/sitemap.xml");
     expect(sitemap.match(/<url>/g)).toHaveLength(3);
     expect(sitemap).toContain("<loc>https://docs.acme.test/install</loc>");
     expect(sitemap).toContain("<lastmod>2026-12-01T10:00:00.000Z</lastmod>");
@@ -229,7 +230,7 @@ describe("docsSiteSeo", () => {
       url: `/p/${index}`,
       languages: {},
     })) as DocsSeoPage[];
-    const files = docsSiteSeo(SITE, many).files;
+    const files = docsSiteSeo(SITE, many, seo).files;
     expect(files.map((file) => file.path)).toContain("public/sitemaps/sitemap-2.xml");
     expect(text(files, "public/sitemap.xml")).toContain(
       "<sitemap><loc>https://docs.acme.test/sitemaps/sitemap-1.xml</loc></sitemap>",
@@ -237,13 +238,15 @@ describe("docsSiteSeo", () => {
   });
 
   it("allows every crawler and names the sitemap in robots.txt", () => {
-    expect(text(docsSiteSeo(SITE, PAGES).files, "public/robots.txt")).toBe(
+    expect(text(docsSiteSeo(SITE, PAGES, seo).files, "public/robots.txt")).toBe(
       "User-agent: *\nAllow: /\n\nSitemap: https://docs.acme.test/sitemap.xml\n",
     );
   });
 
   it("writes the web manifest with the 192 and 512 icons", () => {
-    expect(JSON.parse(text(docsSiteSeo(SITE, PAGES).files, "public/site.webmanifest"))).toEqual({
+    expect(
+      JSON.parse(text(docsSiteSeo(SITE, PAGES, seo).files, "public/site.webmanifest")),
+    ).toEqual({
       name: "Handbook",
       short_name: "Handbook",
       description: "The handbook.",
@@ -262,7 +265,7 @@ describe("docsSiteSeo", () => {
   });
 
   it("asks for one card per page, the fallback card and the icons", () => {
-    const { renders } = docsSiteSeo(SITE, PAGES);
+    const { renders } = docsSiteSeo(SITE, PAGES, seo);
     // Sorted by URL: the home page, the Arabic page, then the English article.
     expect(renders.cards).toEqual([
       {
@@ -308,7 +311,7 @@ describe("docsSiteSeo", () => {
 
   it("writes site-relative URLs and no manifest or icons without an origin or an SVG mark", () => {
     const bare = { ...SITE, origin: "", mark: undefined };
-    const { files, renders } = docsSiteSeo(bare, PAGES);
+    const { files, renders } = docsSiteSeo(bare, PAGES, seo);
     expect(files.map((file) => file.path)).not.toContain("public/site.webmanifest");
     expect(renders.icons).toBeUndefined();
     expect(head("/install", bare)).toContain("link rel=canonical href=/install");

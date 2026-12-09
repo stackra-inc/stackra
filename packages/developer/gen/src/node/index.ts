@@ -19,6 +19,7 @@ export { discoverMember } from "#node/functions/discover-member.function";
 export { generateDocsSite } from "#node/functions/generate-docs-site.function";
 export { generate } from "#node/functions/generate.function";
 export { isDocsMember } from "#node/functions/is-docs-member.function";
+export { loadDocsSiteSeo } from "#node/functions/load-docs-site-seo.function";
 export { mergeSystemGraphs } from "#node/functions/merge-system-graphs.function";
 export { openHost } from "#node/functions/open-host.function";
 export { readDocsMember } from "#node/functions/read-docs-member.function";

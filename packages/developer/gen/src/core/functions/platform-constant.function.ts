@@ -3,20 +3,71 @@
  * Purpose: `platformConstant`, gen's evaluation of the closed set of platform constructors a default may use:
  *          `Duration.seconds|minutes|hours|days|parse`, `Money.of|ofMinor|zero` and `Translated.of`, run at build time
  *          with the real implementations so the default is exactly what the runtime would build (`Translated.of` is
- *          checked here as `@stackra/model` checks it, since gen does not depend on that package).
+ *          checked here as `@stackra/model` checks it, since gen does not depend on that package). The `Money.*`
+ *          constructors are evaluated here too, over the ISO 4217 exponents of `@stackra/contracts`
+ *          (`CURRENCY_EXPONENTS`, the table `@stackra/money` reads), with `Money`'s own rules and refusals, so gen
+ *          does not install `@stackra/money` and its tree (STA-3932); a parity test holds the two equal.
  * Boundary: pure: the constructors read no clock, locale or environment. Any other callee is not a constant
  *           (`undefined`), which the analyser reports as `shape_default_not_constant`.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: defaults built by Duration.* and Money.of are constants); ADR 0162
  *                     (decision 2: a `Translated` default is its locale map); OS gen pass 2026-10-26 (STA-1283).
  */
-import { Duration } from "@stackra/contracts";
-import { Money } from "@stackra/money";
+import { CURRENCY_EXPONENTS, Duration } from "@stackra/contracts";
 
 import type { FieldDefault } from "#core/types/field-default.type";
 
+/** An amount as `Money` holds it: whole minor units of one ISO 4217 currency. */
+interface MoneyParts {
+  readonly minor: number;
+  readonly currency: string;
+}
+
+/** The largest minor amount, as a BigInt for exact comparison (`Money`'s own limit). */
+const MAX_MINOR = BigInt(Number.MAX_SAFE_INTEGER);
+
+/** A plain decimal amount: optional minus, digits, optional fraction (`Money.of`'s own pattern). */
+const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?$/;
+
+/** The currency's exponent, or `Money`'s RangeError for a code with no minor units. */
+function exponentOf(currency: string): number {
+  if (!Object.hasOwn(CURRENCY_EXPONENTS, currency))
+    throw new RangeError(`Money: "${currency}" is not an ISO 4217 currency code with minor units`);
+  return CURRENCY_EXPONENTS[currency as keyof typeof CURRENCY_EXPONENTS];
+}
+
+/** `minor` as a number, or `Money`'s RangeError when it is beyond the safe-integer limit. */
+function safeMinor(minor: bigint): number {
+  if (minor > MAX_MINOR || minor < -MAX_MINOR)
+    throw new RangeError(`Money: ${minor} minor units is beyond Number.MAX_SAFE_INTEGER`);
+  return minor === 0n ? 0 : Number(minor);
+}
+
+/** `Money.ofMinor(minor, currency)`, as the runtime builds it. */
+function moneyOfMinor(minor: number, currency: string): MoneyParts {
+  if (!Number.isSafeInteger(minor))
+    throw new RangeError(`Money.ofMinor: ${minor} is not a safe integer number of minor units`);
+  exponentOf(currency);
+  return { minor: minor === 0 ? 0 : minor, currency };
+}
+
+/** `Money.of(decimal, currency)`, as the runtime builds it: never rounded, never past the currency's exponent. */
+function moneyOf(decimal: string, currency: string): MoneyParts {
+  const exponent = exponentOf(currency);
+  const match = DECIMAL.exec(decimal);
+  if (match === null)
+    throw new RangeError(`Money.of: "${decimal}" is not a decimal amount such as "12.50"`);
+  const [, sign, whole = "0", fraction = ""] = match;
+  if (fraction.length > exponent)
+    throw new RangeError(
+      `Money.of: ${currency} has ${exponent} fraction digits, "${decimal}" has ${fraction.length}`,
+    );
+  const minor = BigInt(whole + fraction.padEnd(exponent, "0"));
+  return { minor: safeMinor(sign === undefined ? minor : -minor), currency };
+}
+
 /** The default of a money value, in the codec's wire form, rebuilt from minor units in generated code. */
-function moneyDefault(money: Money): FieldDefault {
+function moneyDefault(money: MoneyParts): FieldDefault {
   return {
     value: { minor: money.minor, currency: money.currency },
     code: `Money.ofMinor(${money.minor}, ${JSON.stringify(money.currency)})`,
@@ -78,16 +129,16 @@ export function platformConstant(
     }
     case "Money.of": {
       return typeof first === "string" && typeof second === "string"
-        ? moneyDefault(Money.of(first, second))
+        ? moneyDefault(moneyOf(first, second))
         : undefined;
     }
     case "Money.ofMinor": {
       return typeof first === "number" && typeof second === "string"
-        ? moneyDefault(Money.ofMinor(first, second))
+        ? moneyDefault(moneyOfMinor(first, second))
         : undefined;
     }
     case "Money.zero": {
-      return typeof first === "string" ? moneyDefault(Money.zero(first)) : undefined;
+      return typeof first === "string" ? moneyDefault(moneyOfMinor(0, first)) : undefined;
     }
     case "Translated.of": {
       return translatedDefault(first);

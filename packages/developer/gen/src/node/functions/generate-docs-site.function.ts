@@ -34,6 +34,7 @@ import type { DocsSiteInput } from "#core/types/docs-site-input.type";
 import type { GenError } from "#core/types/gen-error.type";
 import { filesUnder } from "#node/functions/files-under.function";
 import { isDocsMember } from "#node/functions/is-docs-member.function";
+import { loadDocsSiteSeo } from "#node/functions/load-docs-site-seo.function";
 import { readDocsMember } from "#node/functions/read-docs-member.function";
 import { readLastModified } from "#node/functions/read-last-modified.function";
 import { readServiceManifests } from "#node/functions/read-service-manifests.function";
@@ -136,9 +137,12 @@ export async function generateDocsSite(
             .map((file) => ({ key: file.path, path: resolve(file.path) })),
         )
       : undefined;
+  // The Fumadocs site's SEO layer needs @stackra/seo, an optional peer of gen (STA-3932): loaded only here.
+  const seo = renderer === "fumadocs" ? await loadDocsSiteSeo() : undefined;
   const site = emitDocsSite(
     {
       config,
+      ...(seo === undefined ? {} : { seo }),
       files,
       services,
       ...("source" in read ? { source: read.source } : {}),

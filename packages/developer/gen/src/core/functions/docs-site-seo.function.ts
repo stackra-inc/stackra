@@ -20,17 +20,6 @@
  * Governing contract: ADR 0301 (decisions 3, 4 and 7: robots, structured data, the SEO chain and the derived image);
  *                     ADR 0514 (the prerendered Fumadocs site on a Worker); STA-3788.
  */
-import {
-  breadcrumbListJsonLd,
-  headTags,
-  organizationJsonLd,
-  resolveSeo,
-  robotsTxt,
-  webManifest,
-  webSiteJsonLd,
-  writeSitemap,
-  writeSitemapIndex,
-} from "@stackra/seo";
 import type { HeadTag, JsonLd, SitemapEntry } from "@stackra/seo";
 
 import { SHARE_CARD } from "#core/constants/share-card.constant";
@@ -39,6 +28,7 @@ import type { DocsSeoPage } from "#core/types/docs-seo-page.type";
 import type { DocsSeoSite } from "#core/types/docs-seo-site.type";
 import type { DocsShareCard } from "#core/types/docs-share-card.type";
 import type { DocsSiteRenders } from "#core/types/docs-site-renders.type";
+import type { DocsSiteSeoKit } from "#core/types/docs-site-seo-kit.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 
 /** The URLs one sitemap file may hold (the protocol's limit). */
@@ -61,14 +51,27 @@ const FALLBACK_CARD = "og/site.png";
  *
  * @param site - the site-wide facts.
  * @param pages - every page the site prerenders, in any order.
+ * @param kit - `@stackra/seo`'s functions, which gen's node side loads (`loadDocsSiteSeo`): an optional peer of gen.
  * @example
- * const { files, renders } = docsSiteSeo(site, pages);
+ * const { files, renders } = docsSiteSeo(site, pages, await loadDocsSiteSeo());
  * files.map((file) => file.path); // ["app/seo.json", "public/robots.txt", "public/site.webmanifest", "public/sitemap.xml"]
  */
 export function docsSiteSeo(
   site: DocsSeoSite,
   pages: readonly DocsSeoPage[],
+  kit: DocsSiteSeoKit,
 ): { readonly files: GeneratedFile[]; readonly renders: DocsSiteRenders } {
+  const {
+    breadcrumbListJsonLd,
+    headTags,
+    organizationJsonLd,
+    resolveSeo,
+    robotsTxt,
+    webManifest,
+    webSiteJsonLd,
+    writeSitemap,
+    writeSitemapIndex,
+  } = kit;
   const absolute = (path: string): string => `${site.origin}${path}`;
   const organizationId = `${site.organization.url.replace(/\/+$/, "")}/#organization`;
   const websiteId = absolute("/#website");

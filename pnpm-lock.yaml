@@ -843,6 +843,9 @@ importers:
       '@stackra/icons':
         specifier: workspace:*
         version: link:../../packages/design-system/icons
+      '@stackra/seo':
+        specifier: workspace:*
+        version: link:../../packages/cross-cutting/seo
       '@stackra/tokens':
         specifier: workspace:*
         version: link:../../packages/design-system/tokens
@@ -5159,12 +5162,6 @@ importers:
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
-      '@stackra/money':
-        specifier: workspace:*
-        version: link:../../commerce/money
-      '@stackra/seo':
-        specifier: workspace:*
-        version: link:../../cross-cutting/seo
       '@stackra/support':
         specifier: workspace:*
         version: link:../../foundation/support
@@ -5187,6 +5184,12 @@ importers:
       '@stackra/container':
         specifier: workspace:*
         version: link:../../foundation/container
+      '@stackra/money':
+        specifier: workspace:*
+        version: link:../../commerce/money
+      '@stackra/seo':
+        specifier: workspace:*
+        version: link:../../cross-cutting/seo
       '@stackra/testing':
         specifier: workspace:*
         version: link:../testing
@@ -5558,12 +5561,6 @@ importers:
 
   packages/developer/vite-plugin:
     dependencies:
-      '@cloudflare/vite-plugin':
-        specifier: catalog:frontend
-        version: 1.63.0(@types/node@26.6.4)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(wrangler@4.148.0(@types/node@26.6.4))
-      '@react-router/dev':
-        specifier: catalog:frontend
-        version: 7.18.5(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(terser@5.51.3)(typescript@7.0.2)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(wrangler@4.148.0(@types/node@26.6.4))(yaml@2.9.1)
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
@@ -5580,6 +5577,12 @@ importers:
         specifier: catalog:frontend
         version: 6.1.1(babel-plugin-react-compiler@1.0.0)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))
     devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: catalog:frontend
+        version: 1.63.0(@types/node@26.6.4)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(wrangler@4.148.0(@types/node@26.6.4))
+      '@react-router/dev':
+        specifier: catalog:frontend
+        version: 7.18.5(@types/node@26.6.4)(jiti@2.7.0)(lightningcss@1.33.0)(react-router@7.18.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(terser@5.51.3)(typescript@7.0.2)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.3)(yaml@2.9.1))(wrangler@4.148.0(@types/node@26.6.4))(yaml@2.9.1)
       '@sentry/vite-plugin':
         specifier: catalog:frontend
         version: 5.4.1(rollup@4.65.0)(supports-color@10.2.2)

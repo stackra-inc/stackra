@@ -25,8 +25,8 @@ locks it in the committed `stackra.manifest.json`, compiles shape classes to zod
 member module and the entries, and compiles class components to function components.
 
 **Tier:** `tier:lib` (`packages/developer/gen`). Entries `.`, `./node`, `./testing` and the `./metro-transformer` tool
-hook (ADR 0127, 2026-10-24 note). Depends on `@stackra/contracts`, `@stackra/errors`, `@stackra/money`, `@stackra/support`
-(case helpers), `typescript`
+hook (ADR 0127, 2026-10-24 note). Depends on `@stackra/contracts` (also the ISO 4217 exponents a `Money.*` default is checked
+against), `@stackra/errors`, `@stackra/support` (case helpers), `@stackra/tokens`, `typescript`
 7.0.2 (with 6.0.3 as `typescript6`, the fallback host) and `@babel/core`. It folds the old `ir` and `source` packages:
 the committed manifest is the IR, and source is read behind one host seam, never through ts-morph.
 
@@ -300,7 +300,9 @@ refusals: `docs_meta_invalid`, `docs_meta_entry_invalid` (`!name`, `z...a`, link
 `docs_meta_root_nested`.
 
 A Fumadocs site ships its search and share layer by default (STA-3788), built from `@stackra/seo` (ADR 0301), never
-hand-written tags:
+hand-written tags. `@stackra/seo` (with Satori and resvg) is an optional peer of gen (STA-3932): a docs member adds it
+(`pnpm add -D @stackra/seo`), every other member never installs it, and a Fumadocs run without it stops with that
+instruction. The layer:
 
 - **Every page's head** (`app/seo.json`, read by the page route's loader at prerender time and written by its `meta`
   export): title, description (the site's when the page has none), a canonical link on the site's origin, hreflang
