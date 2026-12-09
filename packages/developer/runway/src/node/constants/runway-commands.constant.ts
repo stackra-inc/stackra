@@ -8,9 +8,9 @@
  *          configuration, plan item A42), the image step `image:publish` / `image:verify` (STA-609, ADR 0174),
  *          `data` (Figentra Data's lifecycle, ADR 0544), `resources` (the Cloudflare queues, R2 buckets and KV
  *          namespaces the Worker members declare, STA-3856), the Compose target's `compose build`, `render`,
- *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the
- *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is
- *          left.
+ *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), `compose deploy`, which deploys the
+ *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1), and `dns` (the DNS
+ *          records and tunnel ingress rules of the declared hostnames, STA-3856). No passthrough command is left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
  * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616);
@@ -29,6 +29,7 @@ import { RunwayEasPreflightCommand } from "#node/commands/runway-eas-preflight.c
 import { RunwayDataCommand } from "#node/commands/runway-data.command";
 import { RunwayCutoverChecklistCommand } from "#node/commands/runway-cutover-checklist.command";
 import { RunwayDeployCommand } from "#node/commands/runway-deploy.command";
+import { RunwayDnsCommand } from "#node/commands/runway-dns.command";
 import { RunwayDriftCommand } from "#node/commands/runway-drift.command";
 import { RunwayEnvCheckCommand } from "#node/commands/runway-env-check.command";
 import { RunwayEnvOrphansCommand } from "#node/commands/runway-env-orphans.command";
@@ -85,4 +86,5 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayComposeUpCommand,
   RunwayComposeDownCommand,
   RunwayComposeDeployCommand,
+  RunwayDnsCommand,
 ]);
