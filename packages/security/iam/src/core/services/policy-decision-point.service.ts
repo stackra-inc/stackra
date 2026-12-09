@@ -20,11 +20,15 @@
  *           permission no regular grant does, inside its window, past `breakable` denies only. A condition on a
  *           dimension another service owns is tested against the `DimensionValues` projection first: a value not
  *           projected or retired fails an allow and holds a deny (ADR 0351 decision 4). `fieldAccess` answers the field
- *           rules in force for a record (hidden, read-only).
+ *           rules in force for a record (hidden, read-only). A permission held only in its `.own` form
+ *           (`<key>.own`, STA-3980) allows with reason `own` and `own: true` when no record is known (the read filter
+ *           narrows the model's reads), and with an owner given (`options.owner`) only when it is the originating
+ *           principal; a deny still beats it, and break-glass never widens it.
  * Runtime: isomorphic
  * Governing contract: ADR 0208 (decisions 1 to 4, and the 0327 and 0333 notes); ADR 0132 (decision 5); ADR 0333
  *                     (decisions 2, 3 and 7, as amended by ADR 0462); ADR 0099 (as amended by 0294); ADR 0098 (the actor chain); ADR 0351
- *                     (decisions 3 and 4); STA-595 (field rules, break-glass, restricted permissions).
+ *                     (decisions 3 and 4); STA-595 (field rules, break-glass, restricted permissions); ADR 0208
+ *                     (amendment of 2026-12-09, STA-3980: the `.own` suffix).
  */
 import { PERMISSION_REGISTRY, permissionKey, Service } from "@stackra/container";
 import {
@@ -51,6 +55,7 @@ import type {
   PolicySource,
 } from "#contracts/index";
 import { DIMENSION_REGISTRY } from "#core/constants/dimension-registry.constant";
+import { OWN_SUFFIX } from "#core/constants/own-suffix.constant";
 import { ROLE_REGISTRY } from "#core/constants/role-registry.constant";
 import { AccessReason } from "#core/enums/access-reason.enum";
 import { Decision } from "#core/enums/decision.enum";
@@ -265,10 +270,22 @@ export class PolicyDecisionPointService extends Service {
   ): Promise<AccessExplanation> {
     const key = permissionKey(permission);
     const at = options.at ?? this.clock.now();
-    let result = await this.explainLink(actor, key, options, at);
-    for (let link = actor.onBehalfOf; result.allowed && link !== undefined; link = link.onBehalfOf)
+    // a `.own` grant is compared with the originating principal: the user a service or an agent acts for
+    const subject = subjectOf(actor).id;
+    let result = await this.explainLink(actor, key, options, at, subject);
+    let own = result.own === true;
+    for (
+      let link = actor.onBehalfOf;
+      result.allowed && link !== undefined;
+      link = link.onBehalfOf
+    ) {
       // oxlint-disable-next-line no-await-in-loop -- reason: a later link is read only while the chain still holds
-      result = await this.explainLink(link, key, options, at);
+      result = await this.explainLink(link, key, options, at, subject);
+      own ||= result.own === true;
+    }
+    // one link held only the `.own` form, so the whole call is narrowed to the subject's own records
+    if (result.allowed && own && result.own !== true)
+      return { ...result, reason: AccessReason.Own, own: true };
     return result;
   }
 
@@ -400,12 +417,13 @@ export class PolicyDecisionPointService extends Service {
     );
   }
 
-  /** The decision for one link of the chain. */
+  /** The decision for one link of the chain; a `.own` grant is compared with `subject`, the originating principal. */
   private async explainLink(
     link: Actor,
     key: string,
     options: CheckOptions,
     at: Date,
+    subject: PublicId,
   ): Promise<AccessExplanation> {
     const principal = link.id;
     if (isPlatform(link)) return { allowed: true, reason: AccessReason.Platform, principal };
@@ -426,6 +444,13 @@ export class PolicyDecisionPointService extends Service {
       ? grants.filter((grant) => grant.grantedBy !== undefined && grant.grantedBy !== principal)
       : grants;
     const grant = counted.find((candidate) => roleHolds(candidate.role, snapshot, key));
+    // `.own`: held on the subject's own records only; break-glass never widens it (it is tried only without one)
+    const owned =
+      grant === undefined
+        ? counted.find((candidate) => roleHolds(candidate.role, snapshot, `${key}${OWN_SUFFIX}`))
+        : undefined;
+    if (owned !== undefined)
+      return this.explainOwn(snapshot, owned, key, options, { at, principal, subject });
     const glasses = snapshot.breakGlass ?? [];
     const glass =
       grant === undefined
@@ -458,6 +483,41 @@ export class PolicyDecisionPointService extends Service {
         breakGlass: glass,
       };
     return { allowed: true, reason: AccessReason.Granted, principal, version, role: grant.role };
+  }
+
+  /**
+   * The decision for a link that holds `key` only through `owned`'s `.own` form: refused when the record's owner is
+   * known and is not `subject`, refused by a matching deny (a `.own` grant is a grant, so breakable denies bind it
+   * too), else allowed with `own: true`, which tells the read filter to narrow the model's reads.
+   */
+  private explainOwn(
+    snapshot: PolicySnapshot,
+    owned: Grant,
+    key: string,
+    options: CheckOptions,
+    link: { readonly at: Date; readonly principal: PublicId; readonly subject: PublicId },
+  ): AccessExplanation {
+    const { version } = snapshot;
+    const { at, principal, subject } = link;
+    if (options.owner !== undefined && options.owner !== subject)
+      return { allowed: false, reason: AccessReason.NotOwner, principal, version };
+    const grants = snapshot.grants.filter((grant) => applies(grant, options.scope, at));
+    const rule = snapshot.denies.findIndex(
+      (deny) =>
+        coversPermission(deny.permission, key, true) &&
+        inAudience(deny.audience, grants, options.scope) &&
+        conditionHolds(deny.condition, options.record, at, this.live, true),
+    );
+    if (rule !== -1)
+      return { allowed: false, reason: AccessReason.Denied, principal, version, rule };
+    return {
+      allowed: true,
+      reason: AccessReason.Own,
+      principal,
+      version,
+      role: owned.role,
+      own: true,
+    };
   }
 
   /**

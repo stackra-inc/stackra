@@ -12,11 +12,13 @@
  *           without one is not governed by it, and a cycle of follows fails the read. No principal (a listener, a job
  *           runner, a seeder outside every call) is the platform's own code, which the decision point lets see every
  *           record, as it does a system or job actor. The call's scope node and its one instant come from the running
- *           call's context.
+ *           call's context. A call whose permission the principal holds only in its `.own` form (STA-3980) also
+ *           narrows the permission's model (`ownedModelMatches`) to the records it owns, `ownerId` = the originating
+ *           principal, and to no record when that model has no `HasOwner`: fail closed, never the whole tenant.
  * Runtime: node
  * Governing contract: ADR 0333 (decisions 1 to 5, and its amendment: relations, counts and aggregates); ADR 0208
- *                     (decision 3); ADR 0327 (no bypass); ADR 0294 (decisions 16 and 17); STA-933 (existence-only
- *                     query).
+ *                     (decision 3, and the amendment of 2026-12-09: `.own`); ADR 0327 (no bypass); ADR 0294 (decisions
+ *                     16 and 17); STA-933 (existence-only query).
  */
 import type { ExtensionContext } from "@stackra/actions";
 import type { ContextStorage } from "@stackra/actions/contracts";
@@ -24,11 +26,12 @@ import { type AnyClass, Driver } from "@stackra/container";
 import type { Clock, Actor, ScopeRef } from "@stackra/contracts";
 import { VisibilityFilter } from "@stackra/database/contracts";
 import type { Where } from "@stackra/database/contracts";
-import { Visibility } from "@stackra/model";
+import { traitsOf, Visibility } from "@stackra/model";
 import type { Condition } from "@stackra/rules";
 
 import { Capability } from "#contracts/index";
 import type { PolicyDecisionPointService } from "#core/index";
+import { ownedModelMatches } from "#node/functions/owned-model-matches.function";
 import { VISIBILITY_REGISTRY } from "#node/constants/visibility-registry.constant";
 import { whereOf } from "#node/functions/where-of.function";
 
@@ -103,7 +106,35 @@ export class IamVisibilityFilterDriver extends Driver(VisibilityFilter) {
     // credential fallback); drop it once every call carries its scope node (ADR 0327 decision 6).
     const scope = call?.scope;
     const at = call?.now() ?? this.clock.now();
-    return (await this.filterOf(model, principal, scope, at, [], capabilities)) as Where<M>;
+    const filter = await this.filterOf(model, principal, scope, at, [], capabilities);
+    const own = await this.ownFilter(model, principal, call?.permission, scope, at);
+    if (own === undefined) return filter as Where<M>;
+    return (isOpen(filter) ? own : { $and: [filter, own] }) as Where<M>;
+  }
+
+  /**
+   * The `.own` narrowing of a read of `model`: `{ ownerId }` of the originating principal when the call's permission
+   * is held only as `<permission>.own` and `model` is that permission's model, `{ $or: [] }` (no record) when that
+   * model has no `HasOwner`, else `undefined`. A model the permission does not name (a lookup inside the call) is not
+   * narrowed here: its own permission and visibility rules govern it.
+   */
+  private async ownFilter(
+    model: AnyClass,
+    principal: Actor,
+    permission: string | undefined,
+    scope: ScopeRef | undefined,
+    at: Date,
+  ): Promise<object | undefined> {
+    if (permission === undefined || !ownedModelMatches(permission, model.name)) return undefined;
+    const answer = await this.pdp.explain(principal, permission, {
+      ...(scope === undefined ? {} : { scope }),
+      at,
+    });
+    if (answer.own !== true) return undefined;
+    if (!traitsOf(model).some((trait) => trait.name === "has_owner")) return { $or: [] };
+    let subject = principal;
+    while (subject.onBehalfOf !== undefined) subject = subject.onBehalfOf;
+    return { ownerId: subject.id };
   }
 
   /** The filter of `model`, with the models followed on the way to it in `path`. */

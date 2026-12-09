@@ -5,7 +5,9 @@
  *          call's scope node and instant; an unmatched record follows the registered answer (nothing visible on
  *          `Deny` with no rule); a followed relation nests the related model's filter under it and lets a record
  *          without the related record through; a cycle of follows fails; the driver is a `VisibilityFilter`; the
- *          existence conditions take `see` or `exists`, through relations too, while reads keep `see` alone.
+ *          existence conditions take `see` or `exists`, through relations too, while reads keep `see` alone; a call
+ *          whose permission is held only as `.own` narrows its model to the caller's records, or to none without
+ *          `HasOwner`, and leaves other models and full grants alone (STA-3980).
  * Boundary: test only; the source is `MemoryPolicySourceDriver`, the clock fixed, the call context a settable stand-in.
  *           The registry is cleared before each test.
  * Runtime: node (vitest)
@@ -33,6 +35,7 @@ import type { MemoryPolicyState } from "#core/index";
 import { VISIBILITY_REGISTRY } from "#node/constants/visibility-registry.constant";
 import { IamVisibilityFilterDriver } from "#node/drivers/iam-visibility-filter.driver";
 import { registerVisibility } from "#node/functions/register-visibility.function";
+import { HasOwner } from "#node/traits/has-owner.trait";
 
 const NOW = new Date("2026-10-25T09:00:00Z");
 const ACME: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2w1", path: "platform.acme" };
@@ -214,5 +217,50 @@ describe(IamVisibilityFilterDriver, () => {
     expect(await driver.existenceConditionsFor(Matter, customer)).toEqual({
       $or: [{ $or: [OPEN_FILTER] }, { $or: [] }],
     });
+  });
+});
+
+/** A ticket with an owner, the model `support.ticket.*` permissions name. */
+class Ticket extends Model.with(HasOwner) {}
+
+/** A lookup with no owner, read inside a ticket call. */
+class Category extends Model.with() {}
+
+describe("IamVisibilityFilterDriver .own (STA-3980)", () => {
+  beforeEach(() => {
+    VISIBILITY_REGISTRY.clear();
+  });
+
+  /** Customers hold ticket and invoice reads on their own records only; staff hold the full reads. */
+  const OWN: MemoryPolicyState = {
+    grants: [
+      { principal: customer.id, role: "requester", scope: ROOT },
+      { principal: staff.id, role: "agent", scope: ROOT },
+    ],
+    roles: {
+      requester: ["support.ticket.read.own", "billing.invoice.read.own"],
+      agent: ["support.ticket.read", "billing.invoice.read"],
+    },
+  };
+
+  it("narrows the permission's model to the caller's own records", async () => {
+    const { driver, context } = driverOver(OWN);
+    context.value = { scope: ACME, now: () => NOW, permission: "support.ticket.read" };
+    expect(await driver.conditionsFor(Ticket, customer)).toEqual({ ownerId: customer.id });
+    expect(await driver.conditionsFor(Category, customer)).toEqual({});
+  });
+
+  it("reads nothing of the permission's model when it has no owner", async () => {
+    const { driver, context } = driverOver(OWN);
+    context.value = { scope: ACME, now: () => NOW, permission: "billing.invoice.read" };
+    expect(await driver.conditionsFor(Invoice, customer)).toEqual({ $or: [] });
+  });
+
+  it("leaves a full grant, and a call without a permission, unchanged", async () => {
+    const { driver, context } = driverOver(OWN);
+    context.value = { scope: ACME, now: () => NOW, permission: "support.ticket.read" };
+    expect(await driver.conditionsFor(Ticket, staff)).toEqual({});
+    context.value = { scope: ACME, now: () => NOW };
+    expect(await driver.conditionsFor(Ticket, customer)).toEqual({});
   });
 });

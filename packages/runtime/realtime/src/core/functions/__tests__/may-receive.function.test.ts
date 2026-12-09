@@ -2,6 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `mayReceive`: the permission is required everywhere, a principal channel reaches only its own
  *          principal (whatever the realm list), a tenant channel only the same tenant's sessions of an allowed realm,
+ *          a session restricted to a subtree only the broadcasts whose path is inside it (none without a path, STA-3980),
  *          and any other channel shape reaches nobody.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -55,5 +56,24 @@ describe("mayReceive", () => {
   it("denies any other channel shape", () => {
     for (const channel of ["tenant.ten_1", "tenant.ten_1.orders.extra", "global.x.orders", ""])
       expect(mayReceive(STAFF, on(channel), ALL)).toBe(false);
+  });
+
+  it("narrows a session restricted to a subtree to the broadcasts inside it (STA-3980)", () => {
+    const branch: RealtimeSession = { ...STAFF, scopePath: "platform.acme.cairo" };
+    const at = (scopePath: string) => ({ ...on("tenant.ten_1.orders"), scopePath });
+    expect(mayReceive(branch, at("platform.acme.cairo"), ALL)).toBe(true);
+    expect(mayReceive(branch, at("platform.acme.cairo.team_1"), ALL)).toBe(true);
+    expect(mayReceive(branch, at("platform.acme.giza"), ALL)).toBe(false);
+    expect(mayReceive(branch, at("platform.acme.cairo_north"), ALL)).toBe(false);
+    expect(mayReceive(branch, at("platform.acme"), ALL)).toBe(false);
+    expect(mayReceive(branch, on("tenant.ten_1.orders"), ALL)).toBe(false);
+  });
+
+  it("keeps a tenant-wide session hearing every branch, and a principal channel whatever the subtree", () => {
+    expect(
+      mayReceive(STAFF, { ...on("tenant.ten_1.orders"), scopePath: "platform.acme.giza" }, ALL),
+    ).toBe(true);
+    const branch: RealtimeSession = { ...STAFF, scopePath: "platform.acme.cairo" };
+    expect(mayReceive(branch, inbox("usr_1"), ALL)).toBe(true);
   });
 });

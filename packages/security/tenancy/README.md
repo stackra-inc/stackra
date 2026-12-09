@@ -172,6 +172,39 @@ stays unset and Postgres refuses the insert. A model with the trait lists `tenan
 export class Order extends Model.with(HasPublicId("ord"), BelongsToTenant, Timestamps) {}
 ```
 
+## Subtree isolation: `BelongsToScope` and `TenantWide`
+
+The tenant policy isolates tenants from each other. Inside a tenant, a call acting at a branch (a store, a clinic, a
+team) must see only that branch and the nodes below it. A model whose rows belong to one branch takes
+`BelongsToScope`, and its migration `t.belongsToScope()` (ADR 0239, amendment of 2026-12-09, STA-3980):
+
+```ts
+export class Shift extends Model.with(HasPublicId("shf"), BelongsToTenant, BelongsToScope) {
+  [OptionalProps]?: "tenantId" | "scopePath";
+}
+
+schema.create("shifts", (t: Blueprint) => {
+  t.hasPublicId("shf");
+  t.belongsToTenant();
+  t.belongsToScope(); // scope_path ltree not null, GiST index, default app.scope_path, restrictive policy
+});
+```
+
+- `scope_path` defaults to the call's scope (`app.scope_path`), so a create need not set it.
+- The restrictive policy `pol_<table>_scope_path` narrows the tenant policy to the rows at or below the call's granted
+  paths (`app.scope_paths`, which `CallIsolationDriver` sets through `Database.withScope`). A call with no scope is not
+  narrowed. A path outside the granted subtree fails the policy's `WITH CHECK`.
+- An existing table takes `t.belongsToScope({ expand: true })`, a backfill of `scope_path`, then
+  `t.belongsToScope({ contract: true, safeNotNull: true })`.
+- Add `MovesWithScope` when the rows must follow a node that moves (ADR 0411).
+
+A tenant-owned model whose rows belong to the whole tenant (its settings, a catalogue every store sells) takes the
+marker `TenantWide` instead. Choosing it is a reviewed line in the model, never a default.
+
+The generated isolation test (`.stackra/tests/tenant-isolation.int.test.ts`) gets a subtree case for a service with a
+`BelongsToScope` model: `assertSubtreeIsolation(postgres.database, [tables])` from `@stackra/tenancy/testing` fails a
+table that does not force row-level security or lacks the restrictive policy.
+
 ## Platform rows: the nullable form
 
 A table whose rows belong to a tenant or to the platform (an inbound message on a platform account) takes

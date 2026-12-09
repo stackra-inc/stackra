@@ -4,7 +4,8 @@
  *          Decision, Risk, SystemRole and AccessReason, the decision point, the pipeline and scope drivers, the memory
  *          and store-backed sources, the memory `RoleGrants` store, its grant page types and `IamStoresConfig` (ADR
  *          0541), the field,
- *          break-glass, dimension and existence helpers, the client's permission snapshot and the registration functions
+ *          break-glass, dimension and existence helpers, the `.own` suffix and `ownPermission` (STA-3980), the
+ *          client's permission snapshot and the registration functions
  *          gen's entry calls) until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The port and the snapshot types are exported from
  *           `./contracts` only (ADR 0294 decision 15: one symbol, one entry). Nothing here imports `node:`, so browser
@@ -17,6 +18,7 @@ export { Permissions, permissionKey, registerPermissions } from "@stackra/contai
 export type { PermissionRegistration } from "@stackra/container";
 export { IamStoresConfig } from "#config/iam-stores.config";
 export { IAM_STORES_CONFIG_SCHEMA as IamStoresConfig$ } from "#core/constants/iam-stores-config-schema.constant";
+export { OWN_SUFFIX } from "#core/constants/own-suffix.constant";
 export { Policy } from "#core/bases/policy.base";
 export { Role } from "#core/bases/role.base";
 export { IamAccessControlDriver } from "#core/drivers/iam-access-control.driver";
@@ -37,6 +39,7 @@ export { connectPolicies } from "#core/functions/connect-policies.function";
 export { decodePolicySnapshot } from "#core/functions/decode-policy-snapshot.function";
 export { existenceHit } from "#core/functions/existence-hit.function";
 export { hiddenColumns } from "#core/functions/hidden-columns.function";
+export { ownPermission } from "#core/functions/own-permission.function";
 export { redactFields } from "#core/functions/redact-fields.function";
 export { registerDimensions } from "#core/functions/register-dimensions.function";
 export { registerPolicies } from "#core/functions/register-policies.function";

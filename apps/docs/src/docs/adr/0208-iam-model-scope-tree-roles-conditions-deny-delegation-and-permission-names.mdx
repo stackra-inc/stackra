@@ -97,3 +97,25 @@ scope-tree tier was first written as Pro and later changed to free code with pla
 
 Supersedes: decisions 4, 6 and 7 of [0087](/adr/0087-identity-and-iam-are-driver-packages) (with [0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral)).
 Sources: owner IAM answers A1–A11 (`stackra-decisions-2026-10-19.md` L594–595, L618–628, 2026-10-20); the scope-tree answer (L878, 2026-10-20 night). Contradiction C-04b.
+
+## Amendment of 2026-12-09: the `.own` permission suffix (STA-3980)
+
+The 9 December security audit found the `.own` suffix named in the IAM model but not implemented, so a role row
+holding `<permission>.own` did nothing. From this amendment it is enforced in three places.
+
+1. **The decision point.** When no grant that applies holds `<key>` but one holds `<key>.own`, `check` and `explain`
+   allow with reason `own` and `own: true` while no record is known (the permission step). With the record's owner
+   given (`CheckOptions.owner`), they allow only when it is the originating principal (the user a service or an agent
+   acts for), else refuse with `not_owner`. A deny still beats a `.own` grant, break-glass never widens one, and a
+   chain with any `.own` link is narrowed as a whole. `ownPermission(permission)` builds the key.
+2. **The record step.** `ctx.authorize(record)` passes the record's `ownerId` (`HasOwner`, [0321](/adr/0321-the-trait-inventory-owning-packages-and-schedulable));
+   a record with no owner is refused to a `.own` grant.
+3. **The list filter.** The call's permission is on its context (`ExtensionContext.permission`). When it is held only
+   as `.own`, `IamVisibilityFilterDriver` narrows reads of the permission's model (the entity segment of
+   `<module>.<entity>.<verb>`, matched to the model's snake_case name) to `ownerId` = the originating principal, and to
+   no record when that model has no `HasOwner`: fail closed. Other models read in the call keep their own rules.
+
+Enforcement: built in `packages/security/iam/src/core/services/policy-decision-point.service.ts`,
+`core/drivers/iam-access-control.driver.ts`, `node/drivers/iam-visibility-filter.driver.ts` and
+`node/functions/owned-model-matches.function.ts`, with unit tests that prove a `.own` grant cannot see or change
+another principal's record. Sources: security audit 2026-12-09 (authorisation and tenancy, F2); STA-3980.

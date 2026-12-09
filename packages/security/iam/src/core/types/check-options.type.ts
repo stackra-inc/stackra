@@ -9,7 +9,7 @@
  * Governing contract: ADR 0208 (decisions 1 and 3); ADR 0138 (as amended: permission step, then the record in
  *                     `handle`); ADR 0331 (decision 6: the time is the caller's).
  */
-import type { ScopeRef } from "@stackra/contracts";
+import type { PublicId, ScopeRef } from "@stackra/contracts";
 
 import type { RecordFacts } from "#core/types/record-facts.type";
 
@@ -20,6 +20,13 @@ export interface CheckOptions {
 
   /** The record the call acts on; `null` for a record whose model registered no fact source. */
   readonly record?: RecordFacts | null;
+
+  /**
+   * The owner of the record the call acts on (`HasOwner`'s `ownerId`; `null` for a record with no owner), which a
+   * permission held only as `.own` is compared with; absent before a record is known (the permission step), when a
+   * `.own` grant allows and leaves the narrowing to the read filter.
+   */
+  readonly owner?: PublicId | null;
 
   /** The time grants expire against and conditions read; the bound `Clock` when absent. */
   readonly at?: Date;

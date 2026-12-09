@@ -1731,6 +1731,8 @@ export class ActionPipeline {
       callId: descriptor.callId,
       key: descriptor.key,
       actor: descriptor.actor,
+      // the IAM read filter narrows a `.own` holder's reads of this permission's model to its own records
+      ...(descriptor.permission === undefined ? {} : { permission: descriptor.permission }),
       ...(descriptor.scopeId === undefined ? {} : { scopeId: descriptor.scopeId }),
       ...(descriptor.scope === undefined ? {} : { scope: descriptor.scope }),
       locale: request.locale ?? CALL_DEFAULTS.locale,

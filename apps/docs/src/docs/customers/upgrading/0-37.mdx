@@ -35,6 +35,8 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 12  | A `.own` grant is enforced: own records only                             | apps whose roles hold a `<permission>.own` key                  |
+| 13  | Tenant-owned models declare `BelongsToScope` or `TenantWide`             | every service with a tenant-owned model                         |
 
 ### Tenancy
 
@@ -262,6 +264,61 @@ It refuses while any is open, and refuses without the gate (fail closed). A `bui
 gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
+
+### Subtree isolation and `.own` (STA-3980)
+
+These two changes come from the 9 December security audit (authorisation and tenancy, F2):
+[ADR 0208](/adr/0208-iam-model-scope-tree-roles-conditions-deny-delegation-and-permission-names),
+[ADR 0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views) and
+[ADR 0225](/adr/0225-realtime-drivers-co-editing-and-the-commentable-trait), each amended on 2026-12-09.
+
+#### 12. A `.own` grant is enforced: own records only
+
+**What changes.** A role key `<permission>.own` used to do nothing. Now a principal that holds only
+the `.own` form passes the permission step, `ctx.authorize(record)` allows only a record whose
+`ownerId` is the caller's (a record with no owner is refused), and every read of the permission's
+model in the call is narrowed to `ownerId = caller`, or to nothing when that model has no
+`HasOwner`.
+
+**Find it.**
+
+```bash
+git grep -nE "\.own['\"]|ownPermission" -- ':!node_modules'   # roles that hold an own key
+```
+
+**Edit.** Give each model that a `.own` key names `HasOwner` (and `t.owner()` in its migration), and set
+`ownerId` on create. If a role meant the whole tenant, grant the plain key instead.
+
+#### 13. Tenant-owned models declare `BelongsToScope` or `TenantWide`
+
+**What changes.** A grant held at a branch used to read every branch of its tenant, because the
+tenant policy checks only `tenant_id`. A model whose rows belong to a branch now takes
+`BelongsToScope` and `t.belongsToScope()`: the database narrows every call at a branch to that
+branch and below. A model whose rows belong to the whole tenant takes the marker `TenantWide`. The
+generated isolation test probes every `BelongsToScope` table. The follow-up of STA-3980 makes gen
+refuse a tenant-owned model that declares neither (`model_scope_missing`), so add one now. Realtime
+sessions restricted to a branch take `scopePath`, and then hear only that branch's broadcasts.
+
+**Find it.**
+
+```bash
+git grep -lE "BelongsToTenant(OrPlatform)?" -- '*.model.ts'   # each needs one of the two
+git grep -n "issueToken(" -- ':!node_modules'                 # sessions to give a scopePath
+```
+
+**Edit.** For a branch-owned model:
+
+```ts
+export class Shift extends Model.with(HasPublicId("shf"), BelongsToTenant, BelongsToScope) {
+  [OptionalProps]?: "tenantId" | "scopePath";
+}
+```
+
+A new table calls `t.belongsToScope()` after `t.belongsToTenant()`. An existing table takes
+`t.belongsToScope({ expand: true })`, a backfill of `scope_path` from each row's branch, then
+`t.belongsToScope({ contract: true, safeNotNull: true })`. For a tenant-wide model, add `TenantWide`
+to `Model.with(...)`; it changes no table. Pass `scopePath` (the call's scope path) to
+`hub.issueToken` for a session whose grants sit below the tenant.
 
 ## Pins
 
