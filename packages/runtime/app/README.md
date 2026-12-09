@@ -138,6 +138,16 @@ request's one `correlationId` (`correlationIdOf`: the edge's request id, else th
 trace id, else a fresh `req_` id), and the report carries the same id (Sentry tag `correlation_id`), so a client's
 error names its report.
 
+### Security headers on every answer (STA-3979)
+
+The generated adapter and the Workers adapter set `apiSecurityHeaders()` on every answer, beside the CORS headers and
+`Cache-Control`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+`Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site` and a two-year `Strict-Transport-Security`. There
+is no option: an API answers JSON, errors, streams and files, never a page, and a handler's own value for these names is
+replaced. A CORS `fetch` from an allowed origin is unaffected by the resource policy. The web surface's headers are
+`@stackra/csp`'s.
+
 ## Wiring sections
 
 `Wiring` is open for sections their package owns. This package reads two:

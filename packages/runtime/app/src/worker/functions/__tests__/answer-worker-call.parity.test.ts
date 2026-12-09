@@ -42,6 +42,7 @@ import {
 import { answerFailure } from "#server/functions/answer-failure.function";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
 import { correlationIdOf } from "#server/functions/correlation-id-of.function";
+import { apiSecurityHeaders } from "#server/functions/api-security-headers.function";
 import { corsHeaders } from "#server/functions/cors-headers.function";
 import { createApp } from "#server/functions/create-app.function";
 import { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
@@ -175,6 +176,7 @@ async function engineAnswer(
         else response.headers.set(name, value);
       const cacheControl = apiCacheControl(request, response);
       if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);
+      for (const [name, value] of apiSecurityHeaders()) response.headers.set(name, value);
       return response;
     });
   } catch (error) {

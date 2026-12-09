@@ -79,10 +79,10 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
     from: "the service layout and its @stackra/app dependency",
     purpose:
       `the HTTP adapter of ${ir.package}: CORS preflights answered with 204, CORS headers on every answer, ` +
-      "signed-in answers private, no-store, and every error answered with the ADR 0140 envelope and a correlation id.",
+      "signed-in answers private, no-store, the default security headers, and every error answered with the ADR 0140 envelope and a correlation id.",
     boundary:
       "every raw endpoint answers through `answerHttp`; the headers come from `corsHeaders` over the bound " +
-      "`CorsConfig` (`app.cors`) and `apiCacheControl`, and the error answers from `answerFailure` (an unexpected " +
+      "`CorsConfig` (`app.cors`), `apiCacheControl` and `apiSecurityHeaders`, and the error answers from `answerFailure` (an unexpected " +
       "error reported to `app.reporter`), never from this file.",
     runtime: "node",
   });
@@ -97,6 +97,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "import {",
       "  answerFailure,",
       "  apiCacheControl,",
+      "  apiSecurityHeaders,",
       "  CallAuthenticator,",
       "  CorsConfig,",
       "  corsHeaders,",
@@ -147,6 +148,8 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "        else response.headers.set(name, value);",
       "      const cacheControl = apiCacheControl(request, response);",
       '      if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
+      "      // The default security headers of every API answer: nosniff, no framing, a policy that allows nothing (STA-3979).",
+      "      for (const [name, value] of apiSecurityHeaders()) response.headers.set(name, value);",
       "      return response;",
       "    }, { signal: request.signal });",
       "  } catch (error) {",
