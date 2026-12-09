@@ -7,8 +7,10 @@
  *          service's adopted root, `defineService({ encore: { paths } })`, STA-2933), `endpoint_method_mismatch` (a query on neither `GET` nor `POST`, an action on `GET`, or a
  *          transition overridden away from `PUT`), `job_without_system_actor` (a `job` without the `system` or `job`
  *          actor), `cron_input_invalid` (a `job.cron.input` property the input schema does not have, a required one it
- *          omits, or a value of another JSON type) and `intent_phrases_missing` (`intent: true` without a non-empty
- *          `actions.<written key>.intents` list in a base-language catalogue).
+ *          omits, or a value of another JSON type), `intent_phrases_missing` (`intent: true` without a non-empty
+ *          `actions.<written key>.intents` list in a base-language catalogue) and `controller_unguarded` (an own raw
+ *          `Controller` that declares neither a `permission` nor a `public: { reason }`, or both, or `actors` beside
+ *          `public`; STA-3980 F1).
  * Boundary: pure; reads the built manifest (routes, areas, actors, jobs and the input JSON Schemas it records) and, for
  *           intents, the IR's classes and lang catalogues. A hosted package's entries (marked `from`) take part in the
  *           collision check only, since they share one router with the member's own; the package's own run checks
@@ -23,7 +25,7 @@
  * Governing contract: ADR 0294 (decision 21: the endpoint convention, amended 2026-11-30 by STA-2942 for a body read
  *                     on POST; decision 22: a refusal carries its fix); ADR 0305 (rules 28 and 30); ADR 0082 (decision
  *                     3: areas); ADR 0237 (decision 1: the edge routes by area); ADR 0118 (paths stay unversioned);
- *                     STA-340.
+ *                     STA-340; ADR 0294 (amendment of 2026-12-09: guarded raw controllers, STA-3980).
  */
 import type { StackraManifest } from "@stackra/contracts";
 
@@ -208,6 +210,63 @@ function rawCollisions(entries: readonly Entry[], raws: readonly RawRoute[]): Ge
           ),
         ];
   });
+}
+
+/** Whether `value` is a string with something other than white space in it. */
+function filled(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * The guard refusals of the member's own raw controllers (`controller_unguarded`): each declares exactly one guard,
+ * a `permission` (with optional `actors`) or a `public: { reason }`. A hosted package's controllers are checked by its
+ * own run. Without a guard, a controller would be served to anyone with no permission check and no isolation.
+ */
+function controllerGuards(ir: MemberIR): GenError[] {
+  return ir.classes
+    .filter((declared) => declared.kind === "controller" && declared.abstract !== true)
+    .flatMap((declared) => {
+      const { options } = declared;
+      const permission = filled(options["permission"]);
+      const marker = options["public"];
+      const isPublic =
+        typeof marker === "object" &&
+        marker !== null &&
+        filled((marker as Readonly<Record<string, unknown>>)["reason"]);
+      const fix =
+        'declare `permission: "<module>.<model>.<verb>"` (the caller must hold it; the handler runs in its isolation), or `public: { reason: "..." }` naming the credential the controller checks itself';
+      if (!permission && !isPublic)
+        return [
+          refusal(
+            "controller_unguarded",
+            declared.file,
+            declared.name,
+            `${declared.name} declares neither a permission nor a public reason, so anyone could call it with no permission check and no tenant isolation`,
+            fix,
+          ),
+        ];
+      if (permission && (isPublic || marker !== undefined))
+        return [
+          refusal(
+            "controller_unguarded",
+            declared.file,
+            declared.name,
+            `${declared.name} declares both a permission and \`public\`; a controller is either guarded or public`,
+            "keep one of the two",
+          ),
+        ];
+      if (isPublic && options["actors"] !== undefined)
+        return [
+          refusal(
+            "controller_unguarded",
+            declared.file,
+            declared.name,
+            `${declared.name} is public and lists \`actors\`, which only a permission-guarded controller reads`,
+            "drop `actors`, or replace `public` with a `permission`",
+          ),
+        ];
+      return [];
+    });
 }
 
 /** The route refusals of one own entry: version segment, area and method. */
@@ -431,6 +490,7 @@ export function checkEndpoints(ir: MemberIR, manifest: StackraManifest): GenErro
   return [
     ...collisions(entries),
     ...rawCollisions(entries, rawRoutesOf(ir)),
+    ...controllerGuards(ir),
     ...own.flatMap((entry) => routeRefusals(manifest, entry)),
     ...own.flatMap((entry) => jobRefusals(manifest, entry)),
     ...intentRefusals(ir),

@@ -17,7 +17,10 @@ const INTEGRATIONS: Readonly<Record<string, IntegrationClass>> = {
 };
 
 /** Receives every provider webhook of this service. */
-export class InboundWebhooksController extends Controller({ path: "/webhooks/*" }) {
+export class InboundWebhooksController extends Controller({
+  path: "/webhooks/*",
+  public: { reason: "each delivery carries its provider's signature, verified before it is read" },
+}) {
   /** Verifies, routes and writes each delivery. */
   private readonly receiver: WebhookReceiver;
 

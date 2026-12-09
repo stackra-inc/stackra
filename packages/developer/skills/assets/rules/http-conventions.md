@@ -29,8 +29,10 @@ docs win where they differ. Core's own `services/example` and `services/health` 
 
 An action or query is exposed over HTTP by convention: gen derives the route from its key, so nothing is declared per
 action (ADR 0294 decision 21, ADR 0217 as amended). Input and output are the parameter and return types of `handle`.
-A raw endpoint that is not an action (`/api/auth/*`, streaming) is a class that extends `Controller({ path })`, in
-the module's `raw/` group; the `@Controller` decorator is retired (ADR 0294). An inbound webhook is a `WebhookEvent<Integration>({ type })`
+A raw endpoint that is not an action (`/api/auth/*`, streaming) is a class that extends `Controller({ path, permission })`
+(the caller must hold it; `handle` runs in its isolation) or `Controller({ path, public: { reason } })` (it checks its
+own credential), in the module's `raw/` group; gen refuses one with neither (`controller_unguarded`, STA-3980), and the
+`@Controller` decorator is retired (ADR 0294). An inbound webhook is a `WebhookEvent<Integration>({ type })`
 class (ADR 0308).
 
 | Key                                    | Route                       |

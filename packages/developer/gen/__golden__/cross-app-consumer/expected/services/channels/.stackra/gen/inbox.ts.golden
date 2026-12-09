@@ -23,7 +23,10 @@ export class RelayInboxConfig extends BaseRelayInboxConfig {
 }
 
 /** Receives every signed delivery from another app's relay. */
-export class InboundEventsController extends Controller({ path: "/events/inbox" }) {
+export class InboundEventsController extends Controller({
+  path: "/events/inbox",
+  public: { reason: "each delivery is signed by a pinned producer key, verified before it is read" },
+}) {
   /** Verifies, parses and hands each delivery to the inbox. */
   private readonly inbox: RelayInboxService;
 

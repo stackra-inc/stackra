@@ -11,6 +11,8 @@
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
  *          the error answers every adapter writes (`answerRefusal`, `answerFailure`, `correlationIdOf`; ADR 0140),
  *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
+ *          `runController` (a raw controller behind the guard it declared: permission and isolation, or public;
+ *          STA-3980),
  *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274) with
  *          `SCOPE_RESPONSE_HEADER` (the `Stackra-Scope` answer header naming where a served call ran),
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
@@ -67,6 +69,7 @@ export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
 export { resolveCallerScope } from "#server/functions/resolve-caller-scope.function";
+export { runController } from "#server/functions/run-controller.function";
 export { runningEnvironment } from "#server/functions/running-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 export { serveTypedCall } from "#server/functions/serve-typed-call.function";

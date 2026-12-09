@@ -76,6 +76,7 @@ describe("@stackra/app/server", () => {
       "nodeBodyStream",
       "providePlatformEnvironment",
       "resolveCallerScope",
+      "runController",
       "runningEnvironment",
       "serveGuardedCall",
       "serveTypedCall",

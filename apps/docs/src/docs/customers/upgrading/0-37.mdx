@@ -1,16 +1,16 @@
 ---
 title: "Upgrade to 0.37"
-description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, and the mobile job's new rules for white-label apps (ADR 0545), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from 0.36.x to 0.37.0: the tenant stores move to Postgres and a deployed environment refuses a memory store, the mobile job's new rules for white-label apps (ADR 0545), and raw controllers that must declare their guard (STA-3980), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.37 release line (ADR 0013 decision 5) for every app on 0.36.x, written ahead of the release from the changesets waiting on main: the change of 0.37.0 that asks something of an app (the tenant stores of @stackra/tenancy in Postgres, and boot refusing a memory tenant store in a deployed environment, ADR 0541; the mobile job's ADR 0545 checks on white-label builds, STA-3734, and the Requirements Center gate, STA-3735; every raw `Controller` declaring a permission or a public reason, STA-3980), with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.35 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.37 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0541; ADR 0266 (decision 2); ADR 0353 (decision 1); ADR 0343; ADR 0239; STA-2835. */}
 
 From **0.36.x** to **0.37.0** (pending). An app on 0.34 or earlier upgrades to 0.35 first
 ([Upgrade to 0.35](/customers/upgrading/0-35)); 0.36.0 asks nothing of an app. Every `@stackra/*`
 package moves together, so you move them all at once.
 
-Every package is still `0.x`, so these changes ship as a minor release. Two kinds of app have work:
+Every package is still `0.x`, so these changes ship as a minor release. Three kinds of app have work:
 
 - An app that runs `@stackra/tenancy`, `@stackra/identity` or `@stackra/iam` in a service it
   deploys: runway settings per deployed environment (six for the tenant stores, two for
@@ -19,6 +19,7 @@ Every package is still `0.x`, so these changes ship as a minor release. Two kind
 - A product whose root runway has a `mobile.<app>.whiteLabel` block, and whose code starts
   white-label builds: the platform's store accounts no longer take members' apps, and an
   own-account build needs two ports and the member's listing record.
+- An app with a raw `Controller`: each one now declares a permission or a public reason.
 
 ## What changes
 
@@ -35,6 +36,7 @@ hit needs nothing.
 | 5   | No white-label build under the platform's Google Play account by default | products that built members' Android apps under their account   |
 | 6   | An own-account build checks the Connection, team, listing and answers    | code that starts a white-label build under a member's accounts  |
 | 7   | An own-account build waits on the Requirements Center                    | the same code                                                   |
+| 8   | A raw `Controller` declares a permission or a public reason              | every app with a class that extends `Controller({ ... })`       |
 
 ### Tenancy
 
@@ -263,6 +265,55 @@ gated too, so no own-account binary is built while items are open.
 
 **Edit.** Pass `requirements`, as in the example of change 6.
 
+### Raw controllers
+
+#### 8. A raw `Controller` declares a permission or a public reason
+
+**What changes.** A raw endpoint (`extends Controller({ path })` in a module's `raw/` group) used to
+be served to anyone: no permission check and no tenant isolation, unless its `handle` did both
+itself. Each controller now declares exactly one guard
+([ADR 0294, amendment of 2026-12-09](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming)):
+
+- `permission` (and optionally `actors`, default `[ActorKind.User]`): the generated adapter refuses
+  a visitor (401) or an unlisted actor kind (403), checks the permission where the caller acts
+  (403), and runs `handle` inside the caller's isolation, so its database reads see the caller's
+  tenant and scope only;
+- `public: { reason }`: no session is needed, because the controller checks its own credential (a
+  one-time token, a provider's signature, a hook password) or serves the sign-in flow. It runs as
+  before.
+
+`Controller({ path })` alone no longer compiles, `stackra gen` refuses it with
+`controller_unguarded`, and a class that reaches the adapter without a guard is answered 403.
+
+**Find it.**
+
+```bash
+git grep -n "extends Controller(" -- '*.ts'
+```
+
+**Edit.** Give each hit one guard. An auth BFF route, an identity-provider event hook and any
+endpoint that verifies its own token are public; anything a signed-in user calls takes a permission
+that one of your roles grants:
+
+```ts
+// before
+export class AuthController extends Controller({ path: "/api/auth/*" }) {}
+export class OrderExportController extends Controller({ path: "/orders/export" }) {}
+
+// after
+export class AuthController extends Controller({
+  path: "/api/auth/*",
+  public: { reason: "the sign-in flow; state, nonce and PKCE are its credential" },
+}) {}
+export class OrderExportController extends Controller({
+  path: "/orders/export",
+  permission: "orders.order.export",
+}) {}
+```
+
+A guarded controller's isolation transaction ends when `handle` returns its `Response`. A streamed
+body that still reads the database opens its own scoped read.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.37.0`**, and
@@ -307,6 +358,10 @@ Run them in order, on a branch of their own.
     Pass `connections` and `requirements`, and send `member` and `listing` with the build event
     (changes 6 and 7).
   </Step>
+  <Step title="Guard the raw controllers">
+    Give each `Controller({ ... })` a `permission` or a `public: { reason }`, then run `stackra gen`
+    again until it reports no `controller_unguarded` (change 8).
+  </Step>
 </Steps>
 
 ## Verify
@@ -325,6 +380,8 @@ Run them in order, on a branch of their own.
   restart.
 - In staging, a dry-run white-label build of a member with its own accounts runs, and the same build
   with a platform App Store account is refused with a message naming ADR 0545.
+- In staging, a permission-guarded controller answers 401 without a session, 403 for a user
+  without the permission, and its normal answer for a user who holds it.
 
 ## Roll back
 

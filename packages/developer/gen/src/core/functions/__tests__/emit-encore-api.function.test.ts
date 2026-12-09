@@ -215,7 +215,7 @@ describe(emitEncoreApi, () => {
       "        new ActionPipeline(container).execute(CancelOrderAction2, input as never, { actor, ...requestCallOptions(request), ...call }),",
       "export const roomController = api.raw(",
       '  { method: "*", path: "/realtime/room", expose: true, auth: false },',
-      "      execute: (container, _input, _actor, request) => container.get(RoomController).handle(request),",
+      "      execute: (container, _input, actor, request, call) => runController(container, RoomController, actor, request, call),",
     ])
       expect(text).toContain(line);
     // A hosted input class is not known, so its query string is not coerced.
@@ -247,9 +247,11 @@ describe(emitEncoreApi, () => {
       "export const authCallbackController = api.raw(",
       '  { method: "*", path: "/api/auth/*rest", expose: true, auth: false },',
       "      raw: true,",
-      "      execute: (container, _input, _actor, request) => container.get(AuthCallbackController).handle(request),",
+      "      execute: (container, _input, actor, request, call) => runController(container, AuthCallbackController, actor, request, call),",
     ])
       expect(text).toContain(line);
+    // The controller's declared guard is enforced at run time by runController, imported from the server entry.
+    expect(text).toContain('import { runController } from "@stackra/app/server";');
     // A controller names no action, so serveGuardedCall never lets a forwarded token through it (ADR 0209).
     const controller = text.slice(text.indexOf("export const authCallbackController"));
     expect(controller).not.toContain("action:");

@@ -24,7 +24,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
  * The inbound webhook route of a service, or undefined when it receives no webhook.
  *
  * @example
- * emitWebhooks(ir); // "...export class InboundWebhooksController extends Controller({ path: \"/webhooks/*\" }) {..."
+ * emitWebhooks(ir); // "...export class InboundWebhooksController extends Controller({\n  path: \"/webhooks/*\",..."
  */
 export function emitWebhooks(ir: MemberIR): string | undefined {
   const integrations = webhookIntegrations(ir);
@@ -59,7 +59,10 @@ export function emitWebhooks(ir: MemberIR): string | undefined {
     "};",
     "",
     "/** Receives every provider webhook of this service. */",
-    'export class InboundWebhooksController extends Controller({ path: "/webhooks/*" }) {',
+    "export class InboundWebhooksController extends Controller({",
+    '  path: "/webhooks/*",',
+    '  public: { reason: "each delivery carries its provider\'s signature, verified before it is read" },',
+    "}) {",
     "  /** Verifies, routes and writes each delivery. */",
     "  private readonly receiver: WebhookReceiver;",
     "",

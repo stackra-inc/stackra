@@ -34,6 +34,7 @@ describe("@stackra/app/worker", () => {
       "createWorkerService",
       "matchWorkerRoute",
       "resolveWorkerEnv",
+      "runController",
       "workerDevRun",
     ]);
   });

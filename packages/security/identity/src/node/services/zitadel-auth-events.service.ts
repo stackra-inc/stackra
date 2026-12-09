@@ -59,7 +59,10 @@ type ScopeOf = (organizationId: string) => Promise<PublicId | undefined>;
  * Turns ZITADEL auth events into audit chain entries.
  *
  * @example
- * export class IdpEventsController extends Controller({ path: "/webhooks/zitadel/auth-events" }) {
+ * export class IdpEventsController extends Controller({
+ *   path: "/webhooks/zitadel/auth-events",
+ *   public: { reason: "ZITADEL signs each event; the service verifies the signature first" },
+ * }) {
  *   constructor(private readonly events: ZitadelAuthEventsService, private readonly orgs: OrgScopes) { super(); }
  *   handle(request: Request): Promise<Response> { return this.events.handle(request, (o) => this.orgs.scopeOf(o)); }
  * }

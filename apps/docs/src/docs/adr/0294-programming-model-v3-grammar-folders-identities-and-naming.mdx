@@ -1,6 +1,6 @@
 ---
 title: "0294 — Programming model v3: grammar, group folders, derived identities and naming"
-description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942)"
+description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2937) · amended 2026-11-30 (STA-2942) · amended 2026-12-09 (STA-3980: guarded raw controllers)"
 ---
 
 <Note>
@@ -329,45 +329,45 @@ in the separate records of this wave: [0295](/adr/0295-build-and-entry-stackra-c
 16. **The kind table.** Every kind is declared by its base class. The last column says whether the class is a binding in
     the container (`yes`), a value (`no`), an abstract port (`token`), or depends on the kind (`per kind`).
 
-    | Kind                                                         | Declared as                                                                                                                                                    | Binding  |
-    | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-    | Module                                                       | `extends Module` or `Module({ exports, imports, wrap })`; `imports` on roots only, `wrap` on app roots only                                                    | no       |
-    | Settings                                                     | `extends Settings({ scopes })`, one per module                                                                                                                 | no       |
-    | Model                                                        | `extends Model.with(...traits)`                                                                                                                                | no       |
-    | State machine                                                | `extends StateMachine(Model, { field, history })`, with `@Transition` methods                                                                                  | yes      |
-    | Schema                                                       | `extends Schema`, `CursorInput` or `Page.of(X)`                                                                                                                | no       |
-    | Enum                                                         | `Enum.of({...})` plus a type of the same name                                                                                                                  | no       |
-    | Error                                                        | `extends Refusal({ kind })`                                                                                                                                    | no       |
-    | Action                                                       | `extends Action({ key, ... })`; input and output are the types of `handle`                                                                                     | yes      |
-    | Query                                                        | `extends Query({ key, ... })`; input and output are the types of `handle`                                                                                      | yes      |
-    | Event                                                        | `extends DomainEvent`, `IntegrationEvent({ name, version, webhook, broadcast })` or `WebhookEvent({ path, scheme, secret })`                                   | no       |
-    | Change                                                       | `extends Change(Subject, { from, sunset })` or `extends Change(Subject, { date, sunset })`                                                                     | no       |
-    | Listener                                                     | `extends Listener` or `Listener({ queue, retry })`; `handle(event, ctx)`                                                                                       | yes      |
-    | Projection                                                   | `extends Projection(Source, { ... })`: a read model of another service's data, fed by that service's integration events                                        | yes      |
-    | Workflow                                                     | `extends Workflow({ startOn, correlate, timeout })` or `Workflow<Input>({ timeout })`                                                                          | yes      |
-    | Signal                                                       | `extends Signal`                                                                                                                                               | no       |
-    | Permissions                                                  | `extends Permissions`, with `static readonly` verbs                                                                                                            | no       |
-    | Policy                                                       | `extends Policy(OrderPermissions)`, with methods named after verbs                                                                                             | yes      |
-    | Role                                                         | `extends Role({ grants })`                                                                                                                                     | no       |
-    | Precondition                                                 | `extends Precondition`, with `check(ctx)`                                                                                                                      | yes      |
-    | Entitlement, flag                                            | `extends Entitlement({...})`, `extends Flag({ expires, removalIssue, default })`                                                                               | no       |
-    | Service                                                      | `extends CrudService(Model)` or `extends Service`                                                                                                              | yes      |
-    | Driver                                                       | `extends Driver(Port)`                                                                                                                                         | yes      |
-    | Port                                                         | `abstract class X extends Port` (packages only)                                                                                                                | token    |
-    | Extension point                                              | `extends ExtensionPoint`, with `transform<T>()` and `verify<T>()` properties                                                                                   | no       |
-    | Extension                                                    | `extends Extension(Point, { order })`, with one method named after one point                                                                                   | yes      |
-    | Interceptor                                                  | `extends Interceptor`, with `intercept(ctx, next)`                                                                                                             | yes      |
-    | Controller                                                   | `extends Controller({ path })`, for a raw endpoint that is not an action: `/api/auth/*` or a stream. An inbound webhook is a `WebhookEvent`                    | yes      |
-    | Resource                                                     | `extends Resource(Model, { navigation, operations, area })`                                                                                                    | yes      |
-    | Widget                                                       | `extends Widget({ slot, query, display, refreshOn })` or `Widget.place(Base, { slot, params })`                                                                | no       |
-    | Document                                                     | `extends Document({ kind, path, blocks })`                                                                                                                     | no       |
-    | Notification                                                 | `extends Notification({ category })`, with `recipients(event)` and one method per channel                                                                      | yes      |
-    | Migration, factory, seeder                                   | `extends Migration`, `extends Factory(Model)`, `extends Seeder`                                                                                                | no       |
-    | Prompt, skill, facts                                         | `extends Prompt({...})`, `extends Skill({...})`, `extends Facts(Model)`                                                                                        | yes      |
-    | Route, layout                                                | `extends Route({ path, ... })` or `Layout({...})`, with `loader`, `submit` and `meta`                                                                          | yes      |
-    | Panel, menu, shortcut, store, analytics event, bridge, block | `extends Panel({...})`, `Menu({ kind })`, `Shortcut({ keys })`, `Store({ persist })`, `AnalyticsEvent({ name })`, `Bridge({...})`, `Block({ category, icon })` | per kind |
-    | Command                                                      | `extends Command({ name, description, hidden?, aliases? })`, with `@Argument` and `@Option` fields and `handle(io)` ([0506](/adr/0506-console-command-kind))   | yes      |
-    | Config                                                       | `extends Config`, or a subclass of a package's config class                                                                                                    | token    |
+    | Kind                                                         | Declared as                                                                                                                                                                                                                | Binding  |
+    | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+    | Module                                                       | `extends Module` or `Module({ exports, imports, wrap })`; `imports` on roots only, `wrap` on app roots only                                                                                                                | no       |
+    | Settings                                                     | `extends Settings({ scopes })`, one per module                                                                                                                                                                             | no       |
+    | Model                                                        | `extends Model.with(...traits)`                                                                                                                                                                                            | no       |
+    | State machine                                                | `extends StateMachine(Model, { field, history })`, with `@Transition` methods                                                                                                                                              | yes      |
+    | Schema                                                       | `extends Schema`, `CursorInput` or `Page.of(X)`                                                                                                                                                                            | no       |
+    | Enum                                                         | `Enum.of({...})` plus a type of the same name                                                                                                                                                                              | no       |
+    | Error                                                        | `extends Refusal({ kind })`                                                                                                                                                                                                | no       |
+    | Action                                                       | `extends Action({ key, ... })`; input and output are the types of `handle`                                                                                                                                                 | yes      |
+    | Query                                                        | `extends Query({ key, ... })`; input and output are the types of `handle`                                                                                                                                                  | yes      |
+    | Event                                                        | `extends DomainEvent`, `IntegrationEvent({ name, version, webhook, broadcast })` or `WebhookEvent({ path, scheme, secret })`                                                                                               | no       |
+    | Change                                                       | `extends Change(Subject, { from, sunset })` or `extends Change(Subject, { date, sunset })`                                                                                                                                 | no       |
+    | Listener                                                     | `extends Listener` or `Listener({ queue, retry })`; `handle(event, ctx)`                                                                                                                                                   | yes      |
+    | Projection                                                   | `extends Projection(Source, { ... })`: a read model of another service's data, fed by that service's integration events                                                                                                    | yes      |
+    | Workflow                                                     | `extends Workflow({ startOn, correlate, timeout })` or `Workflow<Input>({ timeout })`                                                                                                                                      | yes      |
+    | Signal                                                       | `extends Signal`                                                                                                                                                                                                           | no       |
+    | Permissions                                                  | `extends Permissions`, with `static readonly` verbs                                                                                                                                                                        | no       |
+    | Policy                                                       | `extends Policy(OrderPermissions)`, with methods named after verbs                                                                                                                                                         | yes      |
+    | Role                                                         | `extends Role({ grants })`                                                                                                                                                                                                 | no       |
+    | Precondition                                                 | `extends Precondition`, with `check(ctx)`                                                                                                                                                                                  | yes      |
+    | Entitlement, flag                                            | `extends Entitlement({...})`, `extends Flag({ expires, removalIssue, default })`                                                                                                                                           | no       |
+    | Service                                                      | `extends CrudService(Model)` or `extends Service`                                                                                                                                                                          | yes      |
+    | Driver                                                       | `extends Driver(Port)`                                                                                                                                                                                                     | yes      |
+    | Port                                                         | `abstract class X extends Port` (packages only)                                                                                                                                                                            | token    |
+    | Extension point                                              | `extends ExtensionPoint`, with `transform<T>()` and `verify<T>()` properties                                                                                                                                               | no       |
+    | Extension                                                    | `extends Extension(Point, { order })`, with one method named after one point                                                                                                                                               | yes      |
+    | Interceptor                                                  | `extends Interceptor`, with `intercept(ctx, next)`                                                                                                                                                                         | yes      |
+    | Controller                                                   | `extends Controller({ path, permission })` or `Controller({ path, public: { reason } })`, for a raw endpoint that is not an action: `/api/auth/*` or a stream. An inbound webhook is a `WebhookEvent` (amended 2026-12-09) | yes      |
+    | Resource                                                     | `extends Resource(Model, { navigation, operations, area })`                                                                                                                                                                | yes      |
+    | Widget                                                       | `extends Widget({ slot, query, display, refreshOn })` or `Widget.place(Base, { slot, params })`                                                                                                                            | no       |
+    | Document                                                     | `extends Document({ kind, path, blocks })`                                                                                                                                                                                 | no       |
+    | Notification                                                 | `extends Notification({ category })`, with `recipients(event)` and one method per channel                                                                                                                                  | yes      |
+    | Migration, factory, seeder                                   | `extends Migration`, `extends Factory(Model)`, `extends Seeder`                                                                                                                                                            | no       |
+    | Prompt, skill, facts                                         | `extends Prompt({...})`, `extends Skill({...})`, `extends Facts(Model)`                                                                                                                                                    | yes      |
+    | Route, layout                                                | `extends Route({ path, ... })` or `Layout({...})`, with `loader`, `submit` and `meta`                                                                                                                                      | yes      |
+    | Panel, menu, shortcut, store, analytics event, bridge, block | `extends Panel({...})`, `Menu({ kind })`, `Shortcut({ keys })`, `Store({ persist })`, `AnalyticsEvent({ name })`, `Bridge({...})`, `Block({ category, icon })`                                                             | per kind |
+    | Command                                                      | `extends Command({ name, description, hidden?, aliases? })`, with `@Argument` and `@Option` fields and `handle(io)` ([0506](/adr/0506-console-command-kind))                                                               | yes      |
+    | Config                                                       | `extends Config`, or a subclass of a package's config class                                                                                                                                                                | token    |
 
     A menu builds its items in `items(m)` from a closed set of item verbs and options, with no CSS
     ([0295](/adr/0295-build-and-entry-stackra-config-generated-tool-configs-and-entries) decision 12).
@@ -708,6 +708,36 @@ a cached answer or a refetch; or they stayed hand-written.
 3. **What the method still says.** A `POST` read is not cached by HTTP intermediaries, and a browser sends it with the
    unsafe-method guards (origin, CSRF) like any `POST`; a generic transport may add an Idempotency-Key, which the
    pipeline ignores for a query.
+
+## Amendment 2026-12-09: a raw controller declares its guard (STA-3980)
+
+The 9 December security audit (authorisation and tenancy, F1) found that decision 16's Controller row gave a raw
+endpoint a path and nothing else. Gen served every controller with `auth: false` to Encore and as `anonymous: true` to
+`answerCall`, so a controller ran with no permission check and no tenant isolation unless its author wrote both by
+hand. The two shipped controllers checked their own credentials (a one-time room token, tusd's hook password), but
+nothing made a new one do the same.
+
+1. **Exactly one guard.** `Controller({ ... })` takes `path` and one of:
+   - `permission: "<module>.<model>.<verb>"`, with optional `actors` (default `[ActorKind.User]`): the caller must be
+     one of `actors` and hold the permission where it acts;
+   - `public: { reason }`: the endpoint needs no Stackra session, and the reason names the credential it checks
+     itself or the flow it serves (the sign-in flow, a provider's signed webhook).
+
+   The options type is a union, so a controller with neither or both does not compile. Gen refuses the same for code it
+   reads, and `actors` beside `public`: `controller_unguarded`.
+
+2. **The adapter enforces it.** The generated adapter (Encore and Workers) calls `runController` from
+   `@stackra/app/server` (and `/worker`) instead of `handle` directly. For a permission-guarded controller it refuses
+   an unlisted actor kind (401 for a visitor, 403 otherwise), resolves the caller's scope as for an action
+   (`servedCallOptions`), asks the bound `AccessControl` for the permission (fails closed: no driver is an error), then
+   runs `handle` inside the call's `CallIsolation`, read-only for `GET` and `HEAD`. A public controller runs as before.
+   A class that reaches `runController` with no guard (one that bypassed the type and gen) is refused 403.
+3. **What stays the controller's.** The isolation transaction ends when `handle` returns its `Response`; a streamed
+   body that reads the database afterwards opens its own scoped read. A controller still gets the request only, never
+   the actor: one that needs the caller declares a permission and reads `RequestContext`, or becomes an action.
+4. **Guard.** `controller_unguarded` in gen (`checkEndpoints`), the union type, and `runController`'s run-time refusal.
+   The shipped controllers declare `public` (`RoomController`, `TusHookController`, and gen's `InboundEventsController`
+   and `InboundWebhooksController`).
 
 ## Amendment 2026-11-03: the extension point is a binding (STA-2055)
 

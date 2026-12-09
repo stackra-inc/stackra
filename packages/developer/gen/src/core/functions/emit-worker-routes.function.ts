@@ -26,7 +26,7 @@ import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
 /** The local names this file always binds, which a member class never takes. */
-const RESERVED = ["ActionPipeline", "requestCallOptions", "routes", "WorkerRoute"];
+const RESERVED = ["ActionPipeline", "requestCallOptions", "routes", "runController", "WorkerRoute"];
 
 /**
  * The route table of `ir`, or `undefined` without a Workers target or without a route.
@@ -71,13 +71,14 @@ export function emitWorkerRoutes(
   for (const controller of targets.controllers) {
     const type = ref({ name: controller.name, from: controller.from });
     rows.push(
-      `  // ${controller.path}: ${controller.name}, a raw controller, behind the same guards.`,
+      `  // ${controller.path}: ${controller.name}, a raw controller, behind the same guards and the guard it declares.`,
       "  {",
       '    method: "*",',
       `    path: ${JSON.stringify(controller.path)},`,
       "    anonymous: true,",
       "    raw: true,",
-      `    execute: (container, _input, _actor, request) => container.get(${type}).handle(request),`,
+      // runController enforces the declared guard (permission and isolation, or public), as the Encore adapter does.
+      `    execute: (container, _input, actor, request, call) => runController(container, ${type}, actor, request, call),`,
       "  },",
     );
   }
@@ -86,6 +87,7 @@ export function emitWorkerRoutes(
     use("@stackra/actions", "ActionPipeline", false);
     use("@stackra/actions", "requestCallOptions", false);
   }
+  if (targets.controllers.length > 0) use("@stackra/app/worker", "runController", false);
   use("@stackra/app/worker", "WorkerRoute", true);
 
   const header = generatedHeader({

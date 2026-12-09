@@ -6,10 +6,11 @@
  *          bundle (`createWorkerBundle`, `WORKER_BUNDLE_DEFAULTS` and its types, ADR 0542 amendment of 2026-12-08,
  *          STA-3622) that serves every service of an app from one script, with the request
  *          guard base and the router's own configs (`CorsConfig`, `HttpConfig`, `VisitorConfig`) a Workers service binds,
- *          so a Worker never imports the Node-only `./server` entry for them, until `stackra gen` writes the entry
- *          barrels (STA-339).
+ *          so a Worker never imports the Node-only `./server` entry for them, and `runController` (a raw controller
+ *          behind the guard it declared, STA-3980), until `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*` and `#config/*`, and the guard
- *           base through `#server/bases` (it imports only the container); `.` never imports it.
+ *           base through `#server/bases` (it imports only the container) and `runController` through its worker-safe
+ *           `#server/functions` module; `.` never imports it.
  * Runtime: worker
  * Governing contract: ADR 0295 (decision 8); ADR 0127 2026-10-24 note (runtime-target entries); ADR 0542.
  */
@@ -17,6 +18,7 @@ export { CorsConfig } from "#config/cors.config";
 export { HttpConfig } from "#config/http.config";
 export { VisitorConfig } from "#config/visitor.config";
 export { RequestGuard } from "#server/bases/request-guard.base";
+export { runController } from "#server/functions/run-controller.function";
 export { WORKER_BUNDLE_DEFAULTS } from "#worker/constants/worker-bundle-defaults.constant";
 export { WORKER_DEV_RUN } from "#worker/constants/worker-dev-run.constant";
 export { WORKER_PLATFORM } from "#worker/constants/worker-platform.constant";

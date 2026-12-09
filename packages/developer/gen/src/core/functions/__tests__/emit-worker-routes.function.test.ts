@@ -58,7 +58,9 @@ describe(emitWorkerRoutes, () => {
     expect(content).toContain(
       'import { ActionPipeline, requestCallOptions } from "@stackra/actions";',
     );
-    expect(content).toContain('import type { WorkerRoute } from "@stackra/app/worker";');
+    expect(content).toContain(
+      'import { runController, type WorkerRoute } from "@stackra/app/worker";',
+    );
     expect(content).toContain("export const routes: readonly WorkerRoute[] = [");
   });
 
@@ -66,7 +68,9 @@ describe(emitWorkerRoutes, () => {
     expect(content).toContain(
       '    method: "*",\n    path: "/hooks/stripe/*",\n    anonymous: true,\n    raw: true,',
     );
-    expect(content).toContain("container.get(StripeHooksController).handle(request)");
+    expect(content).toContain(
+      "execute: (container, _input, actor, request, call) => runController(container, StripeHooksController, actor, request, call),",
+    );
   });
 
   it("writes a typed-mode member's rows raw too", () => {

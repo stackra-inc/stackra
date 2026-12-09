@@ -819,6 +819,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Move the route to another path. To add a readiness check, declare a `Driver(HealthIndicator)`; `/readyz` runs it.",
   },
   {
+    code: "controller_unguarded",
+    tool: "gen",
+    group: "Endpoints, jobs and webhooks",
+    anchor: "endpoints-jobs-and-webhooks",
+    cause:
+      "A raw `Controller` declares neither a `permission` nor a `public: { reason }`, declares both, or lists `actors` beside `public`.",
+    fix: "Declare `permission` (the caller must hold it and the handler runs in its isolation), or `public: { reason }` naming the credential the controller checks itself.",
+  },
+  {
     code: "queue_dlq_unsupported",
     tool: "gen",
     group: "Endpoints, jobs and webhooks",
