@@ -120,6 +120,20 @@ describe("planData", () => {
     expect(plan.problems.join(" ")).toContain("region");
   });
 
+  it("names the vault environment the declaration gives, the runway environment when it gives none (STA-3858)", () => {
+    const empty = { ...EMPTY, cluster: { nodes: [], settings: { max_connections: "400" } } };
+    const credentials = (declaration: ReturnType<typeof payDeclaration>) =>
+      planData(declaration, empty).lines.find(
+        (line) => line.target === "credentials pay_production_app",
+      )?.detail;
+    expect(credentials(payDeclaration("production"))).toContain(
+      "pay-prod/production:/runtime/data/main-db/app",
+    );
+    expect(credentials({ ...payDeclaration("production"), vaultEnvironment: "prod" })).toContain(
+      "pay-prod/prod:/runtime/data/main-db/app",
+    );
+  });
+
   it("skips a database placed on another cluster for the environment", () => {
     const plan = planData(
       payDeclaration("production", { database: { cluster: { production: "eu-other" } } }),

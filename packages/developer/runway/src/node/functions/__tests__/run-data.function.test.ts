@@ -34,13 +34,14 @@ import type { DataRunOptions } from "#node/types/data-run-options.type";
 import type { CommandRunner } from "#node/types/command-runner.type";
 
 /** A repository with the Pay resource and the EU cluster file; `block` replaces the resource's data block. */
-function repository(block: unknown = PAY_MAIN_BLOCK): string {
+function repository(block: unknown = PAY_MAIN_BLOCK, vault?: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "runway-data-"));
   writeFileSync(join(root, "pnpm-workspace.yaml"), "packages: []\n");
   writeFileSync(
     join(root, "runway.yaml"),
     stringify({
       version: 3,
+      ...(vault === undefined ? {} : { vault }),
       resources: { "main-db": { kind: "postgres", engine: "figentra-data", data: block } },
     }),
   );
@@ -50,10 +51,12 @@ function repository(block: unknown = PAY_MAIN_BLOCK): string {
 }
 
 /** Memory ports shared across runs of one test, and the values the vault received. */
-function memoryPorts(): { portsOf: () => DataRunPorts; values: string[] } {
+function memoryPorts(): { portsOf: () => DataRunPorts; values: string[]; paths: string[] } {
   const values: string[] = [];
+  const paths: string[] = [];
   const vault = {
-    write: async (_path: string, name: string, value: string) => {
+    write: async (path: string, name: string, value: string) => {
+      paths.push(path);
       // Only secret values are kept for the leak check; user names are public.
       if (/(PASSWORD|URL)$/.test(name)) values.push(value);
     },
@@ -67,7 +70,7 @@ function memoryPorts(): { portsOf: () => DataRunPorts; values: string[] } {
     }),
     backups: new MemoryDatabaseBackupsDriver(),
   };
-  return { portsOf: () => ports, values };
+  return { portsOf: () => ports, values, paths };
 }
 
 /** Runs `action` and answers its exit code and printed lines. */
@@ -111,6 +114,27 @@ describe("runData", () => {
 
     const printed = [...plan.lines, ...apply.lines, ...drift.lines].join("\n");
     expect(values.filter((value) => value.length >= 16 && printed.includes(value))).toEqual([]);
+  });
+
+  it("writes the logins to the vault environment the root runway's vault section maps (STA-3858)", async () => {
+    // `production` is `prod`, where `runway vault ensure` made the folders; the plan names the same place.
+    const root = repository(PAY_MAIN_BLOCK, { project: "pay-prod" });
+    const { portsOf, paths } = memoryPorts();
+    const plan = await run(root, "plan", portsOf);
+    expect(plan.lines.join("\n")).toContain("pay-prod/prod:/runtime/data/main-db/app");
+    expect(plan.lines.join("\n")).not.toContain("pay-prod/production:");
+    expect((await run(root, "apply", portsOf)).code).toBe(0);
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => path.startsWith("pay-prod/prod:/runtime/data/main-db/"))).toBe(
+      true,
+    );
+  });
+
+  it("keeps the runway environment's name when the root runway has no vault section", async () => {
+    const root = repository();
+    const { portsOf, paths } = memoryPorts();
+    expect((await run(root, "apply", portsOf)).code).toBe(0);
+    expect(paths.every((path) => path.startsWith("pay-prod/production:/"))).toBe(true);
   });
 
   it("renders the inventory and OpenTofu inputs, and imports the rendered inventory cleanly", async () => {

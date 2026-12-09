@@ -124,6 +124,11 @@ reaches the server's logs or `pg_stat_statements`. It writes the password straig
 is also written as `DATABASE_URL` (pooled), and the migrator's as `DATABASE_DIRECT_URL` (direct). Plans and outputs
 show names and paths, never values.
 
+`<environment>` is the vault environment of the runway environment, the one [`runway vault ensure`](/runway/vault-ensure)
+made the folders in: with a root `vault` section, `production` is `prod` and `preview` shares `staging` (`vault.environments`
+overrides either). Without the section, it is the runway environment's own name. The plan lines, the logins and the
+migrator URL's hint all name that same place, so a production deploy writes the database secrets to `prod`.
+
 ## Job variables
 
 | Variable                                                                          | Read by                                 |

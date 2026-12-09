@@ -5,14 +5,17 @@
  *          connection limit, locale from the cluster's creation settings or ICU, lock-down, `managed-by` comment), its
  *          schemas (the extensions schema included), its extensions with their pinned versions, the six role groups
  *          with their login alternates, limits, per-database timeouts and `search_path`, the login references with the
- *          endpoint each URL names, the grant spec, the vault root and, for a Workers target, the Hyperdrive spec.
+ *          endpoint each URL names, the grant spec, the vault root and, for a Workers target, the Hyperdrive spec. The
+ *          vault root is in the vault environment given (`prod` for `production`, STA-3858), the runway environment
+ *          when none is.
  * Boundary: pure. It validates the region pin (the database's `region` must be its cluster's) and the placement (the
  *           database must name this cluster for this environment), and refuses an extension outside the cluster's
  *           allowlist, each before any driver call. Endpoints: `app`, `ro` and `analytics` connect through the pooled
  *           `primary` service; `migrator` and `hd` through the direct `default` service (migrations and Hyperdrive
  *           never go through PgBouncer, ADR 0544 decisions 3 and 8). Every libpq URL names every data node.
  * Runtime: isomorphic
- * Governing contract: ADR 0544 (decisions 3, 6, 7, 9, 10, 15; proposed, STA-3616); ADR 0542 (decision 3).
+ * Governing contract: ADR 0544 (decisions 3, 6, 7, 9, 10, 15; proposed, STA-3616); ADR 0542 (decision 3); ADR 0525 (amendment of 2026-12-09:
+ *                     the vault layout); STA-3858.
  */
 import { Enum } from "@stackra/contracts";
 
@@ -41,6 +44,8 @@ const POOLED = new Set<DataRoleKind>([DataRoleKind.App, DataRoleKind.Ro, DataRol
 /**
  * The specs of `database` in `environment` on `cluster`.
  *
+ * @param vaultEnvironment - the vault environment the logins go to (`vaultLayoutOf(...).vaultEnvironment`); `environment`
+ *        when left out.
  * @throws RunwayInvalidError when the database names another cluster (or none) for the environment, its region is not
  *         the cluster's, an extension is outside the allowlist, or it asks for Hyperdrive on a cluster without an
  *         origin.
@@ -48,11 +53,13 @@ const POOLED = new Set<DataRoleKind>([DataRoleKind.App, DataRoleKind.Ro, DataRol
  * const specs = dataSpecsOf(euMain, mainDb, "production");
  * specs.database.database; // "pay_production"
  * specs.roles.map((role) => role.role); // ["pay_production_owner", "pay_production_migrator", …]
+ * dataSpecsOf(euMain, mainDb, "production", "prod").vault.environment; // "prod"
  */
 export function dataSpecsOf(
   cluster: DataCluster,
   database: DataDatabase,
   environment: string,
+  vaultEnvironment: string = environment,
 ): DataSpecs {
   const source = `resources.${database.resource}.data`;
   if (database.cluster[environment] !== cluster.key)
@@ -193,7 +200,11 @@ export function dataSpecsOf(
             : {}),
         })),
     },
-    vault: { project: database.vault.project, environment, path: database.vault.path },
+    vault: {
+      project: database.vault.project,
+      environment: vaultEnvironment,
+      path: database.vault.path,
+    },
     ...(hyperdrive === undefined ? {} : { hyperdrive }),
   };
 }

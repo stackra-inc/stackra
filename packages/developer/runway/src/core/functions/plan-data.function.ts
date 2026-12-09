@@ -10,9 +10,10 @@
  *           throw, so the whole plan always prints. Lines carry names and settings only, never a value from the vault.
  *           Revokes are planned only for the database's own roles (`<db>_…`), so nothing Runway did not create is ever
  *           touched. A setting's context comes from `live.settingContexts` (pg_settings) and falls back to
- *           `DATA_SERVER_PARAMETERS`.
+ *           `DATA_SERVER_PARAMETERS`. The credentials line names the vault environment the logins go to
+ *           (`declared.vaultEnvironment`: `prod` for `production`, STA-3858).
  * Runtime: isomorphic
- * Governing contract: ADR 0544 (decisions 5 to 10, 15 and "Enforcement"; proposed, STA-3616); ADR 0473 (decision 2).
+ * Governing contract: ADR 0544 (decisions 5 to 10, 15 and "Enforcement"; proposed, STA-3616); ADR 0473 (decision 2); STA-3858.
  */
 import { DATA_SERVER_PARAMETERS } from "#core/constants/data-server-parameters.constant";
 import { DataChangeKind } from "#core/enums/data-change-kind.enum";
@@ -82,7 +83,7 @@ export function planData(declared: DataDeclaration, live: DataLive): DataPlan {
     if (database.cluster[environment] !== cluster.key) continue;
     let specs: DataSpecs;
     try {
-      specs = dataSpecsOf(cluster, database, environment);
+      specs = dataSpecsOf(cluster, database, environment, declared.vaultEnvironment);
     } catch (error) {
       if (!(error instanceof RunwayInvalidError)) throw error;
       problems.push(error.message);

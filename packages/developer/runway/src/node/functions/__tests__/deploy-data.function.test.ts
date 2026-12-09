@@ -74,8 +74,10 @@ function repository(
  */
 function memoryPorts({ hyperdrive = true }: { readonly hyperdrive?: boolean } = {}) {
   const values: string[] = [];
+  const paths: string[] = [];
   const vault = {
-    write: async (_path: string, name: string, value: string) => {
+    write: async (path: string, name: string, value: string) => {
+      paths.push(path);
       // Only secret values are kept for the leak check; user names are public.
       if (/(PASSWORD|URL)$/.test(name)) values.push(value);
     },
@@ -104,6 +106,8 @@ function memoryPorts({ hyperdrive = true }: { readonly hyperdrive?: boolean } = 
     built: () => built,
     reads: () => reads,
     values,
+    /** The vault paths the logins were written to. */
+    paths,
     /** Whether the memory cluster holds Pay's production database. */
     holdsDatabase: async () =>
       (
@@ -166,6 +170,19 @@ describe("deployData", () => {
     );
     expect(await memory.holdsDatabase()).toBe(false);
     expect(memory.values).toEqual([]);
+  });
+
+  it("writes the logins to the vault environment of the root runway's vault section (STA-3858)", async () => {
+    // `production` is `prod`, where `runway vault ensure` made the folders; the plan lines name the same place.
+    const repo = repository();
+    const withVault = { ...repo, runway: { ...repo.runway, vault: { project: "pay-prod" } } };
+    const memory = memoryPorts();
+    const applied = await run(withVault, memory.portsOf, { confirmed: true });
+    expect(applied.report.outcomes).toMatchObject([{ status: "applied" }]);
+    expect(applied.lines.join("\n")).toContain("pay-prod/prod:/runtime/data/main-db/app");
+    expect(applied.lines.join("\n")).not.toContain("pay-prod/production:");
+    expect(memory.paths.length).toBeGreaterThan(0);
+    expect(memory.paths.every((path) => path.startsWith("pay-prod/prod:/"))).toBe(true);
   });
 
   it("applies the confirmed changes, and the next deploy finds none and ships", async () => {
