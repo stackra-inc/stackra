@@ -22,6 +22,7 @@ export const REPOSITORY_COMMANDS: ReadonlySet<string> = new Set([
   "doc-standard",
   "duplicate-exports",
   "duplication",
+  "error-ratchet",
   "row-security-declarations",
   "skill-licences",
   "testbed",

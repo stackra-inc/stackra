@@ -73,6 +73,7 @@ import { DevTokenCommand } from "#node/commands/dev-token.command";
 import { DocStandardCommand } from "#node/commands/doc-standard.command";
 import { DoctorCommand } from "#node/commands/doctor.command";
 import { DuplicateExportsCommand } from "#node/commands/duplicate-exports.command";
+import { ErrorRatchetCommand } from "#node/commands/error-ratchet.command";
 import { ExplainCommand } from "#node/commands/explain.command";
 import { DuplicationCommand } from "#node/commands/duplication.command";
 import { LsCommand } from "#node/commands/ls.command";
@@ -171,6 +172,7 @@ export const COMMANDS: CliCommands = [
   AppNativeDepsCommand,
   DuplicateExportsCommand,
   AnyRatchetCommand,
+  ErrorRatchetCommand,
   RowSecurityDeclarationsCommand,
   DuplicationCommand,
   SkillLicencesCommand,

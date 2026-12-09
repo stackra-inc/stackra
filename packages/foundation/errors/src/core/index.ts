@@ -14,6 +14,7 @@ export { SENTRY_CONFIG_SCHEMA as SentryConfig$ } from "#core/constants/sentry-co
 export { MemoryErrorReporterDriver } from "#core/drivers/memory-error-reporter.driver";
 export { SentryErrorReporterDriver } from "#core/drivers/sentry-error-reporter.driver";
 export { ErrorKind } from "#core/enums/error-kind.enum";
+export { BootError } from "#core/errors/boot.error";
 export { BridgeRejectedError } from "#core/errors/bridge-rejected.error";
 export { EntitlementRequiredError } from "#core/errors/entitlement-required.error";
 export { ForbiddenError } from "#core/errors/forbidden.error";

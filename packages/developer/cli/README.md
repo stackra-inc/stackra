@@ -107,6 +107,7 @@ package or more than `CLI_INSTALL_BUDGET.packages` packages (ADR 0282, amendment
 | `stackra duplicate-exports`                               | fail when one exported name is declared in two packages                                                                                   |
 | `stackra any-ratchet`                                     | fail when a package has more `no-explicit-any` disables than its baseline                                                                 |
 | `stackra duplication [--update]`                          | jscpd ratchet over each member's `src/` against `tools/scripts/duplication-baseline.yaml`                                                 |
+| `stackra error-ratchet [--write]`                         | hold each member's raw throws and silent catches (ADR 0232) to `tools/scripts/error-ratchet.baseline.yaml`; `--write` lowers it, never raises it |
 | `stackra skill-licences`                                  | every agent skill and enabled plugin carries an allowed licence                                                                           |
 | `stackra console <member> [command]`                      | run a member's console: its commands and those of its hosted packages (the member's flags go after `--`)                                  |
 | `stackra audit verify <bundle.jsonl> [--key <keys.json>]` | check an audit proof bundle offline: hash chain and signed checkpoints; without `--key` the bundle's own keys are used and the row warns   |

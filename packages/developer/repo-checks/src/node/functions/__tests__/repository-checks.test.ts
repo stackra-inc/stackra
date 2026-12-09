@@ -3,7 +3,8 @@
  * Purpose: unit tests of the repository structure checks moved from tools/scripts/validate-repository.mjs: member
  *          manifests, required files, exports, services, test placement, JSON vs JSONC, the runway schemas and files,
  *          YAML flow maps, imports and the Expo form factor. The cases are the script's own, unchanged, plus the
- *          ones later rules added (an UNLICENSED member of a product repository with no root LICENSE needs none).
+ *          ones later rules added (an UNLICENSED member of a product repository with no root LICENSE needs none; a
+ *          telemetry vendor SDK only in its driver package, STA-3950).
  * Boundary: test only; pure functions, no disk.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the ADRs each check names.
@@ -78,6 +79,37 @@ test("dependencies replaced by Accepted ADRs are forbidden", () => {
     const f = checkMember({ ...ok, pkg: { ...ok.pkg, devDependencies: { [dep]: "catalog:" } } });
     assert.deepEqual(f, [`devDependencies.${dep} is a forbidden dependency`], dep);
   }
+});
+
+test("a telemetry vendor SDK is allowed only in its driver package (ADR 0020, ADR 0147, STA-3950)", () => {
+  const vendor = (dir: string, dep: string) =>
+    checkMember({ ...ok, dir, pkg: { ...ok.pkg, dependencies: { [dep]: "catalog:" } } }).filter(
+      (finding) => finding.includes("vendor SDK"),
+    );
+  for (const dep of [
+    "@sentry/node",
+    "pino",
+    "winston",
+    "dd-trace",
+    "@opentelemetry/sdk-node",
+    "posthog-node",
+  ])
+    assert.equal(vendor("packages/runtime/queue", dep).length, 1, dep);
+  assert.deepEqual(vendor("packages/foundation/errors", "@sentry/node"), []);
+  assert.deepEqual(vendor("packages/developer/vite-plugin", "@sentry/vite-plugin"), []);
+  assert.deepEqual(vendor("packages/foundation/logger", "pino"), []);
+  assert.deepEqual(vendor("packages/cross-cutting/analytics", "posthog-js"), []);
+  // An OpenTelemetry API package is not an SDK, and a product repository is not held to Stackra's homes.
+  assert.deepEqual(vendor("packages/runtime/queue", "@opentelemetry/api"), []);
+  assert.deepEqual(
+    checkMember({
+      ...ok,
+      dir: "apps/web",
+      stackra: false,
+      pkg: { ...ok.pkg, dependencies: { "@sentry/react": "catalog:" } },
+    }).filter((finding) => finding.includes("vendor SDK")),
+    [],
+  );
 });
 
 test("the npm create initializer is the one unscoped member (ADR 0199, amendment of 2026-11-27)", () => {

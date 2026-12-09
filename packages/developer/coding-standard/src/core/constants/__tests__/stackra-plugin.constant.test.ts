@@ -47,6 +47,8 @@ describe("STACKRA_PLUGIN", () => {
       "no-raw-env",
       "no-raw-fetch",
       "no-raw-key-literal",
+      "no-raw-throw",
+      "no-silent-catch",
       "no-tenant-vocabulary",
       "one-declaration-per-file",
     ]);
