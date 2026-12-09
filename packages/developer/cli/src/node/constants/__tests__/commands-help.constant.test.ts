@@ -4,7 +4,7 @@
  *          0 with the command's description, never run the command (each command class's `handle` is a spy that must
  *          stay uncalled; no passthrough command is left, STA-2883) and start no process (every `node:child_process` start is recorded and must stay
  *          empty, so no `mise`, `pnpm` or tool can run); and the root page (`stackra`, `--help`, `help`) groups
- *          Tasks, Tools and Project, lists every task wrapper and `x`, and never names the engine. The hidden commands
+ *          Tasks, Tools and Project (create, then upgrade, then new), lists every task wrapper and `x`, and never names the engine. The hidden commands
  *          are listed by name (the retired `spec:gate` and `spec:trace` notices, kept hidden for one release, and
  *          `encore:prepare`, whose name carries the engine's), and its help, its `--help` and a near miss's suggestion
  *          never name the engine beyond the command name itself (review L8).
@@ -102,6 +102,10 @@ describe("the root help page (A45)", () => {
       for (const task of TASKS) expect(page).toContain(`\n  ${task.name}`);
       expect(page).toContain("\n  x ");
       expect(page).toContain("\n  install, i ");
+      // The project lifecycle reads in order under Project: create an app, then upgrade it (ADR 0199 decision 2).
+      expect(page.indexOf("\n  create ")).toBeGreaterThan(project);
+      expect(page.indexOf("\n  upgrade ")).toBeGreaterThan(page.indexOf("\n  create "));
+      expect(page.indexOf("\n  upgrade ")).toBeLessThan(page.indexOf("\n  new "));
       expect(page).not.toMatch(/encore/iu);
     }
     expect(starts()).toEqual([]);

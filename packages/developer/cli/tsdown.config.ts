@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: build config of @stackra/cli: one tsdown entry, the `stackra` binary (`dist/stackra.mjs`, the package.json
  *          `bin`), and core's `tools/scaffold/templates` copied to `dist/scaffold-templates` so `stackra new` renders
- *          its template kinds in any repository (STA-1954). The package has no code entry: nothing imports it, it is run.
+ *          its template kinds in any repository (STA-1954), and core's upgrade notes
+ *          (`apps/docs/src/docs/customers/upgrading`) copied to `dist/upgrade-notes`, so `stackra upgrade` and
+ *          `stackra upgrade-notes` print them in an app (STA-145). The package has no code entry: nothing imports it, it is run.
  *          After the copy, each template's `package.json` is renamed `package.json.tmpl` (STA-3711): a nested
  *          `package.json` in the tarball carries `exports` and `imports` that Node.js ignores there, and the release
  *          gate's publint refuses it (NESTED_PACKAGE_JSON_FIELD_IGNORED, 0.36.0). `scaffold` writes it back as
@@ -49,7 +51,16 @@ export default {
   ...library({ stackra: "src/node/stackra.ts" }),
   // After the clean: core's templates as dist/scaffold-templates, which `scaffoldTemplates` reads where the workspace
   // has none (SCAFFOLD_TEMPLATE_PATHS; scaffold-templates.function.test.ts holds the two together).
-  copy: [{ from: "../../../tools/scaffold/templates", to: "dist", rename: SHIPPED }],
+  // The per-release upgrade notes as dist/upgrade-notes, which `stackra upgrade` and `upgrade-notes` print in an app
+  // (UPGRADE_NOTES_PATHS; the index page goes too and is never read as a note).
+  copy: [
+    { from: "../../../tools/scaffold/templates", to: "dist", rename: SHIPPED },
+    {
+      from: "../../../apps/docs/src/docs/customers/upgrading",
+      to: "dist",
+      rename: "upgrade-notes",
+    },
+  ],
   hooks: {
     // tsdown copies before this hook, on every build and rebuild.
     "build:done": ({ options }: { options: { outDir: string } }): void =>

@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `COMMANDS`, every command the `stackra` binary has, each a native console command class (no passthrough command is
- *          left, ADR 0500 decision 7; `runway` mounts Runway's own console by design), in help order: new, gen, console (a member's own console, STA-1731), the member tool commands (`dev`
+ *          left, ADR 0500 decision 7; `runway` mounts Runway's own console by design), in help order: create, upgrade (and its notes, `upgrade-notes`; ADR 0199 decision 2, STA-145), new, gen, console (a member's own console, STA-1731), the member tool commands (`dev`
  *          with its `--surface` mode, ADR 0436 decision 6), the
  *          check command and its aliases (validate, verify, code:check, code:fix) and the gates (`gates`, STA-3633), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the production watch (`prod-watch`, STA-3695), the db commands (the read-only `db:schema`, `db:query` and
@@ -92,6 +92,8 @@ import { SmokeCommand } from "#node/commands/smoke.command";
 import { SpecGateCommand } from "#node/commands/spec-gate.command";
 import { SpecTraceCommand } from "#node/commands/spec-trace.command";
 import { StructureCommand } from "#node/commands/structure.command";
+import { UpgradeCommand } from "#node/commands/upgrade.command";
+import { UpgradeNotesCommand } from "#node/commands/upgrade-notes.command";
 import { XCommand } from "#node/commands/x.command";
 import { TASK_COMMANDS } from "#node/front-door/constants/task-commands.constant";
 import type { CliCommands } from "#node/types/cli-commands.type";
@@ -99,6 +101,8 @@ import type { CliCommands } from "#node/types/cli-commands.type";
 /** The commands of `stackra`. */
 export const COMMANDS: CliCommands = [
   CreateCommand,
+  UpgradeCommand,
+  UpgradeNotesCommand,
   NewCommand,
   GenCommand,
   ConsoleCommand,

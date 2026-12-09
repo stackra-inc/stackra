@@ -22,6 +22,8 @@ walk-through, every option and what works today are in [Create your first app](/
 | Command                                   | Does                                                                                                                                       |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `stackra create <directory>`              | a new app in an empty folder: starter, install, gen, type-check, test, first commit                                                        |
+| `stackra upgrade [--to <version>]`        | move every `@stackra/*` pin to the latest release (or `--to`), reinstall, run gen, print the upgrade notes                                 |
+| `stackra upgrade-notes`                   | print the upgrade notes between two versions (`--from`: the oldest pin, `--to`: the latest release)                                        |
 | `stackra doctor [--fix] [--quick]`        | checks the machine for what the workspace needs and names each fix; `--fix` offers the fixes, `--quick` runs only what `stackra dev` needs |
 | `stackra new <kind> <name>`               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`, laid out by the rules; `--dry-run` lists the files and writes nothing  |
 | `stackra new ui-package <name>`           | a product UI package with `./console`, `./landing` and `./native` entries for the shell lines; `--entries` picks some                      |
