@@ -66,8 +66,9 @@ written for people and AI agents alike) and in the [documentation](https://docs.
   pnpm format:check
   ```
 
-  `pnpm verify` runs the whole gate across the repository. It takes a long time; the maintainers run
-  it before a release.
+  `pnpm verify` runs the developer loop across the repository (format, changesets, lint, typecheck, unit
+  tests, build, validate, boundaries, knip). `pnpm verify:ci` runs the Quality Gate's exact steps, read from
+  `.github/workflows/ci.yml`. Both take a long time; the maintainers run them before a release.
 
 - A change to a published package (`packages/**`) needs a changeset: run `pnpm changeset`, pick the
   package and the bump (patch for a fix, minor for a feature) and write one line a user would
