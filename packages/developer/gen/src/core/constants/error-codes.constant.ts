@@ -816,7 +816,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     group: "Endpoints, jobs and webhooks",
     anchor: "endpoints-jobs-and-webhooks",
     cause: "A route sits on `/healthz` or `/readyz`, the health probes gen writes into the app.",
-    fix: "Move the route to another path.",
+    fix: "Move the route to another path. To add a readiness check, declare a `Driver(HealthIndicator)`; `/readyz` runs it.",
   },
   {
     code: "queue_dlq_unsupported",
