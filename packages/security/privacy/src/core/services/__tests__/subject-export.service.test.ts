@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `SubjectExportService`: `collect` searches every registered model (empty ones too) and keeps
  *          only declared fields; `archive` writes a zip under a random name in the export folder and returns a link
- *          that expires after `exportTtlDays`.
+ *          that expires after `exportTtlHours`, under the tenant's folder; a tenant
+ *          that is not a plain id segment is refused.
  * Boundary: test only; the memory store and a recording disk stand in for the database and the host disk.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0189 (decision 1); STA-1375.
@@ -70,27 +71,46 @@ describe("SubjectExportService", () => {
     expect(Address).toBeDefined();
   });
 
-  it("writes a zip under a random name and links it for exportTtlDays", async () => {
+  it("writes a zip under the tenant's folder with a random name and links it for exportTtlHours", async () => {
     const { disk, written, signed } = recordingDisk();
     const service = new SubjectExportService(
       new MemoryPersonalDataStoreDriver(),
       disk,
-      buildConfig(PrivacyConfig, { values: { exportTtlDays: 3 } }),
+      buildConfig(PrivacyConfig, { values: { exportTtlHours: 48 } }),
     );
 
-    const link = await service.archive({
-      subject: SUBJECT,
-      generatedAt: AT.toISOString(),
-      sections: [{ kind: "crm.customer", records: [{ id: "cus_1", fields: { name: "Lina" } }] }],
-    });
+    const link = await service.archive(
+      {
+        subject: SUBJECT,
+        generatedAt: AT.toISOString(),
+        sections: [{ kind: "crm.customer", records: [{ id: "cus_1", fields: { name: "Lina" } }] }],
+      },
+      "scp_acme",
+    );
 
-    expect(link.path).toMatch(/^privacy\/exports\/[0-9a-f-]{36}\.zip$/);
+    expect(link.path).toMatch(/^privacy\/exports\/scp_acme\/[0-9a-f-]{36}\.zip$/);
     expect(link.path).not.toContain(SUBJECT);
     expect(link.url).toBe(`https://files.test/${link.path}?sig=1`);
-    expect(link.expiresAt).toBe("2026-10-31T10:00:00.000Z");
+    expect(link.expiresAt).toBe("2026-10-30T10:00:00.000Z");
     expect(link.records).toBe(1);
-    expect(signed).toEqual([[link.path, "P3D"]]);
+    expect(signed).toEqual([[link.path, "P2D"]]);
     const zip = written.get(link.path);
     expect(zip?.slice(0, 4)).toEqual(new Uint8Array([0x50, 0x4b, 0x03, 0x04])); // a zip local header
+  });
+
+  it("writes a platform call's zip under platform/ and refuses a tenant that is not an id", async () => {
+    const { disk } = recordingDisk();
+    const service = new SubjectExportService(
+      new MemoryPersonalDataStoreDriver(),
+      disk,
+      buildConfig(PrivacyConfig),
+    );
+    const data = { subject: SUBJECT, generatedAt: AT.toISOString(), sections: [] };
+
+    const link = await service.archive(data);
+    expect(link.path).toMatch(/^privacy\/exports\/platform\/[0-9a-f-]{36}\.zip$/);
+    expect(link.expiresAt).toBe("2026-10-29T10:00:00.000Z");
+    for (const scopeId of ["", "../other", "scp_a/b", "SCP"])
+      await expect(service.archive(data, scopeId)).rejects.toThrow(TypeError);
   });
 });

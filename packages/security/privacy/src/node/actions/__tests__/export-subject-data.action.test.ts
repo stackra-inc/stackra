@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `ExportSubjectDataAction`: a system-only job, ten minutes at most, retried twice, that
- *          collects the subject's data at the call's instant, archives it and answers with the link.
+ *          collects the subject's data at the call's instant, archives it under the call's tenant and answers with the
+ *          link.
  * Boundary: test only; a recording stand-in for `SubjectExportService` and a fixed clock.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0189 (decision 1); ADR 0305 (rule 28); STA-1375.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0189 (decision 1); ADR 0305 (rule 28); STA-1375; STA-3977 (F7).
  */
 import { fakeActionContext } from "@stackra/actions/testing";
 import { kindOf } from "@stackra/container";
@@ -28,7 +29,7 @@ describe("ExportSubjectDataAction", () => {
     expect(options?.["job"]).toEqual({ timeout: "10m", retries: 2 });
   });
 
-  it("collects at the call's instant and returns the archived link", async () => {
+  it("collects at the call's instant, archives under the call's tenant and returns the link", async () => {
     const collected: unknown[][] = [];
     const archived: unknown[][] = [];
     const data: SubjectExport = { subject: "usr_1", generatedAt: NOW.toISOString(), sections: [] };
@@ -50,12 +51,12 @@ describe("ExportSubjectDataAction", () => {
 
     const output = await new ExportSubjectDataAction(exporter).handle(
       ExportSubjectDataInput.create({ subject: "usr_1" }),
-      fakeActionContext({ now: () => new Date(NOW) }),
+      fakeActionContext({ now: () => new Date(NOW), scopeId: "scp_acme" as never }),
     );
 
     expect(output).toBeInstanceOf(ExportSubjectDataOutput);
     expect(output.url).toBe("https://files.test/a.zip");
     expect(collected).toEqual([["usr_1", NOW]]);
-    expect(archived).toEqual([[data]]);
+    expect(archived).toEqual([[data, "scp_acme"]]);
   });
 });

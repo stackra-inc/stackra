@@ -19,7 +19,7 @@ import { PRIVACY_CONFIG_SCHEMA } from "#core/constants/privacy-config-schema.con
 const BasePrivacyConfig = PrivacyConfig;
 
 class HostPrivacyConfig extends BasePrivacyConfig {
-  override exportTtlDays = 3;
+  override exportTtlHours = 48;
 }
 
 describe("PrivacyConfig", () => {
@@ -34,7 +34,7 @@ describe("PrivacyConfig", () => {
     expectTypeOf(config.store).toEqualTypeOf<DriverName<PersonalDataStore>>();
     expect({ ...config }).toEqual(PRIVACY_CONFIG_SCHEMA.parse({}));
     expect(config.store).toBe("repository");
-    expect(config.exportTtlDays).toBe(7);
+    expect(config.exportTtlHours).toBe(24);
     expect(config.exportFolder).toBe("privacy/exports");
   });
 
@@ -42,17 +42,17 @@ describe("PrivacyConfig", () => {
     expect(buildConfig(PrivacyConfig, { env: { STACKRA_PRIVACY_STORE: "memory" } }).store).toBe(
       "memory",
     );
-    expect(buildConfig(HostPrivacyConfig).exportTtlDays).toBe(3);
+    expect(buildConfig(HostPrivacyConfig).exportTtlHours).toBe(48);
   });
 
-  it("refuses a store no one ships and a window outside 1 to 30 days", () => {
+  it("refuses a store no one ships and a window outside 1 to 72 hours", () => {
     expect(() =>
       buildConfig(PrivacyConfig, { values: { store: "s3" as DriverName<PersonalDataStore> } }),
     ).toThrow(ConfigInvalidError);
-    expect(() => buildConfig(PrivacyConfig, { values: { exportTtlDays: 0 } })).toThrow(
+    expect(() => buildConfig(PrivacyConfig, { values: { exportTtlHours: 0 } })).toThrow(
       ConfigInvalidError,
     );
-    expect(() => buildConfig(PrivacyConfig, { values: { exportTtlDays: 31 } })).toThrow(
+    expect(() => buildConfig(PrivacyConfig, { values: { exportTtlHours: 73 } })).toThrow(
       ConfigInvalidError,
     );
   });

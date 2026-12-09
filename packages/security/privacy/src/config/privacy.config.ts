@@ -17,7 +17,7 @@ import { PrivacyOptions } from "#core/schemas/privacy-options.schema";
  * @example
  * import { PrivacyConfig as BasePrivacyConfig } from "@stackra/privacy";
  * export class PrivacyConfig extends BasePrivacyConfig {
- *   override exportTtlDays = 3;
+ *   override exportTtlHours = 48;
  * }
  */
 export class PrivacyConfig extends Config({
