@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `runtimeImportsOf(files)`, the packages a build folder's runtime code imports by bare name (STA-3273, review
+ * Purpose: `runtimePackagesOf(files)`, the packages a build folder's runtime code imports by bare name (STA-3273, review
  *          R4-M4): every `import … from "<package>"`, `export … from "<package>"` and `import("<package>")` in its
  *          TypeScript and JavaScript files, each as its package name (`@scope/name` or `name`, without a subpath). The
  *          members' wiring imports the driver of each port their configuration selects, so a driver package that the
@@ -27,10 +27,10 @@ const TEST = /(?:^|\/)__tests__\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
  *
  * @param files - the build folder's files.
  * @example
- * runtimeImportsOf([{ path: "services/a/api.ts", content: 'import { x } from "@stackra/queue/node";' }]);
+ * runtimePackagesOf([{ path: "services/a/api.ts", content: 'import { x } from "@stackra/queue/node";' }]);
  * // ["@stackra/queue"]
  */
-export function runtimeImportsOf(files: readonly GeneratedFile[]): string[] {
+export function runtimePackagesOf(files: readonly GeneratedFile[]): string[] {
   const names = new Set<string>();
   for (const file of files) {
     if (!CODE.test(file.path) || file.path.endsWith(".d.ts") || TEST.test(file.path)) continue;
