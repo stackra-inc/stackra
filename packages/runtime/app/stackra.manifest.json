@@ -286,6 +286,16 @@
       "field": "signingKeys"
     },
     {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "app.edge",
+      "class": "EdgeConfig",
+      "field": "environment"
+    },
+    {
       "name": "STACKRA_VISITOR_SIGNING_KEY",
       "kind": "secret",
       "type": "string",

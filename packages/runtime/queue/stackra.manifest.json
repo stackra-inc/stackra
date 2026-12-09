@@ -274,6 +274,16 @@
       "field": "valkeyUrl"
     },
     {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "queue.broker",
+      "class": "BrokerConfig",
+      "field": "environment"
+    },
+    {
       "name": "STACKRA_HEARTBEAT_URLS",
       "kind": "secret",
       "type": "string",
