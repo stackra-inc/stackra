@@ -100,7 +100,8 @@ export const IDENTITY_CONFIG_SCHEMA = z.object({
       hwk: AssuranceLevel.Aal3,
     })),
   stepUpMaxAgeMinutes: z.number().int().min(1).max(1440).default(10),
-  pinMinLength: z.number().int().min(4).max(12).default(4),
+  // six digits by default: a million PINs, not ten thousand, for the attempts a lockout allows (STA-3978)
+  pinMinLength: z.number().int().min(4).max(12).default(6),
   pinMaxLength: z.number().int().min(4).max(12).default(8),
   pinHashIterations: z.number().int().min(100_000).default(600_000),
   pinMaxAttempts: z.number().int().min(1).max(20).default(5),
