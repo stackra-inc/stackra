@@ -8,7 +8,9 @@
  *          `region` key of the deployment the database serves (stackra-310), and the `queries` guard: the slow-statement
  *          threshold, the repeat limit and the strict switch (stackra-282), `replicaReads`: the default replica lag,
  *          the lag reading's reuse and where queries read by configuration (STA-1464), and the `hyperdrive` driver's
- *          binding, connections per invocation and pooled hosts (ADR 0542 decision 3).
+ *          binding, connections per invocation and pooled hosts (ADR 0542 decision 3), `tls`: the cluster CA a deployed
+ *          connection verifies the server against, and `environment`, the running environment, which decides whether
+ *          the connection must verify the server (STA-3977 F8).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `DatabaseConfig$` can `.extend` it. The defaults equal
  *           `DatabaseConfigOptions`' initializers (tested). No credential: the connection URL is the process's
@@ -17,6 +19,7 @@
  * Governing contract: ADR 0294 (decision 26: a package ships its own `X$`); ADR 0473 (decision 2); registry gap R-27; gap analysis devx-ops
  *                     "Health checks" (P0, owner D10).
  */
+import { RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
 import { Duration } from "@stackra/contracts";
 import { z } from "zod";
 
@@ -56,4 +59,15 @@ export const DATABASE_CONFIG_SCHEMA = z.object({
       connections: 4,
       pooledHosts: [".hyperdrive.local"],
     })),
+  // an absolute path or nothing; `databaseTlsUrl` adds it as `sslrootcert` (STA-3977 F8)
+  tls: z
+    .object({
+      rootCert: z
+        .string()
+        .regex(/^(\/[^\0]*)?$/, "Expected an absolute path")
+        .default(""),
+    })
+    .default(() => ({ rootCert: "" })),
+  // from STACKRA_ENVIRONMENT only: a deployed one connects with sslmode=verify-full or not at all
+  environment: RUNNING_ENVIRONMENT_SCHEMA,
 });

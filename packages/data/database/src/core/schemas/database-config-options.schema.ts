@@ -11,7 +11,9 @@
  *          threshold, the repeat limit of one statement shape per call and the strict switch (stackra-282).
  *          `replicaReads` is how replica queries read: the lag they tolerate by default, how long a lag reading is
  *          reused, and where queries read by key or by area whatever their code declares (STA-1464). `hyperdrive` holds
- *          the Workers target's `hyperdrive` driver settings (ADR 0542 decision 3).
+ *          the Workers target's `hyperdrive` driver settings (ADR 0542 decision 3). `tls` names the cluster CA a deployed
+ *          connection verifies the server against, and `environment` is the running environment, from
+ *          `STACKRA_ENVIRONMENT` only: a deployed one connects with `sslmode=verify-full` or fails boot (STA-3977 F8).
  * Boundary: a shape class; it registers this package's own schema (`DATABASE_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(DatabaseConfig)` validates with no generated file. No credential.
  * Runtime: isomorphic
@@ -23,6 +25,7 @@
  */
 import "#core/types/database-driver-names.type";
 
+import { StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
 import { Field, registerSchemas, Schema } from "@stackra/validation";
@@ -30,6 +33,7 @@ import { Field, registerSchemas, Schema } from "@stackra/validation";
 import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
 import type { Database } from "#core/ports/database.port";
 import type { DatabasePool } from "#core/types/database-pool.type";
+import type { DatabaseTls } from "#core/types/database-tls.type";
 import type { QueryGuard } from "#core/types/query-guard.type";
 import type { ReplicaReadsSettings } from "#core/types/replica-reads-settings.type";
 import type { SessionTimeouts } from "#core/types/session-timeouts.type";
@@ -122,6 +126,14 @@ export class DatabaseConfigOptions extends Schema {
   };
 
   /**
+   * How a deployed connection verifies the server (STA-3977 F8): `rootCert`, the absolute path of the cluster CA's PEM
+   * file, added as `sslrootcert`; empty keeps the process's trust store.
+   */
+  // reason: a nested option a host override replaces whole; the shipped config schema holds its rules
+  @Field(DATABASE_CONFIG_SCHEMA.shape.tls)
+  tls: DatabaseTls = { rootCert: "" };
+
+  /**
    * Which `Database` driver runs: `postgres` (the connected MikroORM database, the default), `memory`, the testing
    * driver, which tests pick with `useDrivers` and no deployment selects, or `hyperdrive` on the Workers target.
    */
@@ -132,6 +144,13 @@ export class DatabaseConfigOptions extends Schema {
    * on a deployment that names no region, where a bound region guard fails closed.
    */
   region = "";
+
+  /**
+   * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value, the
+   * values layer refuses it: STA-2844). A deployed one (`preview`, `staging`, `production`) connects with
+   * `sslmode=verify-full` and refuses a connection string that turns the server check off (`databaseTlsUrl`).
+   */
+  environment: StackraEnvironment = StackraEnvironment.Dev;
 }
 
 registerSchemas([[DatabaseConfigOptions, DATABASE_CONFIG_SCHEMA]]);
