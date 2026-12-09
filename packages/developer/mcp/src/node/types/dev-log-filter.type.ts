@@ -14,12 +14,12 @@ export type DevLogFilter = {
   readonly source?: DevLogEntry["source"] | undefined;
   /** The lowest level kept. */
   readonly level?: DevLogEntry["level"] | undefined;
-  /** The member folder from the root (`apps/console`). */
+  /** A member: its key (`commerce`), package name or folder; `devLogQuery` keeps that member's folder. */
   readonly member?: string | undefined;
   /** A browser report kind. */
   readonly kind?: DevLogEntry["kind"] | undefined;
-  /** Only entries at or after this time. */
-  readonly since?: Date | undefined;
+  /** Only entries at or after this time: a span back from now (`15m`, `2h`) or an ISO time (`parseSince`). */
+  readonly since?: string | undefined;
   /** Text the message or stack holds, any case. */
   readonly search?: string | undefined;
 };
