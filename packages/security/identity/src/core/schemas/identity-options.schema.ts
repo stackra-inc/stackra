@@ -72,12 +72,12 @@ export class IdentityOptions extends Schema {
   })
   accountDeletionGraceDays = 30;
 
-  /** Digits a staff PIN has at least. */
+  /** Digits a new staff PIN has at least; six by default (STA-3978), four only where a product chooses it. */
   @Int({
     min: 4,
     max: 12,
   })
-  pinMinLength = 4;
+  pinMinLength = 6;
 
   /** Digits a staff PIN has at most. */
   @Int({

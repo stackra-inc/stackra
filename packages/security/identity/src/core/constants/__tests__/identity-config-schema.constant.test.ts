@@ -41,7 +41,7 @@ describe("IDENTITY_CONFIG_SCHEMA", () => {
         hwk: "aal3",
       },
       stepUpMaxAgeMinutes: 10,
-      pinMinLength: 4,
+      pinMinLength: 6,
       pinMaxLength: 8,
       pinHashIterations: 600_000,
       pinMaxAttempts: 5,

@@ -5,9 +5,13 @@
  * Boundary: over `StaffPinStore`, the IAM decision point and `Clock`, under `IdentityConfig`'s PIN rules (length,
  *           iterations, attempts, lockout, override window). The PIN is never stored or logged: only its salted hash.
  *           Wrong PINs in a row lock that staff member on that device for the lockout; a right PIN resets the count.
+ *           The checks of one device run one at a time (read, compare, count, write), so parallel guesses cannot read
+ *           the same count and get more tries than `pinMaxAttempts` (STA-3978, audit F7); the counter lives with the
+ *           device's store, as the PINs do. A new PIN is at least six digits by default.
  *           Whether a PIN-only principal is a seat is the product's catalogue choice, not decided here.
  * Runtime: isomorphic
- * Governing contract: ADR 0361 (decision 8); owner round 3 #15 (staff PIN quick-switch, manager override); ADR 0208.
+ * Governing contract: ADR 0361 (decision 8 and its amendment of 2026-12-09); owner round 3 #15 (staff PIN
+ *                     quick-switch, manager override); ADR 0208; STA-3978.
  */
 import { Service } from "@stackra/container";
 import type { Clock, Actor, PublicId, ScopeRef } from "@stackra/contracts";
@@ -43,6 +47,9 @@ export class StaffPinService extends Service {
 
   /** The current time. */
   private readonly clock: Clock;
+
+  /** Each device's last queued check, so the next one starts only after it settled. */
+  private readonly checking = new Map<PublicId, Promise<unknown>>();
 
   /**
    * @param config - the PIN rules.
@@ -120,8 +127,24 @@ export class StaffPinService extends Service {
     };
   }
 
-  /** Checks `pin` for `principal` on `device`, counting failures and locking out. */
-  private async check(device: PublicId, principal: PublicId, pin: string): Promise<void> {
+  /** Checks `pin` for `principal` on `device` after every earlier check of the device has settled. */
+  private check(device: PublicId, principal: PublicId, pin: string): Promise<void> {
+    const before = this.checking.get(device) ?? Promise.resolve();
+    const run = before.then(
+      () => this.checkNow(device, principal, pin),
+      () => this.checkNow(device, principal, pin),
+    );
+    // keep the queue short: the last check of the device clears its entry when it settles
+    const settled = run.catch(() => undefined);
+    this.checking.set(device, settled);
+    void settled.then(() => {
+      if (this.checking.get(device) === settled) this.checking.delete(device);
+    });
+    return run;
+  }
+
+  /** Checks `pin` for `principal` on `device`, counting failures and locking out; never two at once per device. */
+  private async checkNow(device: PublicId, principal: PublicId, pin: string): Promise<void> {
     const credential = await this.store.get(device, principal);
     if (credential === undefined) throw StaffPinRejectedError.create();
     const now = this.clock.now();
