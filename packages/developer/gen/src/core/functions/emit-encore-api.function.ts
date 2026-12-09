@@ -90,6 +90,7 @@ const RESERVED = [
   "app",
   "Header",
   "requestCallOptions",
+  "runController",
   "ServerResponse",
 ];
 
@@ -220,15 +221,17 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     // Encore names a wildcard segment: `/api/auth/*` is `/api/auth/*rest`.
     const route = path.endsWith("/*") ? `${path}rest` : path;
     body.push(
-      `/** ${path}: ${controller.name}, a raw controller, behind the same guards. */`,
+      `/** ${path}: ${controller.name}, a raw controller, behind the same guards and the guard it declares. */`,
       `export const ${encoreEndpointName({ controller: controller.name })} = api.raw(`,
       `  { method: "*", path: ${JSON.stringify(route)}, expose: true, auth: false },`,
       "  (req, resp) =>",
       "    answerCall(req, resp, {",
       `      path: ${JSON.stringify(route)},`,
+      // A credential, when sent, is still verified; runController then refuses a visitor the controller does not admit.
       "      anonymous: true,",
       "      raw: true,",
-      `      execute: (container, _input, _actor, request) => container.get(${type}).handle(request),`,
+      // The declared guard (permission and isolation, or public) is enforced at run time, never decided here (STA-3980).
+      `      execute: (container, _input, actor, request, call) => runController(container, ${type}, actor, request, call),`,
       "    }),",
       ");",
       "",
@@ -284,6 +287,7 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     use("@stackra/actions", "ActionPipeline", false);
     use("@stackra/actions", "requestCallOptions", false);
   }
+  if (targets.controllers.length > 0) use("@stackra/app/server", "runController", false);
   use("encore.dev/api", "api", false);
   if (answers.size > 0) use("encore.dev/api", "Header", true);
   const answerDeclarations = [...answers]

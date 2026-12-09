@@ -7,7 +7,7 @@
  *          with the status the client sees; its `post-finish` hook calls `MediaLibrary.finishResumableUpload`, so the
  *          finished upload stays claimable for `uploadExpiresIn` after its last byte. Every other hook type is
  *          acknowledged with no change.
- * Boundary: a raw controller is anonymous to the adapter, so the credential is the hook password: HTTP basic auth
+ * Boundary: a public raw controller (`public: { reason }`), so the credential is the hook password: HTTP basic auth
  *           whose password must equal `MediaConfig.tusHookSecret` (compared as SHA-256 digests in constant time); an
  *           empty secret refuses every call, so no tus upload starts until it is set. The upload id is the only value
  *           taken from the client's metadata, and only as a lookup key: the stored id and media type come from the
@@ -89,7 +89,11 @@ function passwordOf(header: string | null): string | null {
  * // POST /media/tus-hooks { Type: "pre-create", Event: { Upload: { MetaData: { upload: "upl_…" }, Size: 1024, … } } }
  * // → 200 { ChangeFileInfo: { ID: "upl_….<random>", MetaData: { upload: "upl_…", filetype: "video/mp4" } } }
  */
-export class TusHookController extends Controller({ path: "/media/tus-hooks" }) {
+export class TusHookController extends Controller({
+  path: "/media/tus-hooks",
+  // tusd calls it, never a signed-in user: the hook password is its credential (STA-3980 F1).
+  public: { reason: "tusd's hook password, compared as SHA-256 digests in constant time" },
+}) {
   /** The media library that admits uploads. */
   private readonly media: MediaLibrary;
 

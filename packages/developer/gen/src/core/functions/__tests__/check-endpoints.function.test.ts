@@ -52,6 +52,27 @@ function check(
   return checkEndpoints(ir, manifest).map((error) => [error.code, error.subject]);
 }
 
+/** An own raw controller with `options` beside its path (STA-3980 F1). */
+const controller = (options: Record<string, unknown>): DeclaredClass =>
+  ({
+    name: "StreamController",
+    kind: "controller",
+    module: "orders",
+    file: "src/modules/orders/raw/stream.controller.ts",
+    importPath: "#modules/orders/raw/stream.controller",
+    options: { path: "/app/orders/stream", ...options },
+    deps: [],
+    facets: [],
+    methods: ["handle"],
+    refusals: [],
+    statics: {},
+    traits: [],
+  }) as DeclaredClass;
+
+/** What `checkEndpoints` reports for a member whose only class is that controller. */
+const guarded = (options: Record<string, unknown>) =>
+  check([], {}, { ...BARE, classes: [controller(options)] });
+
 /** The codes and subjects `checkEndpoints` reports for a service whose adopted path root is `/commerce`. */
 function adopted(actions: readonly Entry[]): [string, string][] {
   const manifest = {
@@ -123,7 +144,7 @@ describe("checkEndpoints: routes", () => {
       module: "orders",
       file: "src/modules/orders/raw/auth.controller.ts",
       importPath: "#modules/orders/raw/auth.controller",
-      options: { path: "/api/auth/*" },
+      options: { path: "/api/auth/*", public: { reason: "the sign-in flow itself" } },
       deps: [],
       facets: [],
       methods: ["handle"],
@@ -139,6 +160,21 @@ describe("checkEndpoints: routes", () => {
       ["endpoint_collision", "AuthController"],
     ]);
     expect(check([stream], {}, { ...BARE, classes: [auth] })).toEqual([]);
+  });
+
+  // STA-3980 F1: a raw controller declares exactly one guard.
+  it("refuses an own raw controller with no guard, with both guards, or public with actors", () => {
+    const unguarded = [["controller_unguarded", "StreamController"]];
+    expect(guarded({})).toEqual(unguarded);
+    expect(guarded({ permission: "" })).toEqual(unguarded);
+    expect(guarded({ public: { reason: "  " } })).toEqual(unguarded);
+    expect(guarded({ permission: "orders.order.stream", public: { reason: "x" } })).toEqual(
+      unguarded,
+    );
+    expect(guarded({ public: { reason: "own token" }, actors: ["user"] })).toEqual(unguarded);
+    expect(guarded({ permission: "orders.order.stream" })).toEqual([]);
+    expect(guarded({ permission: "orders.order.stream", actors: ["user", "agent"] })).toEqual([]);
+    expect(guarded({ public: { reason: "a one-time token in the query" } })).toEqual([]);
   });
 
   // @covers sta-340:FR-004

@@ -19,7 +19,7 @@
  *           `PkceSessionStoreDriver`). Logout requires the CSRF header `IdentityConfig.csrfHeader` (the host's
  *           `CsrfGuard` and `OriginGuard` run first; this is the same rule kept here); a failed `endSession` throws
  *           and keeps the cookie, so the sign-out can be tried again. The host serves it from a raw endpoint:
- *           `extends Controller({ path: "/api/auth/*" })` whose `handle` calls this one (identity cannot import
+ *           `extends Controller({ path: "/api/auth/*", public: { reason } })` whose `handle` calls this one (identity cannot import
  *           @stackra/app, which depends on it). Three protected hooks let a surface narrow it without a setting a stray
  *           value could flip (STA-3684, STA-3699): `admitLogin` admits or refuses a sign-in start and may bind a
  *           native PKCE challenge and fix the return URL; `admitClaims` refuses a verified ID token a surface does not
@@ -132,7 +132,10 @@ function bytesOf(text: string): Uint8Array {
  * The BFF sign-in routes.
  *
  * @example
- * export class AuthController extends Controller({ path: "/api/auth/*" }) {
+ * export class AuthController extends Controller({
+ *   path: "/api/auth/*",
+ *   public: { reason: "the sign-in flow; state, nonce, PKCE and the sealed cookie are its credential" },
+ * }) {
  *   constructor(private readonly bff: BffService) { super(); }
  *   handle(request: Request): Promise<Response> { return this.bff.handle(request); }
  * }

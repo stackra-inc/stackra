@@ -62,7 +62,10 @@ async function hashOf(code: string): Promise<string> {
  * The BFF routes plus the native handoff.
  *
  * @example
- * export class AuthController extends Controller({ path: "/api/auth/*" }) {
+ * export class AuthController extends Controller({
+ *   path: "/api/auth/*",
+ *   public: { reason: "the sign-in flow; state, nonce, PKCE and the sealed cookie are its credential" },
+ * }) {
  *   constructor(private readonly bff: NativeBffService) { super(); }
  *   handle(request: Request): Promise<Response> { return this.bff.handle(request); }
  * }

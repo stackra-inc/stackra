@@ -22,7 +22,10 @@ import type { BffLoginAdmission } from "#node/types/bff-login-admission.type";
  * The console's BFF routes: emailed code only.
  *
  * @example
- * export class ConsoleAuthController extends Controller({ path: "/api/auth/*" }) {
+ * export class ConsoleAuthController extends Controller({
+ *   path: "/api/auth/*",
+ *   public: { reason: "the sign-in flow; state, nonce, PKCE and the sealed cookie are its credential" },
+ * }) {
  *   constructor(private readonly bff: ConsoleBffService) { super(); }
  *   handle(request: Request): Promise<Response> { return this.bff.handle(request); }
  * }

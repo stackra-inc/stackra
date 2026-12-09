@@ -59,7 +59,12 @@ describe("emitWebhooks", () => {
 
   it("receives the raw body through the WebhookReceiver", () => {
     expect(route).toContain(
-      'export class InboundWebhooksController extends Controller({ path: "/webhooks/*" }) {',
+      [
+        "export class InboundWebhooksController extends Controller({",
+        '  path: "/webhooks/*",',
+        '  public: { reason: "each delivery carries its provider\'s signature, verified before it is read" },',
+        "}) {",
+      ].join("\n"),
     );
     expect(route).toContain("  constructor(receiver: WebhookReceiver) {");
     expect(route).toContain("      body: await request.text(),");

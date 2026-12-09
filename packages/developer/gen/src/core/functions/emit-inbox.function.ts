@@ -22,7 +22,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
  * The inbox route and key table of a service, or undefined when it listens to no contract-only producer.
  *
  * @example
- * emitInbox(ir); // "...export class InboundEventsController extends Controller({ path: \"/events/inbox\" }) {..."
+ * emitInbox(ir); // "...export class InboundEventsController extends Controller({\n  path: \"/events/inbox\",..."
  */
 export function emitInbox(ir: MemberIR): string | undefined {
   const producers = inboxProducersOf(ir);
@@ -67,7 +67,10 @@ export function emitInbox(ir: MemberIR): string | undefined {
     "}",
     "",
     "/** Receives every signed delivery from another app's relay. */",
-    'export class InboundEventsController extends Controller({ path: "/events/inbox" }) {',
+    "export class InboundEventsController extends Controller({",
+    '  path: "/events/inbox",',
+    '  public: { reason: "each delivery is signed by a pinned producer key, verified before it is read" },',
+    "}) {",
     "  /** Verifies, parses and hands each delivery to the inbox. */",
     "  private readonly inbox: RelayInboxService;",
     "",

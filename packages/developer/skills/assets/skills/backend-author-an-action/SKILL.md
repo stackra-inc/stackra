@@ -141,7 +141,7 @@ six months (ADR 0131, 0136). Never change the shape of a published version.
 - A hand-written `key` prefix, permission string, risk level or route that gen derives.
 - `api()`, a runtime service file, `APIError`, or any import of the runtime in a member (ADR 0124).
 - A controller for business behaviour, or the retired `@Controller` decorator. A raw endpoint (`/api/auth/*`,
-  streaming) is a class that extends `Controller({ path })` in `raw/`. An inbound webhook is a `WebhookEvent` class.
+  streaming) is a class that extends `Controller({ path, permission })` or `Controller({ path, public: { reason } })` in `raw/`. An inbound webhook is a `WebhookEvent` class.
 - Reading tenant, actor or user id from the body, query or a client header.
 - Zod in a member, except the `@Field(zod)` escape hatch with a `// reason:` comment.
 

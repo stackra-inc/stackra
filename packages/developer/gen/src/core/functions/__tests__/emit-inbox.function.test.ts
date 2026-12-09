@@ -19,7 +19,12 @@ describe(emitInbox, () => {
 
   it("hands the raw body to RelayInboxService and answers its status with no body", () => {
     expect(inbox).toContain(
-      'export class InboundEventsController extends Controller({ path: "/events/inbox" }) {',
+      [
+        "export class InboundEventsController extends Controller({",
+        '  path: "/events/inbox",',
+        '  public: { reason: "each delivery is signed by a pinned producer key, verified before it is read" },',
+        "}) {",
+      ].join("\n"),
     );
     expect(inbox).toContain("  constructor(inbox: RelayInboxService) {");
     expect(inbox).toContain("        body: new Uint8Array(await request.arrayBuffer()),");

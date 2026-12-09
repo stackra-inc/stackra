@@ -158,7 +158,10 @@ The server half is `./node`'s `BffService`; the host serves it from one raw endp
 @stackra/app, which depends on it):
 
 ```ts
-export class AuthController extends Controller({ path: "/api/auth/*" }) {
+export class AuthController extends Controller({
+  path: "/api/auth/*",
+  public: { reason: "the sign-in flow; state, nonce, PKCE and the sealed cookie are its credential" },
+}) {
   constructor(private readonly bff: BffService) {
     super();
   }
@@ -172,7 +175,10 @@ A raw endpoint that needs the caller reads the same cookie with `sessionOf` and 
 as every caller of the action pipeline does (`CallOptions.actor`, ADR 0098):
 
 ```ts
-export class ExportOrdersController extends Controller({ path: "/orders/export" }) {
+export class ExportOrdersController extends Controller({
+  path: "/orders/export",
+  public: { reason: "reads the BFF session cookie itself; the action pipeline checks the permission" },
+}) {
   constructor(
     private readonly bff: BffService,
     private readonly pipeline: ActionPipeline,
@@ -683,7 +689,10 @@ event type and sequence (ids only; the event payload, with IP and user agent, is
 acknowledged and ignored. The host passes the organisation-to-scope mapping, and serves it from a raw endpoint:
 
 ```ts
-export class IdpEventsController extends Controller({ path: "/webhooks/zitadel/auth-events" }) {
+export class IdpEventsController extends Controller({
+  path: "/webhooks/zitadel/auth-events",
+  public: { reason: "ZITADEL signs each event; the service verifies the signature first" },
+}) {
   constructor(
     private readonly events: ZitadelAuthEventsService,
     private readonly orgs: OrgScopes,

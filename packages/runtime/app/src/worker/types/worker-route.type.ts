@@ -5,8 +5,8 @@
  *          the action and input classes, and the `execute` body that runs the call.
  * Boundary: a type only. The rows are the same rows `emitEncoreApi` prints for the engine (`encoreAdapterTargets`), so
  *           both targets serve the same calls; `execute` is the same body too (`new ActionPipeline(container)
- *           .execute(...)`, or `container.get(Controller).handle(request)` for a controller), so this package needs
- *           no import of @stackra/actions. Path templates use `:name` segments and a trailing `/*` wildcard.
+ *           .execute(...)`, or `runController(container, Controller, actor, request, call)` for a controller, which
+ *           enforces the guard it declared, STA-3980), so this type needs no import of @stackra/actions. Path templates use `:name` segments and a trailing `/*` wildcard.
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 1); ADR 0237 (STA-2577 note: every generated adapter is raw).
  */
