@@ -32,6 +32,8 @@ const open = async (page: Page, scheme: string, locale: string) => {
   await expect(
     page.getByRole("heading", { level: 1, name: pageTitle("App header", locale) }),
   ).toBeVisible();
+  // The demos load lazily: a check that runs before they mount finds no bar or only part of the badges.
+  await expect(page.locator("[data-demo-loading]")).toHaveCount(0, { timeout: 15_000 });
 };
 
 /** Runs axe over the page and expects neither violations nor checks left for review. */
