@@ -12,21 +12,29 @@
  *          taken only within what the shopper confirmed in their own wallet (`agentCheckout`): an agent never pays
  *          alone. A saved token can be pre-authorised (`preAuthorize`, a tab or a deposit), an authorised hold raised
  *          (`increment`), then captured in part or in full (`capture`) or released (`void`). A terminal cancel names
- *          the session's `providerRef` so a cloud terminal API cancels that checkout only.
+ *          the session's `providerRef` so a cloud terminal API cancels that checkout only. A payment that moves to
+ *          `unknown` writes a warn log (`payments.payment.unknown`, with the reference, provider, connection and
+ *          operation) and adds one to the `payment.unknown` counter (labelled by provider only); a manual `resolve`
+ *          writes one audit entry (ADR 0212) with the reference, the state it left and was given, the reason and who.
  * Boundary: generic over `PaymentGateways` (which provider serves a call is the Connection's and the Market's data),
  *           `PaymentRecords` (where state lives) and `ConnectedAccountLimits` (the cap and the hold, from the OS
  *           verification record) and `AgentCommerceProtocols` (the protocols' proof of a wallet confirmation). It never
  *           names a provider, a protocol, a Market, a fee or a limit; caps,
  *           approvals and who may resolve by hand are rules and permissions in the calling product. One payment per
  *           merchant reference: a retried charge or terminal session with a used reference returns the record.
+ *           `Logger`, `Metrics` and `AuditTrail` are optional: a container that binds none skips that signal. No
+ *           card, token, body or customer detail reaches a log field, a counter label or an audit entry.
  * Runtime: isomorphic
  * Governing contract: ADR 0357 (decisions 1, 2, 5 and 6); ADR 0356 (decision 2); ADR 0294 (decisions 15 to 17);
  *                     R4-6 (the cap and the hold apply to connected accounts only); R4-4 (methods from the account);
  *                     ADR 0445 (restricted tenders and the PIN step); ADR 0446 (agent payments and SoftPos);
- *                     STA-1024 (pre-authorisation and incremental authorisation).
+ *                     STA-1024 (pre-authorisation and incremental authorisation); ADR 0212 (decision 1: the manual
+ *                     resolution is audited); ADR 0184 (the unknown signal); STA-3964.
  */
+import type { AuditTrail } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
-import type { Clock } from "@stackra/contracts";
+import { ActorKind, ApiArea } from "@stackra/contracts";
+import type { Actor, Clock, Logger, Metrics } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import { Money } from "@stackra/money";
 
@@ -55,6 +63,9 @@ import type { TerminalRequest } from "#contracts/types/terminal-request.type";
 import type { TerminalSession } from "#contracts/types/terminal-session.type";
 import type { TokenCharge } from "#contracts/types/token-charge.type";
 import type { TransferResult } from "#contracts/types/transfer-result.type";
+import { PAYMENT_RESOLVE_AUDIT_KEY } from "#core/constants/payment-resolve-audit-key.constant";
+import { PAYMENT_UNKNOWN_EVENT } from "#core/constants/payment-unknown-event.constant";
+import { PAYMENT_UNKNOWN_METRIC } from "#core/constants/payment-unknown-metric.constant";
 import { AgentConfirmationRefusedError } from "#core/errors/agent-confirmation-refused.error";
 import { CapabilityUnsupportedError } from "#core/errors/capability-unsupported.error";
 import { InvalidPaymentTransitionError } from "#core/errors/invalid-payment-transition.error";
@@ -80,6 +91,9 @@ const RESOLVABLE: ReadonlySet<PaymentStatus> = new Set([
 /** States after which a new checkout or terminal session may reuse the reference. */
 const REOPENABLE: readonly PaymentStatus[] = [PaymentStatus.Failed, PaymentStatus.Voided];
 
+/** The audit actor of a resolution whose caller passed no typed actor: the platform, with `by` in the fields. */
+const RESOLVER_FALLBACK: Actor = { kind: ActorKind.System, id: "sys_payments" };
+
 /**
  * The engine's public service. Inject it by class.
  *
@@ -104,12 +118,24 @@ export class PaymentService extends Service {
   /** The agent protocols' wallet confirmations; none bound means no agent payment is taken. */
   private readonly agents: AgentCommerceProtocols | undefined;
 
+  /** Where the `unknown` warning is logged; none bound means no log line. */
+  private readonly logger: Logger | undefined;
+
+  /** Where the `unknown` counter is recorded; none bound means no counter. */
+  private readonly metrics: Metrics | undefined;
+
+  /** Where a manual resolution is audited; none bound means no audit entry. */
+  private readonly audit: AuditTrail | undefined;
+
   /**
    * @param gateways - the `connection` driver in a host; a fake in tests.
    * @param records - the host's durable store; the memory driver in tests.
    * @param clock - the container's clock.
    * @param limits - the host's verification-backed limits; a fake in tests.
    * @param agents - the host's protocol connectors; gen's wiring always passes it, a test may leave it out.
+   * @param logger - the alert path of a payment that moves to `unknown`; gen's wiring passes it, a test may leave it out.
+   * @param metrics - the `payment.unknown` counter's sink; gen's wiring passes it, a test may leave it out.
+   * @param audit - the audit trail a manual resolution is written to; gen's wiring passes it, a test may leave it out.
    */
   constructor(
     gateways: PaymentGateways,
@@ -117,6 +143,9 @@ export class PaymentService extends Service {
     clock: Clock,
     limits: ConnectedAccountLimits,
     agents?: AgentCommerceProtocols,
+    logger?: Logger,
+    metrics?: Metrics,
+    audit?: AuditTrail,
   ) {
     super();
     this.gateways = gateways;
@@ -124,6 +153,9 @@ export class PaymentService extends Service {
     this.clock = clock;
     this.limits = limits;
     this.agents = agents;
+    this.logger = logger;
+    this.metrics = metrics;
+    this.audit = audit;
   }
 
   /**
@@ -157,7 +189,7 @@ export class PaymentService extends Service {
     const record = await this.save(
       this.fresh(gateway, request.reference, request.amount, request.tip),
     );
-    const session = await this.guard(record, () => gateway.checkout(request), true);
+    const session = await this.guard(record, "checkout", () => gateway.checkout(request), true);
     await this.save({ ...record, providerRef: session.providerRef, session });
     return session;
   }
@@ -190,7 +222,9 @@ export class PaymentService extends Service {
    */
   async charge(request: TokenCharge): Promise<PaymentRecord> {
     assertApplicationFee(request.reference, request.amount, request.applicationFee);
-    return this.onToken(request, PaymentCapability.Tokens, (tokens) => tokens.charge(request));
+    return this.onToken(request, PaymentCapability.Tokens, "charge", (tokens) =>
+      tokens.charge(request),
+    );
   }
 
   /**
@@ -204,7 +238,9 @@ export class PaymentService extends Service {
    * @throws PreVerificationCapExceededError when an unverified connected account would hold more than its cap.
    */
   async preAuthorize(request: TokenCharge): Promise<PaymentRecord> {
-    return this.onToken(request, PaymentCapability.PreAuth, (holds) => holds.authorize(request));
+    return this.onToken(request, PaymentCapability.PreAuth, "pre_authorize", (holds) =>
+      holds.authorize(request),
+    );
   }
 
   /**
@@ -238,7 +274,7 @@ export class PaymentService extends Service {
       amount,
       reference: incrementReference,
     };
-    const result = await this.guard(record, () => raiser.increment(request), false);
+    const result = await this.guard(record, "increment", () => raiser.increment(request), false);
     return this.save({
       ...record,
       providerRef: result.providerRef,
@@ -313,7 +349,12 @@ export class PaymentService extends Service {
       ...this.fresh(gateway, request.reference, request.amount),
       terminalId: request.terminalId,
     });
-    const session = await this.guard(record, () => terminal.startTerminal(request), true);
+    const session = await this.guard(
+      record,
+      "start_terminal",
+      () => terminal.startTerminal(request),
+      true,
+    );
     await this.save({ ...record, providerRef: session.providerRef, status: session.status });
     return session;
   }
@@ -334,7 +375,12 @@ export class PaymentService extends Service {
     const { terminalId, providerRef } = record;
     const gateway = await this.gateways.byConnection(record.provider, record.connectionId);
     const terminal = this.capable(gateway, PaymentCapability.Terminal);
-    await this.guard(record, () => terminal.cancelTerminal(terminalId, providerRef), false);
+    await this.guard(
+      record,
+      "cancel_terminal",
+      () => terminal.cancelTerminal(terminalId, providerRef),
+      false,
+    );
     return this.reconcile(reference);
   }
 
@@ -378,6 +424,7 @@ export class PaymentService extends Service {
     const capturer = this.capable(gateway, PaymentCapability.Capture);
     const result = await this.guard(
       record,
+      "capture",
       () =>
         capturer.capture({
           payment: this.targetOf(record),
@@ -400,7 +447,12 @@ export class PaymentService extends Service {
     this.assert(record, "void", [PaymentStatus.Pending, PaymentStatus.Authorized]);
     const gateway = await this.gateways.byConnection(record.provider, record.connectionId);
     const voider = this.capable(gateway, PaymentCapability.Capture);
-    const result = await this.guard(record, () => voider.void(this.targetOf(record)), false);
+    const result = await this.guard(
+      record,
+      "void",
+      () => voider.void(this.targetOf(record)),
+      false,
+    );
     return this.save({ ...record, providerRef: result.providerRef, status: result.status });
   }
 
@@ -429,6 +481,7 @@ export class PaymentService extends Service {
     const gateway = await this.gateways.byConnection(record.provider, record.connectionId);
     const result = await this.guard(
       record,
+      "refund",
       () =>
         gateway.refund({
           payment: this.targetOf(record),
@@ -485,7 +538,8 @@ export class PaymentService extends Service {
   }
 
   /**
-   * Settles an `unknown` payment by hand, recording who and why. Who may call it is the product's permission.
+   * Settles an `unknown` payment by hand, recording who and why on the record and in one audit entry (ADR 0212). Who
+   * may call it is the product's permission; pass the call's typed `actor` so the audit entry names it.
    *
    * @throws InvalidPaymentTransitionError when the payment is not `unknown`, or `status` is not a settled state.
    * @throws ResolutionReasonRequiredError when `reason` is blank.
@@ -493,7 +547,7 @@ export class PaymentService extends Service {
   async resolve(
     reference: string,
     status: PaymentStatus,
-    resolution: { readonly by: string; readonly reason: string },
+    resolution: { readonly by: string; readonly reason: string; readonly actor?: Actor },
   ): Promise<PaymentRecord> {
     const record = await this.load(reference);
     if (record.status !== PaymentStatus.Unknown || !RESOLVABLE.has(status))
@@ -504,11 +558,13 @@ export class PaymentService extends Service {
       });
     const reason = resolution.reason.trim();
     if (reason === "") throw ResolutionReasonRequiredError.create({ reference });
-    return this.save({
+    const resolved = await this.save({
       ...record,
       status,
       resolution: { by: resolution.by, reason, at: this.clock.now() },
     });
+    await this.auditResolution(record, resolved, resolution.actor);
+    return resolved;
   }
 
   /**
@@ -569,6 +625,7 @@ export class PaymentService extends Service {
   private async onToken<K extends "tokens" | "pre_auth">(
     request: TokenCharge,
     capability: K,
+    operation: string,
     call: (gateway: PaymentCapabilityGateways[K]) => Promise<ProviderPayment>,
   ): Promise<PaymentRecord> {
     if (request.initiator === ChargeInitiator.Merchant && !request.method.merchantInitiated)
@@ -586,7 +643,7 @@ export class PaymentService extends Service {
     const port = this.capable(gateway, capability);
     await this.withinCap(gateway, request.reference, request.amount);
     const record = await this.save(this.fresh(gateway, request.reference, request.amount));
-    const result = await this.guard(record, () => call(port), true);
+    const result = await this.guard(record, operation, () => call(port), true);
     return this.save({ ...record, providerRef: result.providerRef, status: result.status });
   }
 
@@ -632,11 +689,13 @@ export class PaymentService extends Service {
   }
 
   /**
-   * Runs a provider call. A lost answer marks the payment `unknown` and throws `PaymentUnknownError`; any other error
-   * marks it `failed` when `creates` (nothing was made at the provider) and is rethrown.
+   * Runs the provider call of `operation`. A lost answer marks the payment `unknown`, signals it (`signalUnknown`) and
+   * throws `PaymentUnknownError`; any other error marks it `failed` when `creates` (nothing was made at the provider)
+   * and is rethrown.
    */
   private async guard<T>(
     record: PaymentRecord,
+    operation: string,
     call: () => Promise<T>,
     creates: boolean,
   ): Promise<T> {
@@ -645,11 +704,62 @@ export class PaymentService extends Service {
     } catch (error) {
       if (isLostAnswer(error)) {
         await this.save({ ...record, status: PaymentStatus.Unknown });
+        this.signalUnknown(record, operation);
         throw PaymentUnknownError.create({ reference: record.reference }, { cause: error });
       }
       if (creates) await this.save({ ...record, status: PaymentStatus.Failed });
       throw error;
     }
+  }
+
+  /**
+   * Makes a payment that just moved to `unknown` visible: one warn log line with the reference, provider, connection
+   * and operation, and one on the `payment.unknown` counter labelled by provider only (an id is never a label). Each
+   * signal is skipped when its port is not bound; neither carries a card, a token, a body or the lost call's error.
+   */
+  private signalUnknown(record: PaymentRecord, operation: string): void {
+    this.logger?.warn(PAYMENT_UNKNOWN_EVENT, {
+      reference: record.reference,
+      provider: record.provider,
+      connectionId: record.connectionId,
+      operation,
+    });
+    this.metrics?.counter(PAYMENT_UNKNOWN_METRIC, 1, { provider: record.provider });
+  }
+
+  /**
+   * Writes the audit entry of a manual resolution (ADR 0212): the reference, the state it left and the state it was
+   * given, the reason and who resolved it. The actor is the caller's typed actor when given, else the platform with
+   * `by` in the fields. Skipped when no `AuditTrail` is bound; a failing write rejects, so the caller's unit of work
+   * rolls the resolution back with it.
+   */
+  private async auditResolution(
+    record: PaymentRecord,
+    resolved: PaymentRecord,
+    actor: Actor | undefined,
+  ): Promise<void> {
+    if (this.audit === undefined || resolved.resolution === undefined) return;
+    const { at, by, reason } = resolved.resolution;
+    await this.audit.record({
+      call: {
+        callId: `payment_resolve_${record.reference}_${String(at.getTime())}`,
+        type: PaymentService,
+        kind: "action",
+        key: PAYMENT_RESOLVE_AUDIT_KEY,
+        actor: actor ?? RESOLVER_FALLBACK,
+        area: ApiArea.Admin,
+      },
+      at,
+      outcome: "ok",
+      fields: {
+        reference: record.reference,
+        provider: record.provider,
+        from: record.status,
+        to: resolved.status,
+        reason,
+        by,
+      },
+    });
   }
 
   /**
