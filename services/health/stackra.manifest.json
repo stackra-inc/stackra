@@ -2315,6 +2315,17 @@
       "type": "enum",
       "values": ["dev", "test", "preview", "staging", "production"],
       "required": false,
+      "config": "database",
+      "class": "DatabaseConfig",
+      "field": "environment",
+      "from": "@stackra/database"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
       "config": "iam.iam_stores",
       "class": "IamStoresConfig",
       "field": "environment",
