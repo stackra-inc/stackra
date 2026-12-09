@@ -108,4 +108,23 @@ describe("SECRET_GENERATORS", () => {
       ),
     ).toThrow(RunwayUnresolvedError);
   });
+  it("makes a tenant root key ring as r1 and 32 bytes of base64url (ADR 0188)", () => {
+    const generator = SECRET_GENERATORS["tenant-root-keys"];
+    const value = generator.generate(
+      {
+        name: "STACKRA_TENANT_ROOT_KEYS",
+        location: { project: "a", environment: "staging", path: "/runtime" },
+        scope: "product",
+        consumers: [],
+      },
+      {
+        environment: "staging",
+        project: "a",
+        random: (bytes) => new Uint8Array(bytes).fill(7),
+        now: () => new Date(0),
+      },
+    );
+    expect(value).toMatch(/^r1:[A-Za-z0-9_-]{43}$/);
+    expect(Buffer.from(value.slice(3), "base64url")).toHaveLength(32);
+  });
 });

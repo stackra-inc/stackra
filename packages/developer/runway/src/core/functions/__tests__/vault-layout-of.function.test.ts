@@ -7,6 +7,8 @@
  *          secret's, parents first and each once; identities default to `member`; a secret limited to some
  *          environments is left out elsewhere; consumers and `from` sources resolve in the same vault environment;
  *          the store copies are only the declared secrets a Worker member binds, under their rendered store names.
+ *          The tenant root key ring is declared when an environment selects the `secret` tenant-key driver (renamed by
+ *          `rootKeysSecret`) or a member binds it, and an explicit declaration is kept as written.
  *          The schema refuses an entry with both sources or neither, an option its format does not read, a value on
  *          a non-literal, consumers off `scope: platform`, and a short slug.
  * Boundary: test only; pure functions over parsed runways, nothing is read or written.
@@ -49,6 +51,15 @@ const refusal = (entry: unknown, vault: Record<string, unknown> = {}): string =>
   }
   return "";
 };
+
+/** Root top keys whose staging selects the tenant-key config `keys`. */
+const keysConfig = (keys: Record<string, unknown>) => ({
+  environments: { staging: { defaults: { service: { config: { "tenancy.tenant_keys": keys } } } } },
+});
+
+/** The root key ring specs of a layout. */
+const ringOf = (layout: ReturnType<typeof vaultLayoutOf>) =>
+  layout?.secrets.filter((spec) => spec.generate === "tenant-root-keys");
 
 describe("vaultLayoutOf", () => {
   it("answers no layout for a runway without a vault section", () => {
@@ -213,5 +224,37 @@ describe("the vault section of the root runway", () => {
     expect(refusal({ generate: "hmac-key", path: "runtime/x" })).toContain(
       "Expected an absolute vault path",
     );
+  });
+  it("declares the tenant root key ring when the environment selects the secret tenant-key driver", () => {
+    expect(
+      ringOf(vaultLayoutOf(rootWith({}, keysConfig({ driver: "secret" })), "staging")),
+    ).toEqual([
+      expect.objectContaining({
+        name: "STACKRA_TENANT_ROOT_KEYS",
+        location: { project: "acme", environment: "staging", path: "/runtime" },
+        scope: "product",
+      }),
+    ]);
+    expect(
+      ringOf(
+        vaultLayoutOf(
+          rootWith({}, keysConfig({ driver: "secret", rootKeysSecret: "ACME_ROOT_KEYS" })),
+          "staging",
+        ),
+      )?.map((spec) => spec.name),
+    ).toEqual(["ACME_ROOT_KEYS"]);
+    expect(ringOf(vaultLayoutOf(rootWith({}, keysConfig({ driver: "kms" })), "staging"))).toEqual(
+      [],
+    );
+    const declared = vaultLayoutOf(
+      rootWith(
+        { secrets: { STACKRA_TENANT_ROOT_KEYS: { generate: "random-32" } } },
+        keysConfig({ driver: "secret" }),
+      ),
+      "staging",
+    );
+    expect(declared?.secrets.map((spec) => [spec.name, spec.generate])).toEqual([
+      ["STACKRA_TENANT_ROOT_KEYS", "random-32"],
+    ]);
   });
 });

@@ -27,6 +27,12 @@ export const SecretFormat = Enum.of({
   KeyId: "key-id",
   /** A password of `length` letters and digits (32 by default): a server master key or a database password. */
   Password: "password",
+  /**
+   * The tenant root key ring of `@stackra/tenancy`'s `secret` KeyProvider (ADR 0188, amendment of 2026-12-08):
+   * `r1:<32 random bytes, base64url>`, the form `parseTenantRootKeys` reads. Made once: a new value would orphan every
+   * tenant data key the old one wrapped, so a later version is added by rotation, never by regenerating.
+   */
+  RootKeyRing: "tenant-root-keys",
   /** A configured value, not a secret: `value` with `{environment}` and `{project}` replaced (`STACKRA_ENVIRONMENT`). */
   Literal: "literal",
 });

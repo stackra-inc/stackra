@@ -1250,9 +1250,10 @@
                   "key-set",
                   "key-id",
                   "password",
+                  "tenant-root-keys",
                   "literal"
                 ],
-                "description": "random-32, hmac-key, rotation-slot: random bytes, base64url. key-set: `count` keys, comma-separated, newest first. key-id: k<YYYY>-<MM>. password: `length` letters and digits. literal: `value` with {environment} and {project} (configuration, not a secret)."
+                "description": "random-32, hmac-key, rotation-slot: random bytes, base64url. key-set: `count` keys, comma-separated, newest first. key-id: k<YYYY>-<MM>. password: `length` letters and digits. tenant-root-keys: r1:<32 random bytes, base64url>, the tenant root key ring (made once). literal: `value` with {environment} and {project} (configuration, not a secret)."
               },
               "bytes": {
                 "type": "integer",
