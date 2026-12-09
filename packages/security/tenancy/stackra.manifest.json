@@ -1238,6 +1238,7 @@
         }
       },
       "selectedBy": "config:tenancy.custom_hostnames.driver",
+      "configDefault": "memory",
       "config": {
         "class": "CustomHostnamesConfig",
         "from": "@stackra/tenancy"
@@ -1295,6 +1296,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.store",
+      "configDefault": "memory",
       "config": {
         "class": "TenantKeysConfig",
         "from": "@stackra/tenancy"
@@ -1323,6 +1325,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.directory",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"
@@ -1351,6 +1354,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.placement",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"
@@ -1385,6 +1389,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.shares",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"
@@ -1424,6 +1429,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.tokens",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"
@@ -1682,6 +1688,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_keys.driver",
+      "configDefault": "ephemeral",
       "config": {
         "class": "TenantKeysConfig",
         "from": "@stackra/tenancy"
@@ -1747,6 +1754,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.members",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"
@@ -1775,6 +1783,7 @@
         }
       },
       "selectedBy": "config:tenancy.tenant_stores.profile",
+      "configDefault": "memory",
       "config": {
         "class": "TenantStoresConfig",
         "from": "@stackra/tenancy"

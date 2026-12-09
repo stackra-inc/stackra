@@ -85,6 +85,7 @@
         }
       },
       "selectedBy": "config:sandbox.fetchProxy",
+      "configDefault": "egress_gateway",
       "config": {
         "class": "SandboxConfig",
         "from": "@stackra/sandbox"
@@ -113,6 +114,7 @@
         }
       },
       "selectedBy": "config:sandbox.audit",
+      "configDefault": "log",
       "config": {
         "class": "SandboxConfig",
         "from": "@stackra/sandbox"
@@ -133,6 +135,7 @@
         }
       },
       "selectedBy": "config:sandbox.credentials",
+      "configDefault": "none",
       "config": {
         "class": "SandboxConfig",
         "from": "@stackra/sandbox"
@@ -149,6 +152,7 @@
         }
       },
       "selectedBy": "config:sandbox.policies",
+      "configDefault": "memory",
       "config": {
         "class": "SandboxConfig",
         "from": "@stackra/sandbox"
@@ -206,6 +210,7 @@
         }
       },
       "selectedBy": "config:sandbox.host",
+      "configDefault": "none",
       "config": {
         "class": "SandboxConfig",
         "from": "@stackra/sandbox"

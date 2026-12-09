@@ -69,6 +69,7 @@
         }
       },
       "selectedBy": "config:cache.metrics",
+      "configDefault": "none",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -85,6 +86,7 @@
         }
       },
       "selectedBy": "config:cache.lock",
+      "configDefault": "local",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -351,6 +353,7 @@
         }
       },
       "selectedBy": "config:cache.driver",
+      "configDefault": "memory",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -367,6 +370,7 @@
         }
       },
       "selectedBy": "config:cache.namespace",
+      "configDefault": "shared",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
