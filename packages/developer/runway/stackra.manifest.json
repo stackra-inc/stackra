@@ -33,6 +33,36 @@
       }
     },
     {
+      "port": "DnsRecords",
+      "key": "runway.DnsRecords",
+      "candidates": ["cloudflare_api", "memory"],
+      "classes": {
+        "cloudflare_api": {
+          "class": "CloudflareApiDnsRecordsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryDnsRecordsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "TunnelConfigs",
+      "key": "runway.TunnelConfigs",
+      "candidates": ["cloudflare_api", "memory"],
+      "classes": {
+        "cloudflare_api": {
+          "class": "CloudflareApiTunnelConfigsDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryTunnelConfigsDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "HyperdriveConfigs",
       "key": "runway.HyperdriveConfigs",
       "candidates": ["cloudflare", "memory"],
@@ -415,6 +445,16 @@
       "entry": "node"
     },
     {
+      "name": "dns",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayDnsCommand",
+      "file": "src/node/commands/runway-dns.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "drift",
       "aliases": [],
       "hidden": false,
@@ -632,6 +672,10 @@
     "runway.DevServiceRuntime": {
       "type": "string",
       "enum": ["engine", "worker"]
+    },
+    "runway.DnsChangeKind": {
+      "type": "string",
+      "enum": ["create", "adopt", "update", "delete", "refuse", "keep"]
     },
     "runway.EasSequenceStep": {
       "type": "string",

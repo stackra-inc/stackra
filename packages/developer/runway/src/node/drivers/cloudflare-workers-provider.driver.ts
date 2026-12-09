@@ -24,9 +24,13 @@
  *          yet goes out through `wrangler deploy` at 100% (which creates it and attaches its Custom Domains, as
  *          `wrangler versions upload` cannot) and is then smoked, while later deploys keep the staged 0% flow. A
  *          Custom Domain that is a CNAME to another host is refused (wrangler would replace that record without asking,
- *          and DNS is the owner's), and so is one with no record on a Worker that exists (a version upload attaches no
- *          Custom Domain, so no smoke could reach it); each refusal names the record the owner adds or removes. Every
- *          smoke URL must be on one of the member's Custom Domains, when it declares any.
+ *          and that record is not Runway's), naming the record the owner removes. A Custom Domain with no record on a
+ *          Worker that exists (a version upload attaches no Custom Domain) is attached through the Workers
+ *          custom-domain API (`PUT /accounts/<id>/workers/domains`), which creates its proxied DNS record itself
+ *          (STA-3856, owner ruling 2026-12-09 "yes runway owns dns"); the line naming it is printed first, and nothing
+ *          is attached when any member is refused. Without `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` it is
+ *          refused as before, naming the domain the owner attaches. Every smoke URL must be on one of the member's
+ *          Custom Domains, when it declares any.
  *          A member with a `service` block is a generated Stackra service (ADR 0542): its dependencies are built, gen
  *          exports its Workers build (`exportWorker`, injected by the CLI, else the facts an earlier
  *          `stackra runway workers:export` wrote), its Postgres migrations run over the direct database URL before the
@@ -58,7 +62,8 @@
  *                     ADR 0536 (gate 2, the version proof); STA-2786; STA-2860 (the streamed, masked deploy log);
  *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload);
  *                     STA-3722 (the first deploy, and the Custom Domain preflight); ADR 0542 (amendment of
- *                     2026-12-09: services private behind the product's API gateway, STA-3827).
+ *                     2026-12-09: services private behind the product's API gateway, STA-3827); STA-3856 (Runway
+ *                     attaches a missing Custom Domain of a Worker that exists).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -278,9 +283,36 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
 
   /**
    * The public DNS answer for one Custom Domain, read before anything ships (STA-3722); a test replaces it. Reads only:
-   * Runway never adds or removes a DNS record.
+   * a missing record is made by attaching the domain (`attachDomain`), never written directly.
    */
   resolveHost: (host: string) => Promise<HostRecords> = (host) => resolveHostRecords(host);
+
+  /**
+   * Attaches `hostname` as a Custom Domain of Worker `service` in `account` through the Workers custom-domain API
+   * (`PUT /accounts/<account>/workers/domains`, STA-3856); Cloudflare creates the domain's proxied DNS record and its
+   * certificate itself. Attaching a domain already attached to the same Worker changes nothing. A test replaces it;
+   * the token goes only into the request header.
+   */
+  attachDomain: (
+    account: string,
+    hostname: string,
+    service: string,
+    token: string,
+  ) => Promise<void> = async (account, hostname, service, token) => {
+    const response = await globalThis.fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${account}/workers/domains`,
+      {
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ hostname, service }),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (!response.ok)
+      throw new RunwayUnresolvedError(
+        `Cloudflare answered ${response.status} to attaching ${hostname} as a Custom Domain of ${service}`,
+      );
+  };
 
   /** Smoke attempts per check, `smokeIntervalMs` apart: ten minutes covers a new domain's certificate. */
   smokeAttempts = 60;
@@ -1533,9 +1565,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * Before anything ships (STA-3722): the keys of the members whose Worker does not exist yet (Cloudflare's code
    * 10007), which go out through `wrangler deploy`; and each Custom Domain read in public DNS. It refuses, naming the
    * record the owner must change, a Custom Domain that is a CNAME to another host (wrangler, run without a terminal,
-   * replaces such a record when it attaches the domain, and DNS is the owner's) and one with no record on a Worker that
-   * exists (a version upload attaches no Custom Domain, so no smoke could reach it). On a first deploy a domain with no
-   * record is attached by `wrangler deploy`, which adds its proxied record. It reads only; a failed lookup is a line.
+   * replaces such a record when it attaches the domain, and that record is not Runway's). A domain with no record on a
+   * Worker that exists (a version upload attaches no Custom Domain, so no smoke could reach it) is attached through the
+   * Workers custom-domain API, which creates its proxied record (STA-3856), once every member passed; without the
+   * account id and the deploy token it is refused, naming the domain the owner attaches. On a first deploy a domain with
+   * no record is attached by `wrangler deploy`, which adds its proxied record. A failed lookup is a line.
    */
   private async preflight(
     target: DeployTarget,
@@ -1543,6 +1577,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   ): Promise<ReadonlySet<string>> {
     const fresh = new Set<string>();
     const issues: { path: string; message: string }[] = [];
+    // The domains to attach once every member passed, so a refusal leaves nothing attached.
+    const attach: { key: string; domain: string; worker: string; account: string }[] = [];
+    const token = this.env["CLOUDFLARE_API_TOKEN"] ?? "";
     for (const [key, member] of members) {
       const place = this.place(target, key, member);
       const exists = (await this.deploymentSplit(place)) !== undefined;
@@ -1561,12 +1598,16 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
             path,
             message: `${domain} is a CNAME to ${records.cname}, not a Custom Domain of this Worker: wrangler would replace that DNS record without asking, and DNS is the owner's. The owner deletes the record (CNAME ${domain} -> ${records.cname}), then re-runs the deploy`,
           });
-        else if (records.found === false && exists)
-          issues.push({
-            path,
-            message: `${domain} has no DNS record, so it is attached to no Worker, and a version upload attaches no Custom Domain: no smoke could reach it. The owner attaches ${domain} as a Custom Domain of the Worker (Cloudflare adds its proxied AAAA 100:: record), then re-runs the deploy`,
-          });
-        else if (records.found === false)
+        else if (records.found === false && exists) {
+          const worker = await this.workerOf(target, key, member, place);
+          if (worker !== undefined && token !== "")
+            attach.push({ key, domain, worker: worker.name, account: worker.account });
+          else
+            issues.push({
+              path,
+              message: `${domain} has no DNS record, so it is attached to no Worker, and a version upload attaches no Custom Domain: no smoke could reach it. The owner attaches ${domain} as a Custom Domain of the Worker (Cloudflare adds its proxied AAAA 100:: record), then re-runs the deploy, or sets CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN so Runway attaches it`,
+            });
+        } else if (records.found === false)
           this.say(
             key,
             `${domain} has no DNS record yet: the first deploy attaches it as a Custom Domain`,
@@ -1576,7 +1617,44 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       }
     }
     if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);
+    for (const { key, domain, worker, account } of attach) {
+      this.say(
+        key,
+        `${domain} has no DNS record: attach it as a Custom Domain of ${worker} (Workers custom-domain API; Cloudflare adds its proxied record)`,
+      );
+      // oxlint-disable-next-line no-await-in-loop -- reason: each line is printed before its own attach
+      await this.attachDomain(account, domain, worker, token);
+    }
     return fresh;
+  }
+
+  /**
+   * The name and account of member `key`'s Worker, for attaching a Custom Domain (STA-3856): a generated service's or
+   * the gateway's name is the one its commands pass (`--name`); a hand-written member's is its rendered
+   * `wrangler.jsonc`'s `name`. The account is `CLOUDFLARE_ACCOUNT_ID`, else the config's `account_id`. `undefined`
+   * when either cannot be known, which the caller refuses as before.
+   */
+  private async workerOf(
+    target: DeployTarget,
+    key: string,
+    member: Member,
+    place: Place,
+  ): Promise<{ name: string; account: string } | undefined> {
+    let name = place.select[0] === "--name" ? place.select[1] : undefined;
+    let account = this.env["CLOUDFLARE_ACCOUNT_ID"] ?? "";
+    if (name === undefined) {
+      const file = join(this.root, member.path, "wrangler.jsonc");
+      if (!existsSync(file)) return undefined;
+      const rendered = JSON.parse(this.render(target, key, await readFile(file, "utf8"))) as {
+        name?: unknown;
+        account_id?: unknown;
+      };
+      name = typeof rendered.name === "string" ? rendered.name : undefined;
+      if (account === "" && typeof rendered.account_id === "string") account = rendered.account_id;
+    }
+    return name === undefined || name === "" || !ACCOUNT.test(account)
+      ? undefined
+      : { name, account };
   }
 
   /** Where `member`'s wrangler commands run and how they name its Worker (see `Place`). */

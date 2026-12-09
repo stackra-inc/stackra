@@ -35,6 +35,8 @@
  *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
  *          conformance suite (`runDatabaseProvisionerConformance`) and `deployData`, the data step of `stackra deploy`
  *          (STA-3842).
+ *          `runway dns` (STA-3856): the `cloudflare-api` and `memory` drivers of the `DnsRecords` and `TunnelConfigs`
+ *          ports, `runDns` (the `runway dns` body, which the DNS stage of `runway up` calls) and `DNS_ACTIONS`.
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -241,3 +243,14 @@ export type { DeployDataOutcome } from "#node/types/deploy-data-outcome.type";
 export type { DeployDataReport } from "#node/types/deploy-data-report.type";
 export type { SqlSession } from "#node/types/sql-session.type";
 export type { SqlConnector } from "#node/types/sql-connector.type";
+
+// `runway dns` (STA-3856): the Cloudflare API and memory drivers of the DNS ports, and the run `runway up` calls.
+export { CloudflareApiDnsRecordsDriver } from "#node/drivers/cloudflare-api-dns-records.driver";
+export { CloudflareApiTunnelConfigsDriver } from "#node/drivers/cloudflare-api-tunnel-configs.driver";
+export { MemoryDnsRecordsDriver } from "#node/drivers/memory-dns-records.driver";
+export { MemoryTunnelConfigsDriver } from "#node/drivers/memory-tunnel-configs.driver";
+export { DNS_ACTIONS } from "#node/constants/dns-actions.constant";
+export { runDns } from "#node/functions/run-dns.function";
+export type { DnsAction } from "#node/types/dns-action.type";
+export type { DnsRunOptions } from "#node/types/dns-run-options.type";
+export type { DnsRunReport } from "#node/types/dns-run-report.type";

@@ -1815,6 +1815,69 @@ describe("CloudflareWorkersProviderDriver first deploy and Custom Domains (STA-3
     ]);
   });
 
+  it("attaches a Custom Domain with no DNS record on a Worker that exists through the custom-domain API, then ships (STA-3856)", async () => {
+    // Runway owns the records of the hosts it provisions (owner, 9 Dec 2026): attaching the domain makes its record.
+    const root = repository();
+    const { run, calls } = account(root, false);
+    const lines: string[] = [];
+    const attached: string[] = [];
+    const driver = Object.assign(
+      workers(root, run, {
+        env: {
+          ...ENV,
+          CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+          CLOUDFLARE_API_TOKEN: "deploy-token",
+        },
+      }),
+      {
+        resolveHost: async (host: string) => ({ found: host !== "static.example.com" }),
+        attachDomain: async (id: string, hostname: string, service: string, token: string) => {
+          attached.push(
+            `${id} ${hostname} -> ${service} (${token === "deploy-token" ? "deploy token" : "?"})`,
+          );
+        },
+        log: (line: string) => lines.push(line),
+      },
+    );
+
+    await driver.apply(STATIC, SHA);
+    // Only the domain with no record is attached, to the Worker its rendered wrangler.jsonc names.
+    expect(attached).toEqual([
+      "0123456789abcdef0123456789abcdef static.example.com -> stackra-static (deploy token)",
+    ]);
+    expect(lines).toContain(
+      "runway: static: static.example.com has no DNS record: attach it as a Custom Domain of stackra-static (Workers custom-domain API; Cloudflare adds its proxied record)",
+    );
+    // The staged 0% flow goes on as for any Worker that exists.
+    expect(calls.some((call) => call.includes("versions upload"))).toBe(true);
+  });
+
+  it("attaches nothing when another Custom Domain is refused (STA-3856)", async () => {
+    const root = repository();
+    const { run } = account(root, false);
+    const attached: string[] = [];
+    const driver = Object.assign(
+      workers(root, run, {
+        env: {
+          ...ENV,
+          CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+          CLOUDFLARE_API_TOKEN: "deploy-token",
+        },
+      }),
+      {
+        resolveHost: async (host: string) =>
+          host === "static.example.com"
+            ? { found: false }
+            : { cname: "cname.mintlify.builders", found: true },
+        attachDomain: async (_id: string, hostname: string) => {
+          attached.push(hostname);
+        },
+      },
+    );
+    await expect(driver.apply(STATIC, SHA)).rejects.toThrow(RunwayInvalidError);
+    expect(attached).toEqual([]);
+  });
+
   it("refuses a Custom Domain that is a CNAME to another host, on a first deploy too: wrangler would replace it", async () => {
     // docs.stackra.figentra.com still points at Mintlify; wrangler without a terminal overrides such a record.
     for (const missing of [true, false]) {

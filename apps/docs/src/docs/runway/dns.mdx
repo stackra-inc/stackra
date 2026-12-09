@@ -1,0 +1,127 @@
+---
+title: "runway dns"
+description: "Keeps the DNS records and tunnel ingress rules of the hosts Runway provisions on Cloudflare: plan, apply, drift and status."
+---
+
+{/* Stackra file contract. Purpose: the reference page of `stackra runway dns` (STA-3856, owner ruling of 2026-12-09 "yes runway owns dns"): the `providers.cloudflare.tunnels` block it reads, each action, the plan labels, the ownership mark and the adopt rule, the write order, the job variables, what stays out of scope, and how Worker Custom Domains are attached. Boundary: docs only; the code is @stackra/runway's RunwayDnsCommand, runDns, planDns and the DnsRecords and TunnelConfigs ports and drivers. Runtime: docs. Governing contract: STA-3856, ADR 0352 (decision 6), ADR 0173. */}
+
+Runway creates, updates and removes the DNS records of the hosts it provisions on Cloudflare zones. Before it writes
+anything, it shows each record. A host behind a remotely managed Cloudflare Tunnel, such as a service on the ops box,
+needs two things, and `runway dns` keeps both:
+
+1. a proxied CNAME `<hostname>` → `<tunnel id>.cfargotunnel.com`;
+2. an ingress rule in the tunnel's remote configuration, placed before the catch-all rule.
+
+```bash
+stackra runway dns <action> <environment> [--confirm <project>-production]
+```
+
+| Action   | What it does                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| `plan`   | Reads Cloudflare and compares it with `runway.yaml`. Prints each record and rule. Writes nothing.   |
+| `apply`  | Makes the planned changes. Stops before any write if a line is `refuse`. A second run does nothing. |
+| `drift`  | Prints what differs, and exits 1 when anything does.                                                |
+| `status` | One row per hostname, with the state of its record and its rule.                                    |
+
+## Declare a hostname
+
+Hostnames live in the root `runway.yaml`, under the tunnel that routes them:
+
+```yaml
+providers:
+  cloudflare:
+    accountId: d861f9ac9df28b7f0b1298cc0c89bc9d
+    zones:
+      figentra.com: c096e36a7cf9d69ff21a812025c9ad6a
+    tunnels:
+      ops-figentra:
+        id: 61de042f-686a-45b6-a33d-eff2722803ab
+        hostnames:
+          - hostname: id.staging.figentra.com
+            service: http://zitadel:8080
+            environments: [staging]
+            originRequest:
+              http2Origin: true
+```
+
+| Key             | Meaning                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`            | The tunnel's id. Every hostname's CNAME points at `<id>.cfargotunnel.com`.                                         |
+| `hostname`      | The full host name. It must sit under a zone in `providers.cloudflare.zones`, and only one tunnel routes it.       |
+| `service`       | The origin cloudflared forwards to: `http://`, `https://`, `tcp://`, `ssh://` or `rdp://`.                         |
+| `environments`  | The environments the hostname exists in. When absent, the hostname exists in every environment.                    |
+| `originRequest` | `http2Origin`, `noTLSVerify`, `originServerName`, `httpHostHeader` or `connectTimeout`, as cloudflared names them. |
+
+A zone or account id may be a `ref:` value. Runway then looks the zone up by name and reads the account from
+`CLOUDFLARE_ACCOUNT_ID`.
+
+## The plan
+
+Each line has a label:
+
+| Label    | Meaning                                                                                                                      |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `create` | The record or the rule does not exist yet. Runway creates it.                                                                |
+| `adopt`  | An unmarked record is identical to the declared one, for example one made by hand. Runway marks it and changes nothing else. |
+| `update` | Runway's own record, or the hostname's rule, differs from `runway.yaml`. Runway rewrites it.                                 |
+| `delete` | Runway's own record of a hostname that is no longer declared, and that hostname's rule.                                      |
+| `refuse` | A record Runway did not create that is not identical, or one another runway marked. Runway leaves it alone.                  |
+| `keep`   | Already as declared.                                                                                                         |
+
+The real case of 9 December 2026: the owner had created the CNAME by hand, and the tunnel had no rule for the host
+yet. `runway dns plan staging` prints:
+
+```text
+adopt  record  CNAME id.staging.figentra.com → 61de042f-686a-45b6-a33d-eff2722803ab.cfargotunnel.com (proxied): identical record made outside Runway; Runway marks it "managed-by: runway figentra/staging" and changes nothing else
+create ingress id.staging.figentra.com → http://zitadel:8080 (http2Origin) on tunnel ops-figentra, before the catch-all http_status:404
+dns staging: 1 create, 1 adopt
+```
+
+## Ownership
+
+Runway marks every record it creates. The mark goes in the record's comment: `managed-by: runway <project>/<environment>`,
+for example `managed-by: runway figentra/staging`. Runway updates or deletes a record only when it carries the mark for
+the same project and environment. Comments are used rather than tags, because tags need a paid zone plan.
+
+An identical record without the mark is adopted. Runway writes the mark into its comment and keeps any note already
+there (`ZITADEL login | managed-by: runway figentra/staging`). A record that differs, or one another runway marked, is
+refused, and so is that hostname's rule. Remove the record, or make it identical, and Runway adopts it on the next run.
+
+In the tunnel's configuration, Runway adds or replaces only the rule for each hostname it declares, and keeps every
+other rule and setting as it was. A tunnel with no rules gets the hostname's rule followed by `http_status:404`. Runway
+refuses a locally managed tunnel (one with a `config.yml` on its host), and one whose last rule is not a catch-all.
+
+## The write order
+
+`apply` writes in an order that never points a hostname at nothing:
+
+1. records of hostnames that are no longer declared are deleted;
+2. each changed tunnel configuration is written, once per tunnel;
+3. records are created, adopted or updated.
+
+A production apply needs `--confirm <project>-production`.
+
+## Job variables
+
+| Variable                    | Use                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`      | Writes. It needs DNS edit on the zone and Cloudflare Tunnel edit on the account. |
+| `CLOUDFLARE_API_TOKEN_READ` | Reads, when it is set, so `plan`, `drift` and `status` can run read-only.        |
+| `CLOUDFLARE_ACCOUNT_ID`     | The account, when `providers.cloudflare.accountId` is not a plain id.            |
+
+## Out of scope
+
+`runway dns` never touches MX, SPF, DKIM or CAA records, DNSSEC, the zone itself, or any record Runway did not create.
+A runway with no `providers.cloudflare.tunnels` block makes no API call.
+
+## Worker hosts
+
+A Worker's host is a Custom Domain. The Workers deploy attaches it: on a first deploy with `wrangler deploy`, and on a
+Worker that already exists through the Workers custom-domain API. Cloudflare creates the proxied record in both cases.
+The deploy prints the domain before it attaches it. Nothing is attached if another domain is refused, for example a
+CNAME that points to another host.
+
+## In `runway plan` and `runway up`
+
+`runway plan <env>` lists each hostname's record and rule under `dns`. The DNS stage of `runway up` runs the same plan
+and apply (`runDns`).
