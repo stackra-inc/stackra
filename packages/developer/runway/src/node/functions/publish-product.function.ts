@@ -17,7 +17,7 @@
  */
 import { join } from "node:path";
 
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { RunwayIssue } from "#core/types/runway-issue.type";

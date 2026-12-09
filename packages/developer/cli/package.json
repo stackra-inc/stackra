@@ -69,7 +69,6 @@
   },
   "dependencies": {
     "@stackra/agents": "workspace:*",
-    "@stackra/app": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/console": "workspace:*",
     "@stackra/contracts": "workspace:*",
@@ -85,6 +84,8 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@stackra/app": "workspace:*",
+    "@stackra/identity": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",

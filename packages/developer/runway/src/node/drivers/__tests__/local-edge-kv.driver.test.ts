@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { EdgeKvWriter } from "@stackra/app/contracts";
+import { EdgeKvWriter } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { LocalEdgeKvDriver } from "#node/drivers/local-edge-kv.driver";

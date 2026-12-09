@@ -19,7 +19,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
 
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { EDGE_PUBLISH_SETTINGS } from "#node/constants/edge-publish-settings.constant";

@@ -13,7 +13,7 @@
  * Governing contract: ADR 0437 (the KV copy); app-shells 5.1, 5.3 and 8.3; owner decisions D2 (two hosts, one
  *                     canonical) and D9 (host pattern); ADR 0439 (app links).
  */
-import { EdgeKvPrefix } from "@stackra/app/contracts";
+import { EdgeKvPrefix } from "@stackra/contracts";
 
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
