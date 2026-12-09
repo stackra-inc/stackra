@@ -11,10 +11,12 @@
  *           empty `appServicesUrl` is `LoadSettingError` before any call. A failed call is `APICallError` with the
  *           route's status and error code only (never the prompt or the answer body), retryable for an outage, 408,
  *           409, 429 and 5xx as the AI SDK decides; 402 (the owner's cap) is not retried. In `doGenerate` an error
- *           part ends the call as `APICallError`, not retried, so a failed answer is never billed twice.
+ *           part ends the call as `APICallError`, not retried, so a failed answer is never billed twice. The agent
+ *           runtime stores a run such an error ends as its `ModelRefusal` (`modelRefusalOf`: `provider_unavailable`
+ *           or `provider_refused`), never as a bare `error`.
  * Runtime: isomorphic
  * Governing contract: ADR 0156 (decision 2: provider drivers); ADR 0155 (no hosted gateway of our own: the hosting
- *                     platform's route is the app's provider); STA-3635 (P5, S13: the app-services model driver).
+ *                     platform's route is the app's provider); STA-3635 (P5, S13: the app-services model driver); STA-3962.
  */
 import { APICallError, LoadSettingError } from "ai";
 

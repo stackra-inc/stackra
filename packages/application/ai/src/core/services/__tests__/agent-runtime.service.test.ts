@@ -5,8 +5,11 @@
  *          call the gate parks parks the run without storing its placeholder result, and `resume` re-dispatches it with
  *          the approval id and finishes the loop, or tells the model a denial; `queue` stores a queued run that
  *          `runQueued` runs; `stream` streams text and settles; the session's bypass switch reaches each tool call; a
- *          conversation of another principal is refused; each settled loop meters its tokens on `ai.tokens` with the
- *          model as subject; a blocked prompt opens no run, a redacted prompt and answer are stored redacted, and a
+ *          conversation of another principal is refused; each loop meters its tokens on `ai.tokens` with the
+ *          model as subject, once, a multi-step run with every step's tokens, a run its provider fails with the
+ *          tokens of the steps that finished (STA-3962), and a failed meter write is logged without hiding the
+ *          run's error; a provider's failure is stored as its `ModelRefusal` (`provider_unavailable` for a 503 or
+ *          429, `provider_refused` for a 400, on a stream too); a blocked prompt opens no run, a redacted prompt and answer are stored redacted, and a
  *          blocked answer fails the run with `guardrail_blocked`; a client tool call parks the run without dispatching,
  *          emits the part to the surface, and `resolveClientTool` resumes it with the answer, a refusal or
  *          `client_result_invalid`, `expireClientTool` with `client_unavailable`, a repeat answer is refused with
@@ -19,20 +22,21 @@
  *           dispatcher, models, instructions, queue, outbox, discovery and guardrail layers are stand-ins.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0100 (decisions 2, 3, 9 and 10); STA-781; STA-1256; ADR 0156
- *                     (decision 4); ADR 0216 (decision 2); STA-1385; ADR 0490 (decision 4); STA-1631; STA-2608.
+ *                     (decision 4); ADR 0216 (decision 2); STA-1385; ADR 0490 (decision 4); STA-1631; STA-2608; STA-3962.
  */
 import { type DiscoveryService, Driver } from "@stackra/container";
-import { type Actor, ActorKind, Clock, Realm } from "@stackra/contracts";
+import { type Actor, ActorKind, Clock, type Logger, Realm } from "@stackra/contracts";
 import { ForbiddenError } from "@stackra/errors";
 import { EventOutbox } from "@stackra/events/contracts";
 import type { RecordedEvent } from "@stackra/events/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import type { LanguageModel, UIMessageChunk } from "ai";
-import { simulateReadableStream } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { vi } from "vitest";
 
 import { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
+import { ModelRefusal } from "#contracts/enums/model-refusal.enum";
 import { SurfaceKind } from "#contracts/enums/surface-kind.enum";
 import { RunApprovalStatus } from "#contracts/enums/run-approval-status.enum";
 import { RunStatus } from "#contracts/enums/run-status.enum";
@@ -48,6 +52,7 @@ import type { SurfaceDescriptor } from "#contracts/types/surface-descriptor.type
 import type { ToolCallContext } from "#contracts/types/tool-call-context.type";
 import type { ToolCallResult } from "#contracts/types/tool-call-result.type";
 import { AGENT_REGISTRY } from "#core/constants/agent-registry.constant";
+import { AI_METER_FAILED } from "#core/constants/ai-meter-failed.constant";
 import { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
 import { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
 import { ClientToolNotPendingError } from "#core/errors/client-tool-not-pending.error";
@@ -191,14 +196,27 @@ class Dispatcher extends Driver(ToolDispatcher) {
   }
 }
 
-/** Records every outbox write. */
+/** Records every outbox write; refuses each one while `failing` is set. */
 class Outbox extends EventOutbox {
   readonly writes: (readonly RecordedEvent[])[] = [];
 
+  failing = false;
+
   override async write(records: readonly RecordedEvent[]): Promise<void> {
+    if (this.failing) throw new Error("outbox down");
     this.writes.push(records);
   }
 }
+
+/** A provider's failed call with `statusCode`, not retried, as a provider driver throws it. */
+const providerError = (statusCode: number) =>
+  new APICallError({
+    message: `The provider answered ${statusCode}`,
+    url: "https://provider.test/v1/generate",
+    requestBodyValues: {},
+    statusCode,
+    isRetryable: false,
+  });
 
 /** A layer that blocks `blocked` and redacts `secret` at either stage. */
 const censor: Guardrail = {
@@ -220,7 +238,11 @@ function parkOnClient(runtime: AgentRuntime, clientToolTimeoutMs?: number) {
 }
 
 /** A runtime over memory stores, the given model answers and the given guardrail layers. */
-function setup(model: Exclude<LanguageModel, string>, layers: readonly Guardrail[] = []) {
+function setup(
+  model: Exclude<LanguageModel, string>,
+  layers: readonly Guardrail[] = [],
+  logger?: Logger,
+) {
   const conversations = new MemoryConversationStoreDriver();
   const runs = new MemoryRunStoreDriver();
   const dispatcher = new Dispatcher();
@@ -252,6 +274,7 @@ function setup(model: Exclude<LanguageModel, string>, layers: readonly Guardrail
     new FixedClock(),
     new AiMeter(outbox, new FixedClock()),
     discovery,
+    logger,
   );
   return { runtime, conversations, runs, dispatcher, queued, outbox };
 }
@@ -552,6 +575,99 @@ describe(AgentRuntime, () => {
     });
     expect(output?.event).toMatchObject({ key: "ai.tokens.output", value: 5 });
     expect(input?.meta).toMatchObject({ actor, correlationId: reply.runId });
+  });
+
+  it("meters a multi-step run once, with the tokens of every step", async () => {
+    const model = new MockLanguageModelV4({ doGenerate: [toolCall("call_m1"), text("Sent it.")] });
+    const { runtime, outbox, dispatcher } = setup(model);
+    dispatcher.call = async () => ({ outcome: ToolCallOutcome.Ok, output: { sent: true } });
+    const reply = await runtime.prompt(agent, "Send the letter", { actor });
+    expect(reply.status).toBe(RunStatus.Completed);
+    expect(outbox.writes).toHaveLength(1);
+    const [input, output] = outbox.writes[0] ?? [];
+    expect(input?.event).toMatchObject({ key: "ai.tokens.input", value: 20 });
+    expect(output?.event).toMatchObject({ key: "ai.tokens.output", value: 10 });
+  });
+
+  it("meters the tokens a run spent before its provider failed, and stores the provider's refusal", async () => {
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        calls += 1;
+        if (calls === 1) return toolCall("call_m2");
+        throw providerError(503);
+      },
+    });
+    const { runtime, runs, outbox, dispatcher } = setup(model);
+    dispatcher.call = async () => ({ outcome: ToolCallOutcome.Ok, output: { sent: true } });
+    const created = vi.spyOn(runs, "create");
+    const failed = await runtime
+      .prompt(agent, "Send the letter", { actor })
+      .catch((error: unknown) => error);
+    expect(APICallError.isInstance(failed)).toBe(true);
+    const run = await runs.get((await created.mock.results[0]?.value)?.id ?? "");
+    expect(run).toMatchObject({
+      status: RunStatus.Failed,
+      errorCode: ModelRefusal.ProviderUnavailable,
+    });
+    // The first step finished, so its tokens were spent and are metered once.
+    expect(outbox.writes).toHaveLength(1);
+    const [input, output] = outbox.writes[0] ?? [];
+    expect(input?.event).toMatchObject({ key: "ai.tokens.input", value: 10, callId: run?.id });
+    expect(output?.event).toMatchObject({ key: "ai.tokens.output", value: 5 });
+  });
+
+  it("stores a provider's 4xx refusal as provider_refused on a stream", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => {
+        throw providerError(400);
+      },
+    });
+    const { runtime, runs, outbox } = setup(model);
+    const streaming = await runtime.stream(agent, "Hi", { actor });
+    await expect(streaming.reply).rejects.toBeDefined();
+    expect(await runs.get(streaming.runId)).toMatchObject({
+      status: RunStatus.Failed,
+      errorCode: ModelRefusal.ProviderRefused,
+    });
+    // No step finished, so nothing was spent.
+    expect(outbox.writes).toEqual([]);
+  });
+
+  it("logs a failed meter write and keeps the run's own error", async () => {
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        calls += 1;
+        if (calls === 1) return toolCall("call_m3");
+        throw providerError(429);
+      },
+    });
+    const logged: { event: string; fields: Readonly<Record<string, unknown>> | undefined }[] = [];
+    const logger = {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: (event: string, fields?: Readonly<Record<string, unknown>>) => {
+        logged.push({ event, fields });
+      },
+    } as unknown as Logger;
+    const { runtime, runs, outbox, dispatcher } = setup(model, [], logger);
+    dispatcher.call = async () => ({ outcome: ToolCallOutcome.Ok, output: { sent: true } });
+    const created = vi.spyOn(runs, "create");
+    outbox.failing = true;
+    const failed = await runtime
+      .prompt(agent, "Send the letter", { actor })
+      .catch((error: unknown) => error);
+    // The provider's error, not the outbox's, reaches the caller.
+    expect(APICallError.isInstance(failed)).toBe(true);
+    const runId = (await created.mock.results[0]?.value)?.id ?? "";
+    expect((await runs.get(runId))?.errorCode).toBe(ModelRefusal.ProviderUnavailable);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({
+      event: AI_METER_FAILED,
+      fields: { runId, inputTokens: 10, outputTokens: 5 },
+    });
   });
 
   it("refuses a blocked prompt before opening a conversation or a run", async () => {
