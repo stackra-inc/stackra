@@ -42,8 +42,10 @@ page that does not exist, a media file in `src/assets` no page references, and a
 `src/`.
 
 Deploy: the root `runway.yaml` places this member on `cloudflare-workers`; `.github/workflows/deploy-docs.yml` ships
-`.stackra/site/build/client` as the `stackra-docs` Worker (`wrangler.jsonc`) at docs.stackra.figentra.com, behind the
-production approval. `llms.txt` and `llms-full.txt` are served at the site root.
+`.stackra/site/build/client` as the `stackra-docs` Worker (`wrangler.jsonc`) at docs.stackra.figentra.com on every push
+to main, with no owner approval: the pages are public and static, with no secret or data
+([ADR 0468](src/docs/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval.mdx),
+amendment of 9 December 2026). `llms.txt` and `llms-full.txt` are served at the site root.
 
 ## Runbook checks
 

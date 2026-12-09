@@ -36,10 +36,11 @@ providers:
         branches: [main]
         tags: ["schemas@*"]
         reviewers: [stackra-usr]
-      # deploy-docs.yml's deploy job runs here after the `production` approval job, as `static`'s does. Declared
-      # reviewed so `stackra deploy` accepts that job's OIDC token as approved (proveGithubJob; the 26 Nov run was
-      # refused with "docs is neither production nor a reviewed one", STA-2953). The human gate is that approval job;
-      # the GitHub `docs` environment, like `static`, has no required reviewer of its own.
+      # deploy-docs.yml's deploy job runs here and deploys on every push to main with no owner approval (owner ruling
+      # 9 Dec 2026, STA-2953: public static docs, no secret or data; an amendment of ADR 0468). Declared reviewed only
+      # so `stackra deploy` accepts that job's OIDC token (proveGithubJob; the 26 Nov run was refused with "docs is
+      # neither production nor a reviewed one"). The GitHub `docs` environment has no required reviewer, and the
+      # protection must not be applied from this entry, or the docs deploy would wait for one again.
       docs:
         branches: [main]
         reviewers: [stackra-usr]
@@ -170,7 +171,8 @@ environments:
       zone: figentra.com
       pattern: "${member}.stackra"
     # A merge to main deploys what it touched once the owner approves the `production` GitHub environment (ADR 0468,
-    # STA-1968); `pnpm runway promote <sha>` redeploys a recorded SHA through the same approval.
+    # STA-1968), except the docs site, which deploys on every push to main without it (ADR 0468 amendment 2026-12-09);
+    # `pnpm runway promote <sha>` redeploys a recorded SHA through the same approval.
     deploy:
       on: merge-to-main
       gate: smoke

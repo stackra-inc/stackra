@@ -3,8 +3,10 @@
 #          runway.yaml, through Runway's `cloudflare-workers` provider (runway-cloudflare-workers.yml, ADR 0514,
 #          STA-2026). The provider builds the member (`stackra build`: gen assembles the Fumadocs site in
 #          apps/docs/.stackra/site, React Router prerenders it into build/client, with llms.txt and _redirects) and
-#          uploads those assets as the Worker. Runs on main only, never on a pull request; by hand (or
-#          `pnpm runway promote <sha>`) it redeploys a given commit of main. The deployment message is the commit.
+#          uploads those assets as the Worker. Runs on main only, never on a pull request, and on every push to main
+#          without the owner's approval (the docs are public static pages with no secret or data: owner ruling,
+#          9 Dec 2026, an amendment of ADR 0468 that covers docs only). By hand (or `pnpm runway promote <sha>`) it
+#          redeploys a given commit of main. The deployment message is the commit.
 # Secrets: CLOUDFLARE_API_TOKEN comes from the sops scope ci/deploy, decrypted by the provider job as itself (ADR 0525).
 #          No repository secret holds it (ADR 0019 D2).
 # Owner: release-operations
@@ -28,36 +30,21 @@ on:
         type: string
         default: ""
 
-# Concurrency sits on the jobs, not the workflow (STA-2953, `stackra check` approval-concurrency): a workflow-level
-# group was held by a run waiting for the approval, so every later run queued behind it and was cancelled by the
-# next, and nothing deployed until someone approved or cancelled the old run.
+# Concurrency sits on the deploy job, not the workflow: one deploy at a time, in order, and a newer run waits for the
+# one mid-upload instead of cutting it (STA-2953).
 
 # ADR 0019 D2: nothing by default; the job grants what the provider's job asks for.
 permissions: {}
 
 jobs:
-  # ADR 0468: production waits on the owner's one approval. The `production` environment (owner: required reviewer,
-  # main only) holds no secret and grants nothing; the deploy job keeps the `docs` environment, whose name
-  # figentra/infra's secret callers grant ci/deploy to (STA-1968, ADR 0525).
-  approve:
-    name: Owner approval (production)
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production
-    # A newer run supersedes one still waiting for the approval: it deploys the newer head.
-    concurrency:
-      group: deploy-docs-approval
-      cancel-in-progress: true
-    permissions: {}
-    steps:
-      - name: Approved
-        run: echo "production approved for ${GITHUB_SHA}"
-
+  # ADR 0468 put production behind the owner's one approval, and this workflow had an `approve` job in the `production`
+  # environment in front of the deploy. That approval no longer applies to the docs (owner ruling, 9 Dec 2026, STA-2953):
+  # the site is public static pages with no secret and no data, so every push to main deploys on its own. Production
+  # Workers, the registry, store-production and the package release keep their required reviewer. The deploy job keeps
+  # the `docs` environment, main only, whose name figentra/infra's secret callers grant ci/deploy to (STA-1968, ADR 0525).
   deploy:
     name: Deploy docs.stackra.figentra.com
-    needs: approve
-    # One deploy at a time, in order: a newer approved run waits instead of cutting one that is mid-upload.
+    # One deploy at a time, in order: a newer run waits instead of cutting one that is mid-upload.
     concurrency:
       group: deploy-docs
       cancel-in-progress: false
