@@ -1,12 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `genTree(paths)`, what `stackra gen` wrote, as the nodes `io.output.tree` draws: one node per member,
- *          one child per generated kind (the manifest, OpenAPI, `.stackra/gen`, the engine app, each entry, the tool
- *          configs) with a file count and what it is; a kind's files are its children, which the tree shows under
+ *          one child per generated kind (the manifest, OpenAPI, `.stackra/gen`, each entry, the tool configs; the
+ *          engine tree is written outside the member, so it is never in the tree, ADR 0091 amendment of 2026-12-09) with a file count and what it is; a kind's files are its children, which the tree shows under
  *          `--verbose`.
  * Boundary: pure.
  * Runtime: node
- * Governing contract: ADR 0515 (decision 9); STA-1952 spec FR-010; plan D5.
+ * Governing contract: ADR 0515 (decision 9); STA-1952 spec FR-010; plan D5; STA-3916.
  */
 import type { TreeNode } from "@stackra/console/contracts";
 
@@ -30,7 +30,6 @@ const KINDS: readonly {
     note: "the entity list",
   },
   { match: /^\.stackra\/gen\//, label: () => ".stackra/gen/", note: "" },
-  { match: /^stackra-encore\//, label: () => "stackra-encore/", note: "the engine's services" },
   { match: /^\.stackra\/entry\//, label: (path) => path, note: "an entry" },
   { match: /^\.stackra\//, label: () => ".stackra/ (tool configs)", note: "configs, tests, graph" },
   // Tool configs gen writes at the member root (vitest.config.ts, tsdown.config.ts, tsconfig.build.json).

@@ -22,18 +22,20 @@
  *          reads it there and runs the generated suite without generating again; the variable is refused outside the
  *          test run and in a run that would start a second one, a test run that exits 0 without the suite having
  *          started fails, the outer run has `encore.app` local-only with gen's file back afterwards, and the root fans
- *          out to `turbo run test:wiring`.
+ *          out to `turbo run test:wiring`. The engine runs in the service's engine root outside the source tree
+ *          (`engineRootOf`, ADR 0091 amendment of 2026-12-09), and `dev` and the wiring tier generate with it.
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
  *           generated, downloaded or started.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795;
- *                     plan item A48 (2026-12-04 amendment, step C).
+ *                     plan item A48 (2026-12-04 amendment, step C); STA-3916.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEV_ISSUER } from "@stackra/app";
+import { engineRootOf } from "@stackra/runway/node";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -70,6 +72,8 @@ let root: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "stackra-cli-"));
+  // Engine roots go under the test's folder, never the user's cache.
+  vi.stubEnv("STACKRA_ENGINE_CACHE", join(root, "engine-cache"));
   gen.mockReset().mockResolvedValue(true);
   spawn.mockReset().mockResolvedValue(0);
 });
@@ -91,11 +95,24 @@ const context = (values: CliContext["values"] = {}): CliContext => ({
 const pkg = () =>
   writeFileSync(join(root, "stackra.config.ts"), "export default definePackage({});\n");
 
-/** A service gen wrote the wiring tier for, with the variables of the engine's test run cleared. */
+/** The engine root of the service at `root` (`engineRootOf`, under the test folder's engine cache). */
+const engine = () => engineRootOf(root);
+
+/** A service of a workspace whose engine tree gen wrote, in its engine root outside the member. */
+const engineService = (member: string) => {
+  writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+  mkdirSync(join(engineRootOf(member), "stackra-encore"), { recursive: true });
+};
+
+/**
+ * A service gen wrote the wiring tier for, in its engine root, with the variables of the engine's test run cleared.
+ * The engine root holds the member's `stackra.config.ts` as the engine tree links it, so a run there reads the member.
+ */
 const wiringService = () => {
   writeFileSync(join(root, "stackra.config.ts"), "export default defineService({});\n");
-  mkdirSync(join(root, ".stackra"));
-  writeFileSync(join(root, ".stackra", "vitest.wiring.config.ts"), "");
+  mkdirSync(join(engine(), ".stackra"), { recursive: true });
+  writeFileSync(join(engine(), ".stackra", "vitest.wiring.config.ts"), "");
+  writeFileSync(join(engine(), "stackra.config.ts"), "export default defineService({});\n");
   for (const name of [
     "STACKRA_TEST_TIER",
     "ENCORE_RUNTIME_CONFIG",
@@ -106,8 +123,8 @@ const wiringService = () => {
     vi.stubEnv(name, "");
 };
 
-/** The marker the inner wiring run writes. */
-const marker = () => join(root, ".stackra", "encore-wiring.ran");
+/** The marker the inner wiring run writes, in the engine root. */
+const marker = () => join(engine(), ".stackra", "encore-wiring.ran");
 
 /** Installs a stand-in `tool` in the workspace root's `node_modules/.bin`, where a root task looks for it (M4). */
 const rootBin = (tool: string) => {
@@ -127,8 +144,8 @@ describe("toolCommand", () => {
 
   it("filters a service's dev output unless --verbose or STACKRA_VERBOSE=1 asks for the raw output", async () => {
     const service = join(root, "services", "orders");
-    mkdirSync(join(service, "stackra-encore"), { recursive: true });
-    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    mkdirSync(service, { recursive: true });
+    engineService(service);
     writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
     vi.stubEnv("STACKRA_VERBOSE", undefined);
     try {
@@ -203,9 +220,9 @@ describe("toolCommand", () => {
   });
 
   it("delivers the pinned engine before a service's dev run, and refuses an app pinned to another one", async () => {
-    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(root, "services", "notes");
-    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    mkdirSync(service, { recursive: true });
+    engineService(service);
     writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
     vi.mocked(deliverEngine).mockReset().mockResolvedValue({
       binary: ENGINE,
@@ -229,9 +246,9 @@ describe("toolCommand", () => {
   });
 
   it("hands a service's dev run the dev sign-in and STACKRA_ENVIRONMENT=dev unless one is declared (STA-2795, V7)", async () => {
-    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(root, "services", "notes");
-    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    mkdirSync(service, { recursive: true });
+    engineService(service);
     writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
     vi.stubEnv("STACKRA_ENVIRONMENT", undefined);
     try {
@@ -255,7 +272,8 @@ describe("toolCommand", () => {
 
   it("gives a service's dev run the dev compose's variables, the dev-secrets file's values over them", async () => {
     const member = join(root, "services", "orders");
-    mkdirSync(join(member, "stackra-encore"), { recursive: true });
+    mkdirSync(member, { recursive: true });
+    engineService(member);
     mkdirSync(join(root, ".stackra", "dev"), { recursive: true });
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     writeFileSync(
@@ -294,7 +312,8 @@ describe("toolCommand", () => {
 
   it("gives no placeholder AWS keys to a dev run whose dev-secrets file names an AWS profile", async () => {
     const member = join(root, "services", "orders");
-    mkdirSync(join(member, "stackra-encore"), { recursive: true });
+    mkdirSync(member, { recursive: true });
+    engineService(member);
     mkdirSync(join(root, ".stackra", "dev"), { recursive: true });
     mkdirSync(join(root, "home"));
     vi.stubEnv("HOME", join(root, "home"));
@@ -399,12 +418,14 @@ describe("toolCommand", () => {
     });
     expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(0);
     expect(gen).toHaveBeenCalledTimes(1);
+    // The wiring tier generates with the engine tree (ADR 0091, amendment of 2026-12-09).
+    expect(gen.mock.calls[0]?.[1]).toMatchObject({ engine: true });
     expect(deliverEngine).toHaveBeenCalledTimes(1);
     expect(spawn).toHaveBeenLastCalledWith(
       {
         command: ENGINE,
         args: ["test"],
-        cwd: root,
+        cwd: engine(),
         env: { DISABLE_ENCORE_TELEMETRY: "1", STACKRA_TEST_TIER: "wiring" },
       },
       expect.anything(),
@@ -414,7 +435,8 @@ describe("toolCommand", () => {
     vi.stubEnv("ENCORE_RUNTIME_CONFIG", "from-the-engine");
     rmSync(marker());
     spawn.mockReset().mockResolvedValue(0);
-    expect(await toolCommand("test", "Test").run(context())).toBe(0);
+    // The test run's working folder is the engine root.
+    expect(await toolCommand("test", "Test").run({ ...context(), cwd: engine() })).toBe(0);
     expect(gen).toHaveBeenCalledTimes(1);
     expect(deliverEngine).toHaveBeenCalledTimes(1);
     expect(existsSync(marker())).toBe(true);
@@ -422,7 +444,7 @@ describe("toolCommand", () => {
       {
         command: "vitest",
         args: ["run", "--config", ".stackra/vitest.wiring.config.ts"],
-        cwd: root,
+        cwd: engine(),
       },
       expect.anything(),
     );
@@ -453,16 +475,16 @@ describe("toolCommand", () => {
   it("runs the outer test run local-only, then puts gen's encore.app back (STA-2838)", async () => {
     wiringService();
     const generated = `${JSON.stringify({ id: "acme-platform", lang: "typescript" }, null, 2)}\n`;
-    writeFileSync(join(root, "encore.app"), generated);
+    writeFileSync(join(engine(), "encore.app"), generated);
     let during: unknown;
     spawn.mockImplementation(async () => {
-      during = JSON.parse(readFileSync(join(root, "encore.app"), "utf8"));
+      during = JSON.parse(readFileSync(join(engine(), "encore.app"), "utf8"));
       writeFileSync(marker(), "");
       return 0;
     });
     expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(0);
     expect(during).toEqual({ id: "", lang: "typescript" });
-    expect(readFileSync(join(root, "encore.app"), "utf8")).toBe(generated);
+    expect(readFileSync(join(engine(), "encore.app"), "utf8")).toBe(generated);
   });
 
   it("fails a test run that exits 0 without the wiring suite having started (STA-2838)", async () => {

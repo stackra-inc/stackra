@@ -28,14 +28,16 @@
  *          leaked or exported value never starts another test run), a run that already carries it never starts a
  *          second one, and a test run that exits 0 without the inner run having started the suite
  *          (`WIRING_RAN_MARKER`) fails. The outer test run runs the app local-only (`withLocalEngineApp`), so it needs
- *          no login to the engine vendor's cloud.
+ *          no login to the engine vendor's cloud. `dev` and the wiring tier generate with the engine tree, which gen
+ *          writes into the service's engine root outside the source tree, where the engine runs (ADR 0091, amendment
+ *          of 2026-12-09); every other command leaves it unwritten.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
  * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes); the task vocabulary rule (root
  *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45; plan item
  *                     A48 (2026-12-04 amendment, step C: a way to see the raw output); STA-3462 (`--tier int` at the
- *                     root).
+ *                     root); ADR 0091 (amendment of 2026-12-09: the engine root); STA-3916.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -114,13 +116,9 @@ function hasTsdownConfig(cwd: string): boolean {
  * Runs the wiring tier's tool: from inside the engine's test run, marks the suite as started and runs it; from outside,
  * starts the test run once and fails an exit 0 after which the inner run never marked the suite as started.
  */
-async function runWiring(
-  tool: ToolRun,
-  cwd: string,
-  engineTest: boolean,
-  io: CliIo,
-): Promise<number> {
-  const marker = join(cwd, WIRING_RAN_MARKER);
+async function runWiring(tool: ToolRun, engineTest: boolean, io: CliIo): Promise<number> {
+  // The marker sits in the engine root, the engine test run's working folder, where the inner run writes it.
+  const marker = join(tool.cwd, WIRING_RAN_MARKER);
   if (engineTest) {
     mkdirSync(dirname(marker), { recursive: true });
     writeFileSync(marker, `${new Date().toISOString()}\n`);
@@ -128,7 +126,7 @@ async function runWiring(
   }
   rmSync(marker, { force: true });
   // Local-only: the suite needs nothing from the vendor's cloud, and a linked id stops a machine not logged in there.
-  const code = await withLocalEngineApp(cwd, () => runProcess(tool, io));
+  const code = await withLocalEngineApp(tool.cwd, () => runProcess(tool, io));
   if (code !== 0) return code;
   if (!existsSync(marker)) {
     io.err(
@@ -237,7 +235,10 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         !engineTest &&
         (docs || (task !== "lint" && existsSync(join(cwd, "stackra.config.ts"))))
       ) {
-        if (!(await runGen(cwd, { base: cwd }, io))) return 1;
+        // The engine's commands need the engine tree, written into the engine root outside the source tree; every
+        // other command leaves it unwritten (ADR 0091, amendment of 2026-12-09).
+        const engine = task === "dev" || (task === "test" && tier === "wiring");
+        if (!(await runGen(cwd, { base: cwd, ...(engine ? { engine: true } : {}) }, io))) return 1;
       }
       const member = readMember(cwd);
       if (task === "build" && member.layout === "package" && !hasTsdownConfig(cwd)) {
@@ -261,7 +262,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       // Verbose: the tool's own output, untouched (the service runtime's banner included).
       const { filter, ...unfiltered } = resolved;
       const tool = verbose || filter === undefined ? unfiltered : resolved;
-      if (task === "test" && tier === "wiring") return runWiring(tool, cwd, engineTest, io);
+      if (task === "test" && tier === "wiring") return runWiring(tool, engineTest, io);
       if (docs && task === "lint") {
         const code = await runProcess(tool, io);
         if (code !== 0) return code;

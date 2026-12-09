@@ -11,16 +11,18 @@
  *          build (ADR 0542) run from gen's and the export's configs. The int and contract tiers run through
  *          the configs gen writes (STA-2837). A service's wiring tier runs the delivered engine's test run outside,
  *          with the tier in `STACKRA_TEST_TIER` beside telemetry off, and Vitest with gen's wiring config inside; it
- *          refuses without that config and outside a service (STA-2838).
+ *          refuses without that config and outside a service (STA-2838). Both engine runs start in the service's
+ *          engine root outside the source tree, where gen wrote the engine tree (ADR 0091, amendment of 2026-12-09).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284; ADR 0296
- *                     (decision 1); plan item A48 (2026-12-04 amendment, steps A to C).
+ *                     (decision 1); plan item A48 (2026-12-04 amendment, steps A to C); STA-3916.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { engineRootOf } from "@stackra/runway/node";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -36,6 +38,8 @@ let root: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "stackra-cli-"));
+  // Engine roots go under the test's folder, never the user's cache.
+  vi.stubEnv("STACKRA_ENGINE_CACHE", join(root, "engine-cache"));
 });
 
 afterEach(() => {
@@ -180,14 +184,18 @@ describe("resolveTool", () => {
     ]);
   });
 
-  it("runs a service's generated app in the member root with the delivered engine, and refuses before gen wrote it", () => {
-    expect(() => resolveTool("dev", member("service"), {})).toThrow(/run `stackra gen` first/);
+  it("runs a service's generated app in its engine root with the delivered engine, and refuses before gen wrote it", () => {
+    expect(() => resolveTool("dev", member("service"), {})).toThrow(
+      /run `stackra gen --engine` first/,
+    );
     // The refusal names neither the runtime's vendor nor the generated folder, whose name is the vendor's.
     expect(() => resolveTool("dev", member("service"), {})).not.toThrow(/encore/i);
+    // A tree in the member is not the engine tree: the engine runs only in the engine root (ADR 0091, 2026-12-09).
     mkdirSync(join(root, "stackra-encore"), { recursive: true });
+    expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra gen --engine/);
+    mkdirSync(join(engineRootOf(root), "stackra-encore"), { recursive: true });
     // One engine path (V6): the pinned, delivered copy from the user cache, never a program on PATH, telemetry off.
     vi.stubEnv("STACKRA_ENGINE_BINARY", undefined);
-    vi.stubEnv("STACKRA_ENGINE_CACHE", join(root, "cache"));
     expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra engine fetch/);
     const place = enginePlace();
     const binary = join(place.dir, ENGINE_CACHE_FILES.binary);
@@ -207,7 +215,7 @@ describe("resolveTool", () => {
       command: binary,
       // Never the runtime's dashboard in a browser on start (its default, `auto`, opens it).
       args: ["run", "--browser=never"],
-      cwd: root,
+      cwd: engineRootOf(root),
       env: { DISABLE_ENCORE_TELEMETRY: "1" },
       label: "the service runtime",
       filter: runtimeBannerFilter,
@@ -218,7 +226,7 @@ describe("resolveTool", () => {
     const workspace = root;
     writeFileSync(join(workspace, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(workspace, "services", "orders");
-    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    mkdirSync(join(engineRootOf(service), "stackra-encore"), { recursive: true });
     mkdirSync(join(workspace, ".stackra", "dev"), { recursive: true });
     // The engine is the delivered one (V6); an absolute override stands in for the cache, so only the arguments count.
     vi.stubEnv("STACKRA_ENGINE_BINARY", "/opt/engine/bin/engine");
@@ -362,13 +370,20 @@ describe("resolveTool", () => {
     expect(() => resolveTool("test", member("service"), { tier: "wiring" })).toThrow(
       "gen wrote no .stackra/vitest.wiring.config.ts",
     );
+    // In the member it is not the engine's: gen writes the suite's config into the engine root (ADR 0091, 2026-12-09).
     generated("vitest.wiring.config.ts");
+    expect(() => resolveTool("test", member("service"), { tier: "wiring" })).toThrow(
+      "gen wrote no .stackra/vitest.wiring.config.ts",
+    );
+    const engine = engineRootOf(root);
+    mkdirSync(join(engine, ".stackra"), { recursive: true });
+    writeFileSync(join(engine, ".stackra", "vitest.wiring.config.ts"), "");
     // The delivered engine (V6); an absolute override stands in for the cache, so only the arguments count.
     vi.stubEnv("STACKRA_ENGINE_BINARY", "/opt/engine/bin/engine");
     expect(resolveTool("test", member("service"), { tier: "wiring" })).toEqual({
       command: "/opt/engine/bin/engine",
       args: ["test"],
-      cwd: root,
+      cwd: engine,
       env: { DISABLE_ENCORE_TELEMETRY: "1", STACKRA_TEST_TIER: "wiring" },
     });
     expect(resolveTool("test", member("service"), { tier: "wiring", engineTest: true })).toEqual({

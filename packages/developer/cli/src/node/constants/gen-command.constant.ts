@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `GEN_COMMAND`, `stackra gen [--check] [--manifests] [--backend tsgo|ts6] [--adopt-existing-migrations]`:
+ * Purpose: `GEN_COMMAND`, `stackra gen [--check] [--manifests] [--engine] [--backend tsgo|ts6]
+ *          [--adopt-existing-migrations]`:
  *          gen-core over the member in the working directory, or at the workspace root over every member with a
  *          `stackra.config.ts`, in two passes.
  *          Pass 1 writes every member's `stackra.manifest.json` (a manifest never waits for a client, so services that
@@ -22,6 +23,10 @@
  *          later run hold new migrations to every check. It writes, so it is refused with `--check` or `--manifests`.
  *          A `migration_banned_adopted` warning prints only in the round that wrote the lock, so the report keeps it
  *          when a later round reruns the member (a client consumer) with that lock.
+ *          `--engine` also writes each service's engine tree (the generated app the node engine runs) into its engine
+ *          root outside the source tree (`engineRootOf`), which a runway image or compose build reads; without it no
+ *          engine file is written anywhere, and none ever into a member (ADR 0091, amendment of 2026-12-09). It writes,
+ *          so it is refused with `--check` or `--manifests`.
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -33,7 +38,8 @@
  * Governing contract: ADR 0294 (decisions 10 and 22: `stackra gen --check`); ADR 0295 (decisions 1 and 5); ADR 0261;
  *                     ADR 0260 (a cycle between services is allowed at the manifest level);
  *                     STA-2081 (the launch file); plan item V13; STA-2883 (`--json`);
- *                     STA-2877 (`--adopt-existing-migrations`).
+ *                     STA-2877 (`--adopt-existing-migrations`); ADR 0091 (amendment of 2026-12-09: `--engine`);
+ *                     STA-3916.
  */
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -97,11 +103,14 @@ export const GEN_COMMAND: CliCommand = {
   name: "gen",
   summary:
     "Generate the manifest, schemas, wiring and entries (--check: fail when stale; --manifests: manifests only)",
-  usage: "stackra gen [--check] [--manifests] [--backend tsgo|ts6] [--adopt-existing-migrations]",
+  usage:
+    "stackra gen [--check] [--manifests] [--engine] [--backend tsgo|ts6] [--adopt-existing-migrations]",
   options: {
     check: { type: "boolean" },
     backend: { type: "string" },
     manifests: { type: "boolean" },
+    // The engine tree, into each service's engine root outside the source tree (ADR 0091, 2026-12-09).
+    engine: { type: "boolean" },
     // The one-time upgrade step of a 0.33 app: lock the migrations its databases already applied (STA-2877).
     "adopt-existing-migrations": { type: "boolean" },
   },
@@ -119,8 +128,14 @@ export const GEN_COMMAND: CliCommand = {
       throw new CliUsageError(
         "--adopt-existing-migrations writes the first migration lock; run it on its own, then commit stackra.manifest.json",
       );
+    const engine = values["engine"] === true;
+    if (engine && (manifests || values["check"] === true))
+      throw new CliUsageError(
+        "--engine writes the engine tree; run it on its own (a check never compares the engine tree)",
+      );
     const options: Parameters<typeof runGen>[1] = {
       check: values["check"] === true,
+      ...(engine ? { engine: true } : {}),
       base: cwd,
       ...(backend === "tsgo" || backend === "ts6" ? { backend } : {}),
       ...(adopt ? { adoptExistingMigrations: true } : {}),
