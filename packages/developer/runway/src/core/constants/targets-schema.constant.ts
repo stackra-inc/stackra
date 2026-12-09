@@ -4,16 +4,18 @@
  *          Runway knows (`encore-cloud`, `cloudflare-workers`, `aws-ecs`, `compose`, `helm`, `eas`, `electron-release`,
  *          `mintlify`, `npm`) are closed objects with the keys the repositories use, so a misspelt key fails; any other
  *          destination name (`vite-dev`, `expo-dev`, `mint-dev`, a new one) stays open. Every target may name the caller
- *          workflows `pnpm runway deploy|promote` dispatches (`workflows`).
+ *          workflows `pnpm runway deploy|promote` dispatches (`workflows`). `compose.hosts` names, by environment, the
+ *          Docker host that environment's services ship to over SSH (`COMPOSE_HOST_SCHEMA`, STA-3273).
  * Boundary: internal; validation only. Each provider still parses its own settings with its own schema
  *           (`CLOUDFLARE_WORKERS_SETTINGS_SCHEMA` for Workers members), so this schema never adds defaults. A key typed
  *           here is not proof that something reads it: the Runway inventory of 2026-11-02 lists which are read.
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0289; ADR 0517; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1975;
- *                     STA-3827 (the Workers `gateway` block).
+ *                     STA-3827 (the Workers `gateway` block); STA-3273 (the Compose `hosts` block).
  */
 import { z } from "zod";
 
+import { COMPOSE_HOST_SCHEMA } from "#core/constants/compose-host-schema.constant";
 import { OPEN_OBJECT_SCHEMA } from "#core/constants/open-object-schema.constant";
 import { WORKER_SETTINGS_SCHEMA } from "#core/constants/worker-settings-schema.constant";
 
@@ -76,6 +78,8 @@ export const TARGETS_SCHEMA = z
       .strictObject({
         bundled: z.array(z.string().min(1)).optional(),
         registry: z.string().min(1).optional(),
+        // The Docker host each environment's services ship to over SSH (STA-3273); `composeHostOf` adds the defaults.
+        hosts: z.record(z.string(), COMPOSE_HOST_SCHEMA).optional(),
         workflows: WORKFLOWS_SCHEMA.optional(),
       })
       .optional(),

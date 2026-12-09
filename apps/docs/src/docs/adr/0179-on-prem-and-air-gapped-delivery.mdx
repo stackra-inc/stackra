@@ -1,6 +1,6 @@
 ---
 title: "0179 — On-prem and air-gapped delivery"
-description: "Accepted, amended by 0289 and its own amendments of 2026-12-05 (Runway writes the on-prem Compose, Helm and Zarf artefacts; STA-2051 decided) and 2026-12-06 (deploy and promote drive Compose) · 2026-10-20"
+description: "Accepted, amended by 0289 and its own amendments of 2026-12-05 (Runway writes the on-prem Compose, Helm and Zarf artefacts; STA-2051 decided), 2026-12-06 (deploy and promote drive Compose) and 2026-12-09 (the deploy reaches the host over SSH) · 2026-10-20"
 ---
 
 <Note>
@@ -21,6 +21,12 @@ description: "Accepted, amended by 0289 and its own amendments of 2026-12-05 (Ru
   Amended 2026-12-06 (below), by the owner's ruling "Yes, deploy drives Compose": Runway's deploy
   and promote drive the self-hosted Compose target through the provider port of ADR 0352, and the
   build-folder export is a normal CLI step. This replaces point 6 of the amendment of 2026-12-05.
+</Note>
+
+<Note>
+  Amended 2026-12-09 (below): the root runway may name an environment's Docker host
+  (`targets.compose.hosts`), and the deploy reaches it over SSH from wherever it runs; the host's
+  owner prepares the host, its SSH user and its folder once.
 </Note>
 
 <Note>
@@ -136,6 +142,25 @@ The owner ruled on 6 Dec: "Yes, deploy drives Compose". This replaces point 6 of
    next step for this target. Compose runs one environment on one host, so the provider refuses a target with
    regions, a dedicated deployment, or any kind but `services`.
 
+## Amendment 2026-12-09: the deploy reaches the host over SSH
+
+A product that ships its web apps and Workers to Cloudflare and its services to a server it runs needs both from one
+runway and one deploy job, and that job does not run on the server (STA-3273). The amendment of 2026-12-06 stands,
+with these changes.
+
+1. **The runway names the host.** `targets.compose.hosts.<env>` names an environment's Docker host: its address, the
+   SSH user, the host's public key (the only one the deploy trusts) and, optionally, the port and the folder. An
+   environment with no entry runs on the Docker host the deploy runs on, as before.
+2. **The provider drives the host over SSH.** The export stays where the deploy runs. The deploy lock, the records, the
+   build, the `up` and the secrets file live on the host, under `<directory>/<project>/<env>/`. Every call is SSH with
+   no configuration file, in batch mode, with strict checking against the pinned key. No secret value is an argument:
+   the migration role's password and the secrets file go over SSH's standard input. Verify asks the probe routes
+   through an SSH tunnel, and `current` reads the host's record, so a promotion between two named hosts needs no
+   `--sha` (this changes point 3 of the amendment of 2026-12-06 for named hosts).
+3. **The host is the owner's.** The deploy never creates the host, its user, its folder or its key, and needs no root.
+   The owner prepares them once (the [runway compose](/runway/compose#prepare-the-host-once-by-its-owner) page lists
+   the steps), and the deploy job holds the private key in its SSH agent.
+
 ## Alternatives
 
 - Zarf as the only packaging: not chosen as the only route; the Compose bundle is the base.
@@ -144,4 +169,4 @@ The owner ruled on 6 Dec: "Yes, deploy drives Compose". This replaces point 6 of
 
 Supersedes: none. Amends: [0076](/adr/0076-every-package-runs-saas-on-prem-and-air-gapped). Sources: owner answers PK9–PK14 (`stackra-decisions-2026-10-19.md` L377, L467–469, 2026-10-20);
 gap analysis D-14 and E-04. The amendment of 2026-12-06: the owner's ruling in chat on 2026-12-06 ("Yes, deploy
-drives Compose"), built by STA-3273.
+drives Compose"), built by STA-3273. The amendment of 2026-12-09: the host driver of STA-3273.

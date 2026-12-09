@@ -12,9 +12,15 @@
  *          answer as gen's probe routes do, down on a 503 readyz. Under `promote` on a host that runs production
  *          only (staging on another host): with no staging record the promotion refuses and asks for the commit,
  *          with `--sha` it exports, builds, ups and verifies, and an older staging record of this host is refused
- *          at the checkout, never shipped.
+ *          at the checkout, never shipped. On a host the runway names (`targets.compose.hosts`, over SSH): the plan is
+ *          the same and a broken host entry is refused; apply exports here, then takes the host's lock, reads its
+ *          records, sends the build, builds as the SSH user, ups with the host's secrets check and sends the records
+ *          back; `current` reads the host's history; verify asks the probe routes through a tunnel to the published
+ *          port, and is down when the host runs another commit or the tunnel does not open; rollback runs with the
+ *          lock held and the host's last build facts.
  * Boundary: test only; temporary repositories in the Compose proof's shape; `git` is a fake runner, the build and
- *           the up are fakes, and the probe routes are a real server on 127.0.0.1. No Docker is reached.
+ *           the up are fakes, the SSH connection is a recording fake, and the probe routes are a real server on
+ *           127.0.0.1. No Docker and no host is reached.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decision 3); ADR 0179 (amendment of 2026-12-06);
  *                     STA-3273.
@@ -25,7 +31,9 @@ import { join } from "node:path";
 import { HealthStatus } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { composeHostFoldersOf } from "#core/functions/compose-host-folders-of.function";
 import { promote } from "#core/functions/promote.function";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import type { RootRunway } from "#core/types/root-runway.type";
@@ -35,8 +43,11 @@ import {
   fakeDocker,
 } from "#node/functions/__tests__/fixtures/compose-repository.fixture";
 import { HEALTHY, probeServer } from "#node/functions/__tests__/fixtures/probe-server.fixture";
+import type { openComposeHost } from "#node/functions/open-compose-host.function";
+import { readComposeContext } from "#node/functions/read-compose-context.function";
 import type { ComposeContext } from "#node/types/compose-context.type";
 import type { ComposeExporter } from "#node/types/compose-exporter.type";
+import type { ComposeHostConnection } from "#node/types/compose-host-connection.type";
 
 const SHA = "a".repeat(40);
 
@@ -331,5 +342,215 @@ describe("ComposeProviderDriver under promote (staging and production on differe
       `check out ${OTHER} (now ${SHA})`,
     );
     expect(steps).toEqual([]);
+  });
+});
+
+/** A made-up ed25519 public key; never a real host's. */
+const HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeHostKeyForTestsOnly0000000000000000000";
+
+/** Production's services target, with its host in the root's `targets.compose.hosts`. */
+const HOSTED: DeployTarget = {
+  ...PRODUCTION,
+  settings: {
+    hosts: { production: { address: "203.0.113.10", user: "deploy", hostKey: HOST_KEY } },
+  },
+};
+
+/**
+ * An opener whose connection records each call in `calls`; its `run` is a fake runner, its records read `deploys` (the
+ * host's `deploys.jsonl`, or none), and its tunnel forwards every port to `forward` (or fails when it is undefined).
+ */
+function hostOpener(options: { deploys?: string; forward?: number } = {}) {
+  const calls: string[] = [];
+  const tunnels: (readonly number[])[] = [];
+  const docker = fakeDocker();
+  const open: typeof openComposeHost = (host, local) => {
+    calls.push(`open ${host.address} ${local.project}`);
+    const connection: ComposeHostConnection = {
+      destination: `${host.user}@${host.address}`,
+      folders: composeHostFoldersOf(host, local.project),
+      run: docker.run,
+      lock: async (holder) => {
+        calls.push(`lock ${holder}`);
+      },
+      unlock: async () => {
+        calls.push("unlock");
+      },
+      pullRecords: async (pull) => {
+        calls.push(`pull facts=${String(pull?.facts === true)}`);
+      },
+      readDeploys: async () => {
+        calls.push("read deploys");
+        return options.deploys;
+      },
+      pushBuild: async () => {
+        calls.push("push build");
+      },
+      pushCompose: async () => {
+        calls.push("push compose");
+      },
+      user: async () => {
+        calls.push("user");
+        return "1000:1000";
+      },
+      checkSecrets: async (context) => {
+        calls.push("check secrets");
+        return join(context.deployDir, "secrets.env");
+      },
+      writeSecrets: async () => {
+        calls.push("write secrets");
+      },
+      tunnel: async (ports) => {
+        tunnels.push(ports);
+        if (options.forward === undefined) throw new Error("bind: address already in use");
+        const forward = options.forward;
+        return {
+          ports: new Map(ports.map((port) => [port, forward] as const)),
+          close: () => undefined,
+        };
+      },
+      close: () => {
+        calls.push("close");
+      },
+    };
+    return connection;
+  };
+  return { open, calls, tunnels, docker };
+}
+
+describe("ComposeProviderDriver on a host over SSH (targets.compose.hosts)", () => {
+  it("plans the same steps for a host target, and refuses a broken host entry", () => {
+    const { compose } = driver(repository());
+    expect(compose.plan(HOSTED, SHA).map((step) => step.args.join(" "))).toEqual(
+      compose.plan(PRODUCTION, SHA).map((step) => step.args.join(" ")),
+    );
+    expect(() =>
+      compose.plan(
+        {
+          ...PRODUCTION,
+          settings: { hosts: { production: { address: "-oProxyCommand=x", user: "deploy" } } },
+        },
+        SHA,
+      ),
+    ).toThrow(RunwayInvalidError);
+  });
+
+  it("exports here, then builds and ups on the host with its lock held, its records read and sent back", async () => {
+    const { compose, steps, ups } = driver(repository());
+    const host = hostOpener();
+    const builds: unknown[] = [];
+    Object.assign(compose, {
+      openHost: host.open,
+      steps: {
+        build: async (context: ComposeContext, options: { run: unknown; user?: string }) => {
+          steps.push(`build ${context.environment}`);
+          builds.push(options);
+          return {} as never;
+        },
+        up: compose.steps.up,
+      },
+    });
+    const shipped = await compose.apply(HOSTED, SHA);
+    expect(shipped).toEqual({
+      target: "production/services",
+      sha: SHA,
+      reference: "2026-12-06T06:00:00.000Z",
+    });
+    expect(steps).toEqual([
+      "export <root> services/catalogue,services/channels",
+      "build production",
+      "up production",
+    ]);
+    expect(host.calls).toEqual([
+      "open 203.0.113.10 compose-proof",
+      `lock deploy of ${SHA} at 2026-12-06T06:00:00.000Z`,
+      "pull facts=false",
+      "push build",
+      "user",
+      "push compose",
+      "unlock",
+      "close",
+    ]);
+    // The host's runner and the SSH user go to the build; the up gets the runner and the host's secrets check.
+    expect(builds[0]).toMatchObject({ run: host.docker.run, user: "1000:1000" });
+    expect(ups[0]).toMatchObject({ run: host.docker.run, sha: SHA });
+    const context = readComposeContext(compose.root, "production");
+    await expect(ups[0]?.checkSecrets?.(context)).resolves.toBe(
+      join(context.deployDir, "secrets.env"),
+    );
+    expect(host.calls.at(-1)).toBe("check secrets");
+  });
+
+  it("reads the current commit from the host's deploy history", async () => {
+    const root = repository();
+    const lines = `${JSON.stringify({ sha: OTHER })}\n${JSON.stringify({ sha: SHA })}\n`;
+    const { compose } = driver(root);
+    compose.openHost = hostOpener({ deploys: lines }).open;
+    await expect(compose.current(HOSTED)).resolves.toBe(SHA);
+    compose.openHost = hostOpener().open;
+    await expect(compose.current(HOSTED)).resolves.toBeNull();
+    compose.openHost = hostOpener({ deploys: "{cut" }).open;
+    await expect(compose.current(HOSTED)).rejects.toThrow(
+      "deploy@203.0.113.10:/srv/stackra/compose-proof/production/compose/deploys.jsonl: the last line is not JSON",
+    );
+  });
+
+  it("verifies on the host through a tunnel to the port it publishes, and is down without one", async () => {
+    const server = await probeServer();
+    servers.push(server);
+    const { compose } = driver(repository());
+    const host = hostOpener({ deploys: `${JSON.stringify({ sha: SHA })}\n`, forward: server.port });
+    compose.openHost = host.open;
+    expect(await compose.verify(HOSTED, { target: HOSTED.id, sha: SHA, reference: "" })).toEqual({
+      status: HealthStatus.Up,
+    });
+    expect(host.tunnels).toEqual([[18_080]]);
+    expect(server.requests).toEqual(["GET /healthz", "GET /readyz"]);
+    expect(host.calls).toEqual([
+      "open 203.0.113.10 compose-proof",
+      "read deploys",
+      "pull facts=true",
+      "close",
+    ]);
+
+    expect(await compose.verify(HOSTED, { target: HOSTED.id, sha: OTHER, reference: "" })).toEqual({
+      status: HealthStatus.Down,
+      detail: `production runs ${SHA} on deploy@203.0.113.10, not ${OTHER}`,
+    });
+    compose.openHost = hostOpener({ deploys: `${JSON.stringify({ sha: SHA })}\n` }).open;
+    expect(await compose.verify(HOSTED, { target: HOSTED.id, sha: SHA, reference: "" })).toEqual({
+      status: HealthStatus.Down,
+      detail:
+        "the probe routes on deploy@203.0.113.10 could not be reached: bind: address already in use",
+    });
+  });
+
+  it("rolls back on the host with its lock held and its last build's facts", async () => {
+    const { compose, ups } = driver(repository());
+    const host = hostOpener();
+    compose.openHost = host.open;
+    const rolled = await compose.rollback(HOSTED, {
+      target: HOSTED.id,
+      sha: OTHER,
+      reference: "2026-12-06T04:00:00.000Z",
+    });
+    expect(rolled).toEqual({
+      target: HOSTED.id,
+      sha: OTHER,
+      reference: "2026-12-06T06:00:00.000Z",
+    });
+    expect(ups[0]).toMatchObject({
+      rollback: "2026-12-06T04:00:00.000Z",
+      sha: OTHER,
+      run: host.docker.run,
+    });
+    expect(host.calls).toEqual([
+      "open 203.0.113.10 compose-proof",
+      `lock rollback to ${OTHER} at 2026-12-06T06:00:00.000Z`,
+      "pull facts=true",
+      "push compose",
+      "unlock",
+      "close",
+    ]);
   });
 });

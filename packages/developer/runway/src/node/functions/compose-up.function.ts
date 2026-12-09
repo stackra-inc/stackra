@@ -21,6 +21,8 @@
  *             to code older than the schema is warned about (round 7).
  *          The migration role's password is made for each up and handed to Compose in its environment only; the
  *          one-off containers that held it are removed after the up, so it is never kept on the host (round 7).
+ *          The compose provider runs it unchanged against a host it reaches over SSH (`targets.compose.hosts`): it
+ *          passes the host's runner, which carries that password on SSH's standard input, and the host's secrets check.
  * Boundary: runs `docker` through the given runner, in the environment's folder. It reads no secret value: Compose
  *           reads the secrets file itself. Throws `RunwayUnresolvedError` for a missing input or a Postgres major
  *           change, `RunwayComposeFailedError` when the smoke or Compose fails (with the services' last log lines).
@@ -101,7 +103,9 @@ async function checkPostgresMajor(context: ComposeContext, run: CommandRunner): 
  *
  * @param context - the Compose context (`readComposeContext`).
  * @param options - the runner, a line logger, how long `--wait` may take, an image to run, a recorded up to roll back
- *                  to, the commit the up ships (recorded as `sha`), and the clock.
+ *                  to, the commit the up ships (recorded as `sha`), the clock, and the secrets file check (the host's
+ *                  over SSH when the runner reaches a remote host, STA-3273; `checkComposeSecrets` of this host when
+ *                  absent), which answers the file's path as the runner passes it to `--env-file`.
  * @returns the services Compose reports, one line each (`docker compose ps`).
  * @throws RunwayUnresolvedError when the secrets file or the image is missing, or Postgres would change major.
  * @throws RunwayComposeFailedError when the smoke fails or a service never becomes healthy.
@@ -119,12 +123,14 @@ export async function composeUp(
     /** The commit this up ships, when a provider runs it (`ComposeProviderDriver`); recorded in `deploys.jsonl`. */
     readonly sha?: string;
     readonly now?: () => Date;
+    /** Checks the secrets file and answers its path; the remote host's check when the runner reaches one. */
+    readonly checkSecrets?: (context: ComposeContext) => string | Promise<string>;
   },
 ): Promise<string> {
   const { run, log } = options;
   if (options.image !== undefined && options.rollback !== undefined)
     throw new RunwayUnresolvedError("give --image or --rollback, not both");
-  const secrets = checkComposeSecrets(context);
+  const secrets = await (options.checkSecrets ?? checkComposeSecrets)(context);
   // A rollback runs every member's image of one recorded good up, together, as if given with --image (review M8).
   const rollback =
     options.rollback === undefined ? undefined : composeRollbackImagesOf(context, options.rollback);

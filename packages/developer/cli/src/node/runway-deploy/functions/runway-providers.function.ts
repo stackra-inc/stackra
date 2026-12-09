@@ -4,10 +4,11 @@
  *          through: `encore-cloud` (only when the engine-cloud app id is configured: `RunwayConfig.encoreApp`, from
  *          the job's environment; the runway file's engine block is removed in 0.34.0 and never read), `eas`,
  *          `mintlify`, `cloudflare-workers` (limited to `members` when any are named) and `compose`, the self-hosted
- *          default, on the Docker host the command runs on (`ComposeProviderDriver`, given gen's build-folder export
- *          and the run's line logger, STA-3273). With `secrets.sync: on-deploy` the Workers provider gets the
- *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
- *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525). The Workers provider
+ *          default, on the Docker host the root runway names for the environment (`targets.compose.hosts`, over SSH)
+ *          or else the one the command runs on (`ComposeProviderDriver`, given gen's build-folder export and the run's
+ *          line logger, STA-3273), then `cloudflare-wfp` last. With `secrets.sync: on-deploy` the Workers provider gets
+ *          the repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from
+ *          the sops scope the secrets-decrypt action put in this process's environment (ADR 0525). The Workers provider
  *          also gets gen's exporter (`genWorkerExporter`), so a generated service member's Workers build is exported
  *          from the checked-out commit before it ships (ADR 0542); gen's lines go to standard error with the deploy
  *          log. It gets gen's gateway writer too (`genGatewayExporter`), so the product's API gateway module is written
@@ -76,7 +77,8 @@ export function runwayProviders(
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
     }),
-    // The self-hosted default needs no account: it builds and runs on this Docker host (STA-3273).
+    // The self-hosted default needs no cloud account: it builds and runs on the environment's Docker host, the one the
+    // root runway names (over SSH) or else this one (STA-3273).
     Object.assign(new ComposeProviderDriver(), {
       root: cwd,
       exportBuildFolder: experimentalExportBuildFolder,
