@@ -19,12 +19,9 @@ export class ValidateToolCommand extends Command({
   bin: true,
   tool: { readOnly: true },
 }) {
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
   /** Runs `stackra validate`. */

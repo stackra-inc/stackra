@@ -12,8 +12,7 @@
 import { Command, CommandError, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { readMembers } from "#node/functions/read-members.function";
-import { resolveToolMember } from "#node/functions/resolve-tool-member.function";
+import { manifestsOf } from "#node/functions/manifests-of.function";
 
 /** An entry of a manifest section. */
 type Entry = Readonly<Record<string, unknown>>;
@@ -47,11 +46,7 @@ export class RoutesCommand extends Command({
 
   /** The endpoints and pages. */
   handle(io: CommandIo): Record<string, unknown> {
-    const members =
-      this.member === undefined ? readMembers(io.cwd) : [resolveToolMember(io.cwd, this.member)];
-    const manifests = members.flatMap((member) =>
-      member.manifest === undefined ? [] : [member.manifest],
-    );
+    const manifests = manifestsOf(io.cwd, this.member);
     if (manifests.length === 0)
       throw new CommandError("No stackra.manifest.json to read routes from", {
         fix: "stackra gen",

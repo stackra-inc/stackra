@@ -10,6 +10,8 @@
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
+import { MEMBER_OPTION } from "#node/constants/member-option.constant";
+import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
 import { diagnosticsOf } from "#node/functions/diagnostics-of.function";
 import { parseGenOutput } from "#node/functions/parse-gen-output.function";
 import { runToolCommand } from "#node/functions/run-tool-command.function";
@@ -21,7 +23,7 @@ export class GenToolCommand extends Command({
   description:
     "Run `stackra gen` for the repository or one member (check: fail on drift, write nothing); returns each refusal",
   bin: true,
-  tool: { readOnly: false, destructive: false, idempotent: true },
+  tool: RUNNER_TOOL_HINTS,
 }) {
   /** Fail on drift instead of writing. */
   @Option({ description: "Fail on a refusal or a stale file instead of writing (the CI gate)" })
@@ -32,18 +34,13 @@ export class GenToolCommand extends Command({
   manifests = false;
 
   /** The member to run in; every member when absent. */
-  @Option({
-    description: "A member: its key (`commerce`), package name or folder; every member when absent",
-  })
+  @Option(MEMBER_OPTION)
   @Str
   member?: string;
 
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
   /** Runs `stackra gen` and reads its refusals. */

@@ -9,6 +9,7 @@
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 
+import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
 import { checkReport } from "#node/functions/check-report.function";
 import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
@@ -18,7 +19,7 @@ export class VerifyToolCommand extends Command({
   name: "verify",
   description: "Run `stackra verify` (every check phase, tests included); returns each finding",
   bin: true,
-  tool: { readOnly: false, destructive: false, idempotent: true },
+  tool: RUNNER_TOOL_HINTS,
 }) {
   /** Changed files only. */
   @Option({ description: "Only the files changed from origin/main" })
@@ -28,12 +29,9 @@ export class VerifyToolCommand extends Command({
   @Option({ description: "Run every phase even after one fails" })
   keepGoing = false;
 
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
   /** Runs `stackra verify --format=json` and reads its report. */

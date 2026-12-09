@@ -11,6 +11,8 @@
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
+import { MEMBER_OPTION } from "#node/constants/member-option.constant";
+import { RUNNER_TOOL_HINTS } from "#node/constants/runner-tool-hints.constant";
 import { parseTestOutput } from "#node/functions/parse-test-output.function";
 import { runToolCommand } from "#node/functions/run-tool-command.function";
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
@@ -21,12 +23,10 @@ export class TestToolCommand extends Command({
   description:
     "Run `stackra test` (gen, then the tests) for the repository or one member; returns the counts and each failure",
   bin: true,
-  tool: { readOnly: false, destructive: false, idempotent: true },
+  tool: RUNNER_TOOL_HINTS,
 }) {
   /** The member to run in; every member when absent. */
-  @Option({
-    description: "A member: its key (`commerce`), package name or folder; every member when absent",
-  })
+  @Option(MEMBER_OPTION)
   @Str
   member?: string;
 
@@ -38,12 +38,9 @@ export class TestToolCommand extends Command({
   @Str
   tier?: string;
 
-  /** The server's runner and environment; absent when the kernel builds the command to read its fields. */
-  private readonly host: DevToolHost | undefined;
-
-  constructor(host: DevToolHost) {
+  /** Built with the server's runner and environment; without them when the kernel builds it to read its fields. */
+  constructor(private readonly host?: DevToolHost) {
     super();
-    this.host = host;
   }
 
   /** Runs `stackra test` and reads its summary. */
