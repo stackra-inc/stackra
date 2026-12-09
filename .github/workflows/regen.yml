@@ -1,8 +1,9 @@
 # Stackra file contract:
 # Purpose: regen, step 1 of 2. On a pull request labelled `regen`, regenerate what a lane cannot produce without a
 #          workstation (owner, 2026-11-09: GitHub CI is the only gate and nothing runs on the Mac): the lockfile after a
-#          catalog change (`pnpm install --lockfile-only`), then every member's gen output (`turbo run gen`:
-#          stackra.manifest.json, openapi.json, entities.gen.ts). The difference is uploaded as a patch with the pull
+#          catalog change (`pnpm install --lockfile-only`, so the install and gen can run), then every member's gen
+#          output (`turbo run gen`: stackra.manifest.json, openapi.json, entities.gen.ts). The difference, minus the
+#          lockfile (STA-3975 SEC-09: the bot never commits pnpm-lock.yaml), is uploaded as a patch with the pull
 #          request's number and head; "Regen (push)" checks it and pushes it as stackra-bot.
 # Boundary: holds no write credential and never runs on a fork or on main; reads only the turbo cache scope. The two
 #           Uniwind Pro members are left out, as in the Quality Gate.
@@ -69,6 +70,10 @@ jobs:
         run: pnpm exec turbo run gen --filter='!@figentra/mobile' --filter='!@figentra/playground'
 
       # The patch, the pull request and the head it was made from. An empty patch means nothing to regenerate.
+      # The lockfile is never in the patch (STA-3975 SEC-09): a bot commit of pnpm-lock.yaml would carry resolved
+      # tarball URLs and integrity hashes that this pull request's code produced, under stackra-bot's name, where a
+      # reviewer reads them as trusted. A stale lockfile is only flagged (`lockfile-stale`); "Regen (push)" pushes the
+      # rest and then fails, telling the author to commit the lockfile from the build box.
       - name: Patch
         env:
           PR: ${{ github.event.pull_request.number }}
@@ -77,7 +82,11 @@ jobs:
           set -euo pipefail
           git add -A
           mkdir -p "$RUNNER_TEMP/regen"
-          git diff --cached --binary > "$RUNNER_TEMP/regen/regen.patch"
+          if ! git diff --cached --quiet -- pnpm-lock.yaml; then
+            touch "$RUNNER_TEMP/regen/lockfile-stale"
+            echo "::warning title=Regen::the lockfile is stale; Regen never commits it, so commit it yourself"
+          fi
+          git diff --cached --binary -- . ':(exclude)pnpm-lock.yaml' > "$RUNNER_TEMP/regen/regen.patch"
           printf '%s\n' "$PR" > "$RUNNER_TEMP/regen/pr"
           printf '%s\n' "$HEAD_SHA" > "$RUNNER_TEMP/regen/head"
           if [ -s "$RUNNER_TEMP/regen/regen.patch" ]; then

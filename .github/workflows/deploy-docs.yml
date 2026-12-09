@@ -39,8 +39,9 @@ permissions: {}
 jobs:
   # ADR 0468 put production behind the owner's one approval, and this workflow had an `approve` job in the `production`
   # environment in front of the deploy. That approval no longer applies to the docs (owner ruling, 9 Dec 2026, STA-2953):
-  # the site is public static pages with no secret and no data, so every push to main deploys on its own. Production
-  # Workers, the registry, store-production and the package release keep their required reviewer. The deploy job keeps
+  # the site is public static pages with no secret and no data, so every push to main deploys on its own. The same
+  # day's wider ruling removed the reviewer from production Workers, the registry and store-production too (ADR 0468
+  # amendment for STA-3975); only the package release keeps its required reviewer. The deploy job keeps
   # the `docs` environment, main only, whose name figentra/infra's secret callers grant ci/deploy to (STA-1968, ADR 0525).
   deploy:
     name: Deploy docs.stackra.figentra.com

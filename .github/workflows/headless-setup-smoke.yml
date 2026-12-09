@@ -59,8 +59,9 @@ jobs:
       id-token: write # ADR 0525: the sops decrypt of ci/build/turbo only
     env:
       # The container image: Node at the major core pins, on Debian trixie (git included; its glibc is newer than the
-      # runner's, so the native binaries built here run inside it).
-      SMOKE_IMAGE: node:24-trixie
+      # runner's, so the native binaries built here run inside it). Pinned by digest (STA-3975 SEC-10): the multi-arch
+      # index of node:24-trixie read from Docker Hub on 2026-12-09, so a moved tag never swaps the image under CI.
+      SMOKE_IMAGE: node:24-trixie@sha256:a9ccfa0a937cdfbe4d6ffe4ed62802b88bdb2fcaf3d4ab7ac300e6d3f006c70d
     steps:
       # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
       - name: Checkout

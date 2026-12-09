@@ -3,7 +3,7 @@
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
  *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
- *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
+ *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), no lockfile in a bot's pull-request commits (STA-3975), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), memory and ephemeral config defaults (`dev-only-defaults`,
  *          ADR 0541 amendment of 2026-12-09), and in the Stackra repository its npm and
@@ -59,6 +59,7 @@ import { checkWranglerOperationalKeys } from "#node/functions/check-wrangler-ope
 import { checkWindowSizing } from "#node/functions/check-window-sizing.function";
 import { checkWorkflowTriggers } from "#node/functions/check-workflow-triggers.function";
 import { checkApprovalConcurrency } from "#node/functions/check-approval-concurrency.function";
+import { checkBotLockfileCommit } from "#node/functions/check-bot-lockfile-commit.function";
 import { checkMiseActionVersion } from "#node/functions/check-mise-action-version.function";
 import { fillTemplateTokens } from "#node/functions/fill-template-tokens.function";
 import { isExpoAppConfig } from "#node/functions/is-expo-app-config.function";
@@ -201,6 +202,15 @@ export async function structureFindings(
     "approval-concurrency",
     "",
     checkApprovalConcurrency(
+      files
+        .filter((p) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p))
+        .map((p): [string, string] => [p, text(p)]),
+    ),
+  );
+  report(
+    "bot-lockfile-commit",
+    "",
+    checkBotLockfileCommit(
       files
         .filter((p) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p))
         .map((p): [string, string] => [p, text(p)]),

@@ -123,6 +123,27 @@ Production Workers, the registry, store-production and the package release keep 
 `docs` entry of `providers.github.environments` in `runway.yaml` stays declared reviewed only so `stackra deploy`
 accepts the job's OIDC token (`proveGithubJob`); the GitHub environment carries no required reviewer.
 
+## Amendment 2026-12-09 (STA-3975): every deploy environment but `release` has no reviewer
+
+Owner ruling, 9 December 2026 ("Removing the required reviewer from deploy environments all things should be handled
+without me"), applied to the GitHub settings of stackra-inc/stackra the same day and recorded here after the security
+audit of that day found the workflows still describing the old gate (SEC-11 in STA-3975). It widens the docs-only
+amendment above:
+
+- The `production`, `registry`, `static`, `store-production`, `observability` and `testbed` environments have **no
+  required reviewer**. Each keeps its deployment branch policy (`main`, and `schemas@*` tags for `production` and
+  `static`), and that policy is now the gate. Decision 2 no longer holds for them: a deploy, promote or rollback runs
+  without waiting.
+- **Only `release` keeps the owner as required reviewer.** Decision 3 is unchanged: an npm package release still waits
+  for the owner's approval.
+- The `approve` jobs of `deploy-registry.yml` and `deploy-static.yml` stay, renamed "Production gate", as the
+  `production` environment's branch policy in front of the deploy; they no longer wait for anyone. The
+  `approval-concurrency` rule still applies to them.
+- `runway.yaml` keeps declaring these environments reviewed only so `stackra deploy` accepts the jobs' OIDC tokens
+  (`proveGithubJob`), as for `docs` above. The GitHub environments carry no required reviewer.
+- The compensating controls for the lost human gate (code-owner review on sensitive paths, a Runway deploy-time
+  policy, an append-only deploy record and a settings-drift job) are STA-3972's.
+
 ## Open questions
 
 1. Whether the guard's production asks (`runway-deploy`, a production `workflow run`) should go once every production

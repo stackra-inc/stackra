@@ -2,7 +2,9 @@
 # Purpose: regen, step 2 of 2. When "Regen" finishes on a pull request, apply its patch to the pull request's branch
 #          and push one commit as stackra-bot, so CI runs again on the new head (a GITHUB_TOKEN push would not start
 #          it). It refuses a patch that touches anything but generated files, a pull request whose head moved since the
-#          patch was made, a fork, and main.
+#          patch was made, a fork, and main. It never commits a lockfile (STA-3975 SEC-09): a patch that touches one is
+#          refused, and when Regen flagged the lockfile stale the job fails after pushing the gen output, so the author
+#          commits pnpm-lock.yaml under their own name (the `bot-lockfile-commit` check of `stackra check`).
 # Boundary: runs in main's context (workflow_run) and never runs the pull request's code: it only reads the patch,
 #           checks its paths and applies it. The App token is scoped to contents write on this repository.
 # Owner: release-operations
@@ -50,6 +52,9 @@ jobs:
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/regen"
+          if [ -e "$dir/lockfile-stale" ]; then
+            echo "lockfile_stale=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ ! -s "$dir/regen.patch" ]; then
             echo "::notice title=Regen::nothing to push"
             exit 0
@@ -62,7 +67,8 @@ jobs:
             echo "::error title=Regen::the pull request moved since the patch was made; label it again"
             exit 1
           fi
-          generated='^(pnpm-lock\.yaml|(.+/)?stackra\.manifest\.json|(.+/)?openapi\.json|.+/src/node/entities\.gen\.ts)$'
+          # Generated files only; a lockfile is never one of them (SEC-09), so a patch with one is refused here.
+          generated='^((.+/)?stackra\.manifest\.json|(.+/)?openapi\.json|.+/src/node/entities\.gen\.ts)$'
           bad=$(git apply --numstat "$dir/regen.patch" | cut -f3 | grep -vE "$generated" || true)
           if [ -n "$bad" ]; then
             echo "::error title=Regen::the patch touches files that are not generated:"
@@ -97,5 +103,13 @@ jobs:
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/regen/regen.patch"
           git -c user.name="stackra-bot[bot]" -c user.email="stackra-bot[bot]@users.noreply.github.com" \
-            commit -m "chore(regen): the lockfile and gen output, from CI"
+            commit -m "chore(regen): the gen output, from CI"
           git push origin "HEAD:refs/heads/$BRANCH"
+
+      # SEC-09: the bot never commits the lockfile, so a stale one fails this run after the gen output is pushed.
+      # The author regenerates it (`boxrun.sh pnpm install --lockfile-only` on the build box) and commits it.
+      - name: Refuse a stale lockfile
+        if: steps.check.outputs.lockfile_stale == 'true'
+        run: |
+          echo "::error title=Regen::the lockfile is stale; run pnpm install --lockfile-only and commit it yourself"
+          exit 1
