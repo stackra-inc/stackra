@@ -157,6 +157,7 @@
     "@stackra/navigation": "workspace:*",
     "@stackra/scope": "workspace:*",
     "@stackra/settings": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },

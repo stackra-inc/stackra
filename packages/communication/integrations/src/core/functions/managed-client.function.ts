@@ -13,8 +13,10 @@
  *           resolve to an https origin, or an http one on an `.internal` host (the private tools namespace, STA-1653);
  *           a whole-URL `{field}` is filled the same way. A `GET`, `HEAD`, `PUT` or `DELETE`
  *           retries on no answer, 408, 429 or 5xx; a `POST` or `PATCH` only with an idempotency key the provider
- *           deduplicates on. Each attempt is aborted at the Integration's `timeout` (30 s by default, the body read
- *           included) and goes through the circuit breaker and bulkhead the runtime keeps for its origin (`guardsOf`):
+ *           deduplicates on. Each attempt is sent through `outboundFetch` (name `integrations.managed_client`) with
+ *           the Integration's `timeout` (30 s by default) and one attempt, since the retries are this client's own
+ *           (rate limits, `Retry-After`, the circuit); this client's own timer, at the same `timeout`, still aborts the
+ *           attempt while its body is read, which `outboundFetch` does not bound. Each attempt goes through the circuit breaker and bulkhead the runtime keeps for its origin (`guardsOf`):
  *           an open circuit or a full bulkhead refuses it without sending (STA-1467); an answer counts as one for the
  *           circuit only once its body is read, so a provider that sends headers and then stalls opens it too, and a
  *           caller that gives up while queued for the bulkhead leaves the queue at once. A 4xx is `ProviderRefusedError`;
@@ -26,12 +28,15 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 4, 6, 13 and 20); ADR 0217 (token buckets); ADR 0140 (refusals); STA-793;
  *                     owner D10 2026-10-28 (stackra-223): the waits are the contracts `backoffDelay`; STA-1467
- *                     (per-attempt timeout, circuit breaker and bulkhead).
+ *                     (per-attempt timeout, circuit breaker and bulkhead); ADR 0260 (amendment 2026-12-09, STA-3923:
+ *                     every attempt through `outboundFetch`).
  */
 import { Secret } from "@stackra/config";
 import type { AnyClass } from "@stackra/container";
 import { backoffDelay, Duration } from "@stackra/contracts";
 import type { CircuitTicket } from "@stackra/contracts";
+import { isRefusal } from "@stackra/errors";
+import { outboundFetch, RequestTimedOutError } from "@stackra/transport";
 
 import type { Connection } from "#core/bases/connection.base";
 import { AuthType } from "#core/enums/auth-type.enum";
@@ -146,7 +151,8 @@ export function managedClient(options: ManagedClientOptions): IntegrationApi {
   const { idempotencyHeader, ...policy } = { ...RETRY, ...declared.retry };
   const { attempts } = policy;
   const maxDelay = Duration.toMilliseconds(policy.max);
-  const timeoutMs = Duration.toMilliseconds(declared.timeout ?? TIMEOUT);
+  const timeout = declared.timeout ?? TIMEOUT;
+  const timeoutMs = Duration.toMilliseconds(timeout);
   const connectionSecrets =
     connection === undefined ? [] : [...Secret.members(connection.constructor as AnyClass).keys()];
   const integrationSecrets = [...Secret.members(integration.constructor as AnyClass).values()];
@@ -308,7 +314,15 @@ export function managedClient(options: ManagedClientOptions): IntegrationApi {
       ticket?.release();
     };
     try {
-      const response = await fetch(url, { ...init, signal: controller.signal });
+      const response = await outboundFetch(url, {
+        ...init,
+        name: "integrations.managed_client",
+        // The same `timeout` bounds the wait for the headers here; this client's timer above bounds the body read.
+        timeout,
+        // One attempt: `exchange` retries on its own terms (rate limits, `Retry-After`, the circuit breaker).
+        attempts: 1,
+        signal: controller.signal,
+      });
       if (response.status === 408 || response.status >= 500) ticket?.fail(clock.now().getTime());
       else if (response.status === 429) ticket?.release();
       return { response, failure: undefined, timedOut: () => timedOut, ticket, finish };
@@ -317,10 +331,15 @@ export function managedClient(options: ManagedClientOptions): IntegrationApi {
       if (caller?.aborted === true) {
         ticket?.release();
         finish();
+        // The caller's own reason (`throwIfAborted` throws it): the transport aborts the fetch it sends with a plain
+        // AbortError, which is not what the caller gave.
+        caller.throwIfAborted();
         throw error;
       }
       ticket?.fail(clock.now().getTime());
       finish();
+      // The transport's own timer may fire first at the same duration: that is this attempt's timeout too.
+      if (isRefusal(error, RequestTimedOutError)) timedOut = true;
       return { response: undefined, failure: error, timedOut: () => timedOut, ticket, finish };
     }
   }

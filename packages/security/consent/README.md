@@ -179,10 +179,12 @@ const headers = async () => ({ ...(await authHeaders()), ...(await consentHeader
 The consent endpoint is `IssueConsentSnapshotAction` (`./node`): `POST /public/consent/snapshots`, public, for anonymous
 visitors and signed-in users, answering `{ token, expiresAt }` in the body and never a cookie. A host lists it with its
 other actions and binds `ConsentSnapshotIssuer` (with a `Signer`). `consentSnapshotHeaders` posts
-`ledger.snapshotRequest()` there with the platform's `fetch` (never through a client whose session asks these headers),
+`ledger.snapshotRequest()` there through `outboundFetch` over the platform's `fetch` (never through a client whose
+session asks these headers), waiting at most `timeout` (5 seconds, `OUTBOUND_DEFAULTS.authTimeout`, when left out; ADR
+0260 amendment 2026-12-09),
 holds the token in memory, fetches again at once when the decision changes (a withdrawal is never sent with the old
 grant) or a minute before expiry, shares one fetch between concurrent calls, and sends no header when the endpoint
-fails, which the server reads as refused. A native app passes its own ledger the same way. On the server a generated
+fails or does not answer in time, which the server reads as refused. A native app passes its own ledger the same way. On the server a generated
 endpoint lifts the header with `requestCallOptions(request)` of `@stackra/actions` onto `CallOptions.consentSnapshot`.
 
 The issuer trusts nothing the client says: it parses the record, applies the rules below (an outdated or expired

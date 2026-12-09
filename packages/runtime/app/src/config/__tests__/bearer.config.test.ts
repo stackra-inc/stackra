@@ -1,16 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `BearerConfig`: keyed `app.bearer`, built with its defaults (no issuer, no audience, 60-second
- *          leeway, one-hour key cache, no dev keys), the issuer and audience and the dev sign-in's key set from the
+ *          leeway, one-hour key cache, a 5-second key-set fetch timeout, no dev keys), the issuer and audience and the dev sign-in's key set from the
  *          environment, no running-environment field at all (neither `STACKRA_ENVIRONMENT` nor a values layer reaches
  *          it: the dev sign-in asks the one reader, STA-2844), the dev key set refused as a value (runtime-only, like
  *          the environment: neither a runway `config` block nor a values layer sets it), a host override, and refusing
- *          an issuer that is not a URL or a leeway above five minutes; the shipped schema's defaults equal
+ *          an issuer that is not a URL, a leeway above five minutes or a key-set timeout that is not a Duration up to
+ *          five minutes; the shipped schema's defaults equal
  *          `BearerOptions`' initializers.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 19, 20 and 26); ADR 0206 (decision 8); ADR 0296
- *                     (amendment 2026-11-26); STA-2844.
+ *                     (amendment 2026-11-26); STA-2844; ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import {
   buildConfig,
@@ -18,7 +19,9 @@ import {
   configKey,
   SAFETY_CRITICAL_VARIABLES,
 } from "@stackra/config";
+import { Duration } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
+import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 
 import { BearerConfig as BaseBearerConfig } from "#config/bearer.config";
 import { BEARER_CONFIG_SCHEMA } from "#core/constants/bearer-config-schema.constant";
@@ -41,6 +44,7 @@ describe("BearerConfig", () => {
     expect(config.audience).toBe("");
     expect(config.leewaySeconds).toBe(60);
     expect(config.keysSeconds).toBe(3600);
+    expect(config.keysTimeout).toBe(OUTBOUND_DEFAULTS.authTimeout);
   });
 
   it("reads the issuer and audience from the environment", () => {
@@ -111,6 +115,16 @@ describe("BearerConfig", () => {
       override leewaySeconds = 301;
     }
     expect(() => buildConfig(BadBearerConfig)).toThrow(ConfigInvalidError);
+  });
+
+  it("refuses a key-set timeout that is not a Duration up to five minutes", () => {
+    expect(
+      buildConfig(BaseBearerConfig, { values: { keysTimeout: Duration.seconds(2) } }).keysTimeout,
+    ).toBe(Duration.seconds(2));
+    for (const keysTimeout of ["soon" as Duration, Duration.minutes(6)])
+      expect(() => buildConfig(BaseBearerConfig, { values: { keysTimeout } })).toThrow(
+        ConfigInvalidError,
+      );
   });
 
   it("ships schema defaults equal to the shape's initializers", () => {

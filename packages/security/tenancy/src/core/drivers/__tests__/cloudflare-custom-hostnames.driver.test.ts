@@ -5,14 +5,20 @@
  *          floor, under the bearer token, and maps the answer (state, ownership and certificate records); a 409 looks
  *          the name up and answers the same scope's hostname or refuses another's with `CustomHostnameTakenError`;
  *          get maps an active hostname with no records left and a 404 to `undefined`; delete succeeds on a 404; a 5xx,
- *          a 429 or a network failure is `CustomHostnamesUnavailableError`, another 4xx an `Error` without the token.
- * Boundary: test only; a scripted global fetch records each request and answers from a queue.
+ *          a 429 or a network failure is `CustomHostnamesUnavailableError`, another 4xx an `Error` without the token;
+ *          a call Cloudflare never answers is given up at `timeoutSeconds` (`outboundFetch`, ADR 0260 amendment
+ *          2026-12-09).
+ * Boundary: test only; a scripted global fetch records each request (one `Request`, as `outboundFetch` sends it) and
+ *           answers from a queue; the timeout runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0276 (decisions 3, 4 and 8); STA-3549.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0276 (decisions 3, 4 and 8); STA-3549; ADR 0260 (amendment
+ *                     2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { CustomHostnamesConfig } from "#config/custom-hostnames.config";
@@ -33,12 +39,13 @@ interface Sent {
 function scripted(answers: readonly (readonly [number, object | string] | Error)[]) {
   const sent: Sent[] = [];
   let next = 0;
-  const fetcher = (async (input: string, init: RequestInit) => {
+  // `outboundFetch` sends one `Request`: its URL, method, headers (lower-case names) and body as text are recorded.
+  const fetcher = (async (request: Request) => {
     sent.push({
-      url: input,
-      method: init.method ?? "GET",
-      headers: init.headers as Record<string, string>,
-      body: init.body as string | undefined,
+      url: request.url,
+      method: request.method,
+      headers: Object.fromEntries(request.headers),
+      body: request.body === null ? undefined : await request.text(),
     });
     const answer = answers[next++];
     if (answer === undefined) throw new Error("no scripted answer left");
@@ -198,5 +205,43 @@ describe(CloudflareCustomHostnamesDriver, () => {
     expect(failure).toBeInstanceOf(Error);
     expect(String(failure)).toContain("403");
     expect(String(failure)).not.toContain("cf_token_1");
+  });
+
+  it("gives up a call Cloudflare never answers at timeoutSeconds, as CustomHostnamesUnavailableError", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let sent = 0;
+      // Never answers; rejects as the platform does once outboundFetch aborts the request's signal.
+      vi.stubGlobal(
+        "fetch",
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            sent += 1;
+            request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+              once: true,
+            });
+          }),
+      );
+      const config = buildConfig(CustomHostnamesConfig, {
+        values: { driver: "cloudflare", zoneId: "zone1", timeoutSeconds: 4 },
+        secrets: new TokenSecrets(),
+      });
+      const refused = new CloudflareCustomHostnamesDriver(config)
+        .get("ch_1")
+        .catch((error: unknown) => error);
+      let settled = false;
+      void refused.then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await refused;
+      expect(error).toBeInstanceOf(CustomHostnamesUnavailableError);
+      expect(isRefusal((error as Error).cause, RequestTimedOutError)).toBe(true);
+      expect(sent).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

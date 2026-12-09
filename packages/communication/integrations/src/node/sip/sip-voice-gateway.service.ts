@@ -12,9 +12,12 @@
  *           (calls do not survive a restart). Datagrams from any address but the trunk's are dropped. Numbers, audio
  *           and transcripts are never stored or logged. Built from RFC 3261, 3264, 3515, 3550, 4566 and 7616 with
  *           recorded-fixture tests; certification pending against the carrier (owner D3, 2026-10-27). Not served:
- *           recording (refused), TLS/TCP, SRTP, DTMF, session timers, a caller id on handover.
+ *           recording (refused), TLS/TCP, SRTP, DTMF, session timers, a caller id on handover. A `play` step's WAV is
+ *           fetched through `outboundFetch`, bounded by `SipTrunkOptions.playTimeout` (10 seconds by default) and the
+ *           call's own cancellation.
  * Runtime: node
- * Governing contract: ADR 0376 (decision 7); RV-51; R3-SO-11; RFC 3261; RFC 3264; RFC 3515; RFC 3550; RFC 7616.
+ * Governing contract: ADR 0376 (decision 7); RV-51; R3-SO-11; RFC 3261; RFC 3264; RFC 3515; RFC 3550; RFC 7616;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923).
  */
 import { lookup as resolveHost } from "node:dns/promises";
 import { createSocket } from "node:dgram";
@@ -23,6 +26,7 @@ import type { SecretStore } from "@stackra/config/contracts";
 import { Service } from "@stackra/container";
 import { Enum } from "@stackra/contracts";
 import type { Url } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS, outboundFetch } from "@stackra/transport";
 
 import { CallStatus } from "#contracts/enums/call-status.enum";
 import type { CallEvent } from "#contracts/types/call-event.type";
@@ -480,13 +484,20 @@ export abstract class SipVoiceGateway extends Service implements VoiceGateway {
     );
   }
 
-  /** Plays the WAV at `url`; a file that cannot be fetched or is not in the call's codec is skipped. */
+  /**
+   * Plays the WAV at `url`; a file that cannot be fetched (in `playTimeout`) or is not in the call's codec is skipped.
+   */
   private async play(dialog: Dialog, url: Url, signal: AbortSignal): Promise<void> {
     const device = dialog.device;
     if (device === undefined) return;
     let audio: Uint8Array;
     try {
-      const response = await fetch(url, { signal });
+      const response = await outboundFetch(url, {
+        name: "integrations.sip_play",
+        timeout: this.options.playTimeout ?? OUTBOUND_DEFAULTS.timeout,
+        // The call's own cancellation: a hang-up ends the download at once.
+        signal,
+      });
       if (!response.ok) return;
       audio = wavAudio(new Uint8Array(await response.arrayBuffer()), device.format.encoding);
     } catch {

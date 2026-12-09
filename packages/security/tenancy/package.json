@@ -140,6 +140,7 @@
     "@stackra/model": "workspace:*",
     "@stackra/scheduler": "workspace:*",
     "@stackra/scope": "workspace:*",
+    "@stackra/transport": "workspace:*",
     "@stackra/ui": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"

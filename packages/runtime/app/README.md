@@ -62,7 +62,7 @@ peers, each loaded only by the entry that needs it.
 | `CsrfGuard`                                  | `./server`  | the third server check: the CSRF header on a cookie-authenticated state change        |
 | `BearerTokenGuard`                           | `./server`  | authentication without the edge: a JWKS-verified `Authorization: Bearer` JWT          |
 | `VerifiedToken`                              | `./server`  | the request's verified token claims (`Lifetime.Request`), for the checks after it     |
-| `BearerConfig`                               | `./server`  | `app.bearer`: issuer, audience, leeway, key-set cache time                            |
+| `BearerConfig`                               | `./server`  | `app.bearer`: issuer, audience, leeway, key-set cache time and fetch timeout          |
 | `BearerTokenInvalidError`                    | `./server`  | the 401 refusal for a missing or invalid bearer token                                 |
 | `OidcJsonWebKeysDriver`                      | `./server`  | the `oidc` `JsonWebKeys` driver: discovery, key set, cache, refetch on unknown kid    |
 | `MemoryJsonWebKeysDriver`                    | `./server`  | the `memory` `JsonWebKeys` driver (tests, local runs)                                 |
@@ -294,8 +294,13 @@ only with `Authorization: Bearer <jwt>` that `verifyBearerToken` accepts: RS256 
 a key whose type does not fit are refused), `iss` equal to `BearerConfig.issuer`, `aud` naming `BearerConfig.audience`,
 `exp` and `nbf` within `leewaySeconds` (60). The keys come from the bound `JsonWebKeys` port: the `oidc` driver reads
 the issuer's discovery document and key set, caches it for `keysSeconds` (3600) and refetches once on an unknown `kid`
-(at most every 30 seconds). A request with no token passes only on one of `publicPaths` (a getter, none by default);
-any failure is `BearerTokenInvalidError` (401, no detail). An issuer that cannot be reached throws its own error.
+(at most every 30 seconds). Each of those fetches goes through `outboundFetch` and waits at most `keysTimeout` (5 s,
+`OUTBOUND_DEFAULTS.authTimeout`; ADR 0260 amendment 2026-12-09), because every authenticated request waits behind it.
+A request with no token passes only on one of `publicPaths` (a getter, none by default); any failure is
+`BearerTokenInvalidError` (401, no detail). An issuer that cannot be reached, answers too slowly or answers an error
+status throws its own error (`upstream_unreachable`, `request_timed_out`, `upstream_failed` or `upstream_refused`).
+`jwksKeySource(issuer, seconds, { timeout })` takes the timeout from its caller: the `oidc` driver passes
+`keysTimeout`; another caller (the edge Worker) gets the 5-second default until it passes its own.
 
 The verified claims go on the request's `VerifiedToken` (`Lifetime.Request`, so one per `container.forRequest()`);
 the scope claim step, assurance and the actor read `verified.claims` from there. Configure it with

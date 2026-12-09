@@ -2,18 +2,23 @@
  * Stackra file contract:
  * Purpose: unit tests of `HttpsAuditExportSinkDriver`: one NDJSON POST per batch with the bearer token when set and
  *          none when not; an unset endpoint, a network failure and a non-2xx answer are `AuditExportFailedError`
- *          without the token; the committed manifest lists `worker` in the driver's `runtimes`, so gen keeps it in a
- *          Workers wiring (STA-3678).
- * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The manifest is read from disk, not built.
+ *          without the token; a collector that never answers is given up at `exportTimeout` (`outboundFetch`, ADR 0260
+ *          amendment 2026-12-09); the committed manifest lists `worker` in the driver's `runtimes`, so gen keeps it in
+ *          a Workers wiring (STA-3678).
+ * Boundary: test only; `fetch` is stubbed (one `Request` per call, as `outboundFetch` sends it), so nothing leaves the
+ *           process; the timeout runs on fake timers. The manifest is read from disk, not built.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 5); STA-1579; STA-3678.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 5); STA-1579; STA-3678; ADR 0260 (amendment 2026-12-09,
+ *                     STA-3923).
  */
 import { readFileSync } from "node:fs";
 
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
+import { Duration } from "@stackra/contracts";
 import { isRefusal } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
+import { RequestTimedOutError } from "@stackra/transport";
 import { vi } from "vitest";
 
 import { AccessLogConfig } from "#config/access-log.config";
@@ -37,6 +42,21 @@ const driverOf = (values: Partial<AccessLogConfig>, token?: string) => {
   return new HttpsAuditExportSinkDriver(buildConfig(AccessLogConfig, { values, secrets }));
 };
 
+/** Stubs `fetch` answering `status`, recording each `Request` `outboundFetch` sends: URL, method, headers and body. */
+function recordPosts(status: number) {
+  const sent: { url: string; method: string; headers: Record<string, string>; body: string }[] = [];
+  vi.stubGlobal("fetch", async (request: Request) => {
+    sent.push({
+      url: request.url,
+      method: request.method,
+      headers: Object.fromEntries(request.headers),
+      body: await request.text(),
+    });
+    return new Response(null, { status });
+  });
+  return sent;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -47,25 +67,64 @@ describe(HttpsAuditExportSinkDriver, () => {
   });
 
   it("posts the batch as NDJSON with the bearer token", async () => {
-    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetch);
+    const sent = recordPosts(204);
     await driverOf({ exportUrl: URL }, "tok_1").push(BATCH);
-    expect(fetch).toHaveBeenCalledWith(URL, {
-      method: "POST",
-      headers: { "content-type": "application/x-ndjson", authorization: "Bearer tok_1" },
-      body: BATCH,
-    });
+    expect(sent).toEqual([
+      {
+        url: URL,
+        method: "POST",
+        headers: { "content-type": "application/x-ndjson", authorization: "Bearer tok_1" },
+        body: BATCH,
+      },
+    ]);
   });
 
   it("sends no authorization header without a token", async () => {
-    const fetch = vi.fn(async () => new Response(null, { status: 200 }));
-    vi.stubGlobal("fetch", fetch);
+    const sent = recordPosts(200);
     await driverOf({ exportUrl: URL }).push(BATCH);
-    expect(fetch).toHaveBeenCalledWith(URL, {
-      method: "POST",
-      headers: { "content-type": "application/x-ndjson" },
-      body: BATCH,
-    });
+    expect(sent).toEqual([
+      {
+        url: URL,
+        method: "POST",
+        headers: { "content-type": "application/x-ndjson" },
+        body: BATCH,
+      },
+    ]);
+  });
+
+  it("gives up a collector that never answers at exportTimeout, as AuditExportFailedError", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let sent = 0;
+      // Never answers; rejects as the platform does once outboundFetch aborts the request's signal.
+      vi.stubGlobal(
+        "fetch",
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            sent += 1;
+            request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+              once: true,
+            });
+          }),
+      );
+      const refused = driverOf({ exportUrl: URL, exportTimeout: Duration.seconds(3) })
+        .push(BATCH)
+        .catch((error: unknown) => error);
+      let settled = false;
+      void refused.then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await refused;
+      expect(isRefusal(error, AuditExportFailedError)).toBe(true);
+      expect(isRefusal((error as Error).cause, RequestTimedOutError)).toBe(true);
+      // A POST is sent once.
+      expect(sent).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("refuses an unset endpoint, a network failure and a non-2xx answer", async () => {

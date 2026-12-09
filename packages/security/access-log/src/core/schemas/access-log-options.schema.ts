@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `AccessLogOptions`, the shape of `AccessLogConfig`: which sink runs, the retention the purge job
- *          enforces, the data classes that fail closed, the stated retention of the write audit, and where the audit
- *          export posts.
+ *          enforces, the data classes that fail closed, the stated retention of the write audit, where the audit
+ *          export posts and how long one export may wait (`exportTimeout`).
  * Boundary: a shape class; it registers this package's own schema (`ACCESS_LOG_CONFIG_SCHEMA`) for itself when the
  *           module loads, so `buildConfig(AccessLogConfig)` validates with no generated file. The sink is a
  *           `DriverName<AccessLogSink>` field, so a typo is a type error. Deploy-time values, and one secret by name
@@ -10,13 +10,16 @@
  *           the policy (STA-1579): unset means the audit chain is kept without limit, and no job enforces it yet.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0146 as amended; ADR 0212 (decision 6: retention); ADR
- *                     0409 (fail-closed classes; regulated added by STA-1300); ADR 0173 (secrets are names); STA-1579.
+ *                     0409 (fail-closed classes; regulated added by STA-1300); ADR 0173 (secrets are names); STA-1579;
+ *                     ADR 0260 (amendment 2026-12-09, STA-3923: `exportTimeout`).
  */
 import "#core/types/access-log-sink-driver-names.type";
 
 import { Secret } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
 import { DataClassification } from "@stackra/contracts";
+import type { Duration } from "@stackra/contracts";
+import { OUTBOUND_DEFAULTS } from "@stackra/transport";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
 import type { AccessLogSink } from "#contracts/ports/access-log-sink.port";
@@ -62,6 +65,12 @@ export class AccessLogOptions extends Schema {
 
   /** The HTTPS endpoint the `https` audit export sink posts NDJSON to; empty until runway sets it. */
   exportUrl = "";
+
+  /**
+   * How long one export batch may wait for the collector's answer (above zero, at most five minutes); 10 seconds by
+   * default. A batch past it fails as `AuditExportFailedError` and is retried by the export job.
+   */
+  exportTimeout: Duration = OUTBOUND_DEFAULTS.timeout;
 
   /**
    * The tenant id (`scp_…`) whose audit chain stores console command entries, the platform's own operations tenant;

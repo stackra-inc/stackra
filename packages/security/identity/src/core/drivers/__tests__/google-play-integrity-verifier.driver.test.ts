@@ -5,11 +5,14 @@
  *          hash, another package, an unrecognised app, a device without device integrity and a stale verdict are
  *          `invalid`; Google refusing the token is `invalid`; no package, no key, an unreadable key and Google failing
  *          or unreachable are `unverifiable`; the assertion is a valid RS256 JWT for the Play Integrity scope; the
- *          access token is reused.
- * Boundary: test only; a scripted global `fetch` stands in for Google's token endpoint and the Play Integrity API, and
- *           an RSA key generated per run stands in for the owner's service account. Nothing reaches a network.
+ *          access token is reused; Google not answering within `timeoutSeconds` is `unverifiable` (`outboundFetch`, ADR
+ *          0260 amendment 2026-12-09).
+ * Boundary: test only; a scripted global `fetch` (one `Request` per call, as `outboundFetch` sends it) stands in for
+ *           Google's token endpoint and the Play Integrity API, and an RSA key generated per run stands in for the
+ *           owner's service account. Nothing reaches a network; the timeout runs on fake timers.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; STA-3682; Google Play Integrity API (standard requests); RFC 7523.
+ * Governing contract: ADR 0022; STA-3682; Google Play Integrity API (standard requests); RFC 7523; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -94,6 +97,36 @@ function driver(
   );
 }
 
+/** Hands `outboundFetch`'s one `Request` to `stub` as a URL and an init (method, headers, the body as text). */
+function asRequestFetch(
+  stub: (url: string, init: RequestInit) => Promise<Response>,
+): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const body = request.body === null ? undefined : await request.text();
+    return stub(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(body === undefined ? {} : { body }),
+    });
+  };
+}
+
+/** Stubs a global `fetch` that never answers and rejects, as the platform does, once its signal aborts; counts sends. */
+function stubHangingFetch(): { readonly sent: () => number } {
+  let sent = 0;
+  vi.stubGlobal(
+    "fetch",
+    (request: Request) =>
+      new Promise<Response>((_resolve, reject) => {
+        sent += 1;
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), {
+          once: true,
+        });
+      }),
+  );
+  return { sent: () => sent };
+}
+
 /** Scripts Google: the token endpoint answers `token`, the decode endpoint `decoded`; returns the requests seen. */
 function stubGoogle(
   decoded: { readonly status: number; readonly body?: unknown },
@@ -105,7 +138,7 @@ function stubGoogle(
   const seen: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init: RequestInit) => {
+    asRequestFetch((url: string, init: RequestInit) => {
       seen.push({ url, init });
       const answer = url === TOKEN_URI ? token : decoded;
       return Promise.resolve(
@@ -283,5 +316,29 @@ describe("GooglePlayIntegrityVerifierDriver", () => {
     expect(await driver(keyFile).verify("integrity-token", HASH, NOW)).toBe(
       DeviceProofOutcome.Unverifiable,
     );
+  });
+
+  it("answers unverifiable when Google does not answer within timeoutSeconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const hanging = stubHangingFetch();
+      let outcome: DeviceProofOutcome | undefined;
+      const verified = driver(keyFile)
+        .verify("integrity-token", HASH, NOW)
+        .then((answer) => {
+          outcome = answer;
+        });
+      // Signing the assertion is real Web Crypto: wait until the token request is out before moving the clock.
+      await vi.waitFor(() => expect(hanging.sent()).toBe(1));
+      // GooglePlayIntegrityConfig.timeoutSeconds is 5 by default.
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(outcome).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await verified;
+      expect(outcome).toBe(DeviceProofOutcome.Unverifiable);
+      expect(hanging.sent()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -67,6 +67,20 @@ interface Endpoint {
   readonly urls: string[];
 }
 
+/** Hands `outboundFetch`'s one `Request` to `stub` as a URL and an init (method, headers, the body as text). */
+function asRequestFetch(
+  stub: (url: string, init: RequestInit) => Promise<Response>,
+): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const body = request.body === null ? undefined : await request.text();
+    return stub(request.url, {
+      method: request.method,
+      headers: request.headers,
+      ...(body === undefined ? {} : { body }),
+    });
+  };
+}
+
 /** Stubs `fetch` as the issuer's token endpoint, answering `answer` (a token per request by default). */
 function tokenEndpoint(
   answer: (count: number) => Promise<Response> | Response = (count) =>
@@ -79,7 +93,7 @@ function tokenEndpoint(
   const endpoint: Endpoint = { requests: [], urls: [] };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
+    asRequestFetch(async (url: string, init: RequestInit) => {
       endpoint.urls.push(url);
       endpoint.requests.push(new URLSearchParams(String(init.body)));
       return answer(endpoint.requests.length);

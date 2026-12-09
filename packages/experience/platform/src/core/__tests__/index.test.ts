@@ -21,6 +21,8 @@ describe("@stackra/platform", () => {
         "AppLockConfig$",
         "CachePreset",
         "CacheStrategy",
+        "CaptchaConfig",
+        "CaptchaConfig$",
         "CaptchaFailedError",
         "DesktopConfig",
         "DesktopConfig$",

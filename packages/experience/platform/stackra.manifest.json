@@ -160,6 +160,12 @@
                 "name": "SecretStore",
                 "from": "@stackra/config/contracts"
               }
+            },
+            {
+              "class": {
+                "name": "CaptchaConfig",
+                "from": "@stackra/platform"
+              }
             }
           ]
         }
@@ -315,6 +321,11 @@
     {
       "key": "platform.app_lock",
       "class": "AppLockConfig",
+      "from": "@stackra/platform"
+    },
+    {
+      "key": "platform.captcha",
+      "class": "CaptchaConfig",
       "from": "@stackra/platform"
     },
     {

@@ -571,6 +571,9 @@ no new client, and the session never travels in a URL:
    `BffConfig.nativeCodeSeconds`) in `NativeSignInCodes` and redirects only to `BffConfig.nativeCallbackUrl`.
 3. The app posts `{ code, verifier }` to `<bff>/exchange` and gets the session cookie and the user. A replayed code, a
    wrong verifier and an expired code are the one `native_sign_in_refused` (400) and end the session at the provider.
+   The exchange goes through `outboundFetch` and waits at most `timeout` (pass the app's configured value; 5 seconds,
+   `OUTBOUND_DEFAULTS.authTimeout`, when left out), then throws `RequestTimedOutError` (ADR 0260 amendment
+   2026-12-09).
 
 **Verified links, never a custom scheme.** `nativeCallbackUrl` must be an `https` link on a host the app's runway entry
 lists under `mobile.<app>.identity.links`: Runway then writes `applinks:<host>` into the app and serves
@@ -771,7 +774,8 @@ A service's generated clients send its own token. In a service that declares `@s
 - `client_credentials`: the fallback where a key file cannot be held. The driver reads `{ "clientId", "clientSecret" }`
   from the secret `IDENTITY_SERVICE_CLIENT_CREDENTIALS` and uses the OAuth client-credentials grant.
 
-Both drivers live in the root entry and use only Web Crypto and `fetch`, so they run on Node and on the Workers target,
+Both drivers live in the root entry and use only Web Crypto and `outboundFetch` (bounded by `timeoutSeconds`, ADR 0260
+amendment 2026-12-09), so they run on Node and on the Workers target,
 where the secret is a Worker secret the secret store reads. Both keep each audience's token until `skewSeconds` before it
 expires. The config holds secret names only, never a key or a secret. The receiving side is the same for both.
 
@@ -798,8 +802,10 @@ The memory drivers and `SessionFake` take no constructor data, since gen reads e
 injected class: `seed` sets what they hold and returns the instance
 (`new MemoryVerificationDriver(clock).seed([VerificationKind.Company])`,
 `new MemoryGuardianshipDriver().seed(links)`, `new MemorySessionStoreDriver().seed(user, true)`,
-`new MemoryIdentityResolverDriver().seed(principals)`, `new SessionFake().seed({ status })`). `ZitadelIdpAdminDriver`
-calls the global fetch, so a test stubs it with `vi.stubGlobal("fetch", ...)`.
+`new MemoryIdentityResolverDriver().seed(principals)`, `new SessionFake().seed({ status })`). `ZitadelIdpAdminDriver`,
+the service-token drivers and the Play Integrity verifier call `outboundFetch` (bounded by their config's
+`timeoutSeconds`), which reads the global fetch on every call, so a test stubs it with `vi.stubGlobal("fetch", ...)`;
+the stub receives one `Request`.
 
 A `Verification` driver runs each recorded case through `runVerificationCase`, which checks the recorded status,
 reasons and provider reference and the port's rules: the kind is supported, an outage refuses

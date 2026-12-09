@@ -4,14 +4,18 @@
  *          function a `ClientSession.headers()` spreads, which answers `{ "Stackra-Consent": token }` with a snapshot
  *          the consent endpoint signed (`POST /public/consent/snapshots`), fetched again when the decision changed or the
  *          snapshot is a minute from expiry.
- * Boundary: holds one snapshot per function in memory and never stores it. Concurrent calls share one fetch. A failed
- *           or malformed answer sends no header (a missing snapshot reads as refused on the server, and never fails
- *           the call), unless the held snapshot still answers the same decision and has not expired. The token is
- *           opaque here; only the server verifies it. Browser and native alike: a native app passes its ledger's
- *           `snapshotRequest`.
+ * Boundary: holds one snapshot per function in memory and never stores it. Concurrent calls share one fetch, sent
+ *           through `outboundFetch` and bounded by `options.timeout` (`OUTBOUND_DEFAULTS.authTimeout`, 5 seconds, when
+ *           absent: every API call waits on these headers). A failed, late or malformed answer sends no header (a
+ *           missing snapshot reads as refused on the server, and never fails the call), unless the held snapshot
+ *           still answers the same decision and has not expired. The token is opaque here; only the server verifies
+ *           it. Browser and native alike: a native app passes its ledger's `snapshotRequest`.
  * Runtime: isomorphic
- * Governing contract: ADR 0472 (decisions 1, 3 and 4; consequences: a refusal is fetched at once); ADR 0298.
+ * Governing contract: ADR 0472 (decisions 1, 3 and 4; consequences: a refusal is fetched at once); ADR 0298; ADR 0260
+ *                     (amendment 2026-12-09, STA-3923).
  */
+import { OUTBOUND_DEFAULTS, outboundFetch } from "@stackra/transport";
+
 import { CONSENT_SNAPSHOT_HEADER } from "#contracts/constants/consent-snapshot-header.constant";
 import { CONSENT_SNAPSHOT_PATH } from "#contracts/constants/consent-snapshot-path.constant";
 import type { ConsentSnapshotHeadersOptions } from "#core/types/consent-snapshot-headers-options.type";
@@ -47,7 +51,11 @@ export function consentSnapshotHeaders(
 
   async function issue(body: string): Promise<Held | undefined> {
     try {
-      const response = await (options.fetch ?? globalThis.fetch)(url, {
+      const response = await outboundFetch(url, {
+        name: "consent.snapshot",
+        timeout: options.timeout ?? OUTBOUND_DEFAULTS.authTimeout,
+        // Only set when given, so the platform's fetch (read per call) stays the terminal.
+        ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body,
@@ -60,7 +68,7 @@ export function consentSnapshotHeaders(
         return undefined;
       return { decision: body, token: answer.token, expiresAt };
     } catch {
-      // A network failure sends no header: the server reads the call as refused and still serves it.
+      // A timeout or a network failure sends no header: the server reads the call as refused and still serves it.
       return undefined;
     }
   }
