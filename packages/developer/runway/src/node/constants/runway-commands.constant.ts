@@ -8,9 +8,9 @@
  *          configuration, plan item A42), the image step `image:publish` / `image:verify` (STA-609, ADR 0174),
  *          `data` (Figentra Data's lifecycle, ADR 0544), `resources` (the Cloudflare queues, R2 buckets and KV
  *          namespaces the Worker members declare, STA-3856), the Compose target's `compose build`, `render`,
- *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), and `compose deploy`, which deploys the
- *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1). No passthrough command is
- *          left.
+ *          `secrets`, `smoke`, `up` and `down` (loop 1 step 10, STA-3273), `compose deploy`, which deploys the
+ *          Compose stacks of `targets.compose.stacks` to their SSH hosts (STA-3856 gap G1), and `up` (a product from
+ *          nothing to live in one run, STA-3856). No passthrough command is left.
  * Boundary: a frozen list of classes; the binary (`runway.ts`) runs it.
  * Runtime: node
  * Governing contract: ADR 0506 (decision 8); ADR 0352; STA-2100; ADR 0174 (STA-609); STA-3586; ADR 0544 (STA-3616);
@@ -48,6 +48,7 @@ import { RunwaySecretsEnsureCommand } from "#node/commands/runway-secrets-ensure
 import { RunwaySecretsSyncCommand } from "#node/commands/runway-secrets-sync.command";
 import { RunwayShowCommand } from "#node/commands/runway-show.command";
 import { RunwayStatusCommand } from "#node/commands/runway-status.command";
+import { RunwayUpCommand } from "#node/commands/runway-up.command";
 import { RunwayValidateCommand } from "#node/commands/runway-validate.command";
 import { RunwayVaultEnsureCommand } from "#node/commands/runway-vault-ensure.command";
 
@@ -85,4 +86,5 @@ export const RUNWAY_COMMANDS: readonly CommandClass[] = Object.freeze([
   RunwayComposeUpCommand,
   RunwayComposeDownCommand,
   RunwayComposeDeployCommand,
+  RunwayUpCommand,
 ]);
