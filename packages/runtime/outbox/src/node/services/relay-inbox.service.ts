@@ -12,14 +12,19 @@
  *          process does not know (nothing recorded; the producer dead-letters it, replayed after the consumer learns it).
  * Boundary: a platform service over `InboxService`, the `InboxVerifier` port and `RelayInboxConfig` (each pinned
  *           producer's events). A listener that throws propagates, so
- *           the route answers a 5xx and the producer retries (the claim rolled back with the transaction). `connect`
- *           is optional: it gives the logger.
+ *           the route answers a 5xx and the producer retries (the claim rolled back with the transaction); a fault
+ *           (anything but a refusal) is reported once first, to the connected container's `ErrorReporter` or else the
+ *           one the app's boot installed, because the generated route swallows it. `connect` is optional: it gives
+ *           the logger and the reporter.
  * Runtime: node
- * Governing contract: ADR 0511 (decisions 11, 13, 18 and 19, amendment of 2026-11-02); ADR 0078 (decision 4).
+ * Governing contract: ADR 0511 (decisions 11, 13, 18 and 19, amendment of 2026-11-02); ADR 0078 (decision 4); ADR
+ *                     0232 (amendment of 2026-12-09: report once).
  */
 import type { Resolver } from "@stackra/actions";
 import { Service } from "@stackra/container";
 import { Logger } from "@stackra/contracts";
+import { isRefusal, reportOnce, reportUnhandled } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { z } from "zod";
 
 import type { RelayInboxConfig } from "#config/relay-inbox.config";
@@ -112,6 +117,14 @@ export class RelayInboxService extends Service {
       if (error instanceof z.ZodError) return this.invalid(envelope.producer, "data", envelope);
       if (error instanceof UnknownEventError)
         return this.invalid(envelope.producer, "unknown_event", envelope);
+      // The generated route answers this 500 with no body and has no reporter of its own, so the fault is reported
+      // here, once, before it propagates (ADR 0232 amendment of 2026-12-09: the swallowed inbox error).
+      if (!isRefusal(error)) {
+        const reporter =
+          this.resolver?.has(ErrorReporter) === true ? this.resolver.get(ErrorReporter) : undefined;
+        if (reporter === undefined) reportUnhandled(error);
+        else reportOnce(reporter, error);
+      }
       throw error;
     }
     return 204;

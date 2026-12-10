@@ -42,7 +42,7 @@
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, mintPublicId } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
-import { ErrorKind, isRefusal, problemOf, RateLimitedError } from "@stackra/errors";
+import { ErrorKind, isRefusal, problemOf, RateLimitedError, reportOnce } from "@stackra/errors";
 import type { ProblemSource, Refusal } from "@stackra/errors";
 
 import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
@@ -130,14 +130,12 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
     return await serve(options);
   } catch (error) {
     // Reported once here, with the id the client holds; the client reads the `internal` problem, never the error.
-    try {
-      reporter.report(
-        error,
-        options.correlationId === undefined ? {} : { correlationId: options.correlationId },
-      );
-    } catch {
-      // a reporter never throws; if one does, the client still gets its answer
-    }
+    // `reportOnce`, so `handlers.run` around this call never reports it a second time (STA-3953).
+    reportOnce(
+      reporter,
+      error,
+      options.correlationId === undefined ? {} : { correlationId: options.correlationId },
+    );
     return answerOf({ kind: ErrorKind.Internal }, options.correlationId);
   }
 }

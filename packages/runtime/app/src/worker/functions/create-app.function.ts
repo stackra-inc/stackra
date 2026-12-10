@@ -21,6 +21,7 @@
  *                     ADR 0457 (session on RouteServices).
  */
 import type { Wiring } from "@stackra/container";
+import { reportOnce } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 import { contributeRouteContext } from "@stackra/navigation";
 import type * as ReactRouter from "react-router";
@@ -78,7 +79,8 @@ export function createApp<E>(
         handle ??= router.createRequestHandler(options.build);
         return await handle(request, context);
       } catch (error) {
-        reporter.report(error);
+        // once: a loader that reported through the route adapters is not reported again (STA-3953)
+        reportOnce(reporter, error);
         return new Response(options.crashPage, {
           status: 500,
           headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },

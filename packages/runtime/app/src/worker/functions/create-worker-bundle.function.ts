@@ -30,7 +30,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { mintPublicId } from "@stackra/contracts";
-import { ErrorKind, problemOf, problemResponse, TransportCode } from "@stackra/errors";
+import { ErrorKind, problemOf, problemResponse, reportOnce, TransportCode } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 
 import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
@@ -201,7 +201,7 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     waitUntil: (promise) => {
       if (outer !== undefined) outer.waitUntil(promise);
       // Outside an invocation nothing keeps the isolate alive: the work still runs, and its rejection is not lost.
-      else promise.catch((error: unknown) => reporter.report(error));
+      else promise.catch((error: unknown) => reportOnce(reporter, error));
     },
     passThroughOnException: () => {
       // an in-process call has no origin to fall through to
@@ -236,7 +236,9 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     const runs = members.filter((member) => member.crons.includes(controller.cron));
     if (runs.length === 0) {
       controller.noRetry();
-      reporter.report(new WorkerHandlerMissingError("cron", controller.cron), { correlationId });
+      reportOnce(reporter, new WorkerHandlerMissingError("cron", controller.cron), {
+        correlationId,
+      });
       return 0;
     }
     const failures: unknown[] = [];
@@ -273,7 +275,7 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
       }),
     );
     const down = answers.filter((name): name is string => name !== undefined);
-    if (down.length > 0) reporter.report(new NotReadyError(down));
+    if (down.length > 0) reportOnce(reporter, new NotReadyError(down));
     return down.length === 0;
   };
 
@@ -365,7 +367,8 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
         try {
           return await serve(request, env, ctx, correlationId);
         } catch (error) {
-          reporter.report(error, { correlationId });
+          // a member answers its own failures; one that threw past it is reported here, once
+          reportOnce(reporter, error, { correlationId });
           return envelope(ErrorKind.Internal, correlationId);
         }
       });
@@ -374,7 +377,7 @@ export function createWorkerBundle(options: WorkerBundleOptions): WorkerService 
     async queue(batch, raw, ctx): Promise<void> {
       const member = consumerOf(members, batch.queue);
       if (member === undefined) {
-        reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
+        reportOnce(reporter, new WorkerHandlerMissingError("queue", batch.queue), {
           correlationId: mintPublicId("req"),
         });
         batch.retryAll();

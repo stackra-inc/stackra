@@ -6,10 +6,11 @@
  *          reported once to the error reporter and rethrown for the error boundary.
  * Boundary: internal to `./react`; returns the value to throw, never throws itself.
  * Runtime: isomorphic
- * Governing contract: ADR 0305 (rule 35: the root boundary reports through the reporter port); ADR 0140; ADR 0232.
+ * Governing contract: ADR 0305 (rule 35: the root boundary reports through the reporter port); ADR 0140; ADR 0232
+ *                     (amendment of 2026-12-09: report once).
  */
 import { Enum } from "@stackra/contracts";
-import { ErrorKind, isRefusal } from "@stackra/errors";
+import { ErrorKind, isRefusal, reportOnce } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
 import { data as routerData } from "react-router";
 
@@ -37,6 +38,7 @@ export function toRouterError(
       { code: error.code, kind: error.kind },
       { status: Enum.meta(ErrorKind, error.kind).httpStatus },
     );
-  reporter?.report(error);
+  // once: the React root that later renders it, and the root boundary, see it marked (STA-3953)
+  reportOnce(reporter, error);
   return error;
 }

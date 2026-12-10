@@ -12,6 +12,7 @@
  *                     ADR 0294 (decision 17); ADR 0232 (decision 8: report once).
  */
 import { useContainer } from "@stackra/container/react";
+import { reportOnce } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
@@ -33,7 +34,7 @@ export function useSession(): SessionValue {
   const state = useSyncExternalStore(service.subscribe, service.current, service.current);
   useEffect(() => {
     service.start().catch((error: unknown) => {
-      if (container.has(ErrorReporter)) container.get(ErrorReporter).report(error);
+      if (container.has(ErrorReporter)) reportOnce(container.get(ErrorReporter), error);
     });
   }, [container, service]);
   return useMemo(

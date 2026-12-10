@@ -4,16 +4,21 @@
  *          way home in the visitor's mount, a 401 or 403 the matching error state, anything else the error state with
  *          its details (outside production) and a retry. Gen wires it at the root of every app; a route customises its
  *          own failure only with `<name>.error.tsx`.
- * Boundary: renders only, from `@stackra/ui`'s `EmptyState` and `ErrorState`. It needs no container (it renders even
- *           when the root that mounts the app's providers failed), so it never reports: the route adapters report an
- *           unexpected loader or submit error to the error reporter, and the app's entry reports render errors.
+ * Boundary: renders from `@stackra/ui`'s `EmptyState` and `ErrorState`. It needs no container (it renders even when
+ *           the root that mounts the app's providers failed), so an unexpected error (neither a route answer nor a
+ *           refusal) is reported through `reportUnhandled`, the reporter the app's boot installed, after the render: the
+ *           route adapters and the React root report the same error first when they saw it, and the report-once mark
+ *           keeps this from being a second report, so an error that reached only this boundary is still reported
+ *           (ADR 0232 amendment of 2026-12-09).
  * Runtime: browser
  * Governing contract: ADR 0305 (rule 35); ADR 0324 (nearest `.error.tsx` ancestor wins, navigation provides the
- *                     default); ADR 0303 (decision 1).
+ *                     default); ADR 0303 (decision 1); ADR 0232 (amendment of 2026-12-09: report once).
  */
+import { isRefusal, reportUnhandled } from "@stackra/errors";
 import { EmptyState, ErrorState } from "@stackra/ui/react";
+import { useEffect } from "react";
 import type { ReactElement } from "react";
-import { Link as RouterLink, useRouteError } from "react-router";
+import { isRouteErrorResponse, Link as RouterLink, useRouteError } from "react-router";
 
 import { resolveHref } from "#core/functions/resolve-href.function";
 import type { RootErrorBoundaryProps } from "#react/root-error-boundary/root-error-boundary.props";
@@ -56,6 +61,12 @@ function homeHref(home: string | undefined, prefix: string): string {
 export function RootErrorBoundary({ home, prefix = "" }: RootErrorBoundaryProps): ReactElement {
   const error = useRouteError();
   const status = statusOf(error);
+  // A route answer (`ctx.notFound()`, a refusal's status) and a refusal are answers, not faults.
+  const unexpected = !isRouteErrorResponse(error) && !isRefusal(error);
+  // After the render, so a boundary rendered on the server never reports, and once per error (the mark).
+  useEffect(() => {
+    if (unexpected) reportUnhandled(error);
+  }, [unexpected, error]);
   const homeLink = <RouterLink to={homeHref(home, prefix)}>{STRINGS.home}</RouterLink>;
   if (status === 404)
     return (

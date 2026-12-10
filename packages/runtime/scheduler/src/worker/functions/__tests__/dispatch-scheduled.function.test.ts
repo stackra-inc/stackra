@@ -4,7 +4,8 @@
  *          cron actions), a `fire` row fires each key for that slot, a row with both runs the tick then the fires,
  *          named tasks run after them with the container and the scheduled time, an unplanned expression and a task
  *          with no handler are reported and skipped, a step that throws does not stop the others and is thrown once
- *          all ran, a late firing runs the slot it was scheduled for, and two firings of one minute push each run once
+ *          all ran (each failed step reported once, with its own error, and thrown marked so the runtime adds no second
+ *          report, STA-3953), a late firing runs the slot it was scheduled for, and two firings of one minute push each run once
  *          on the real scheduler over memory drivers. The log line and metrics carry no input.
  * Boundary: test only. The scheduler is a recording double for the routing cases and the real `SchedulerService`
  *           over the memory queue, lock and schedule drivers for the slot cases; the container is a plain map.
@@ -16,7 +17,7 @@ import { buildConfig } from "@stackra/config";
 import type { AnyClass, Container } from "@stackra/container";
 import { ActorKind, Clock, Logger, Metrics } from "@stackra/contracts";
 import type { TraceAttributes } from "@stackra/contracts";
-import { MemoryErrorReporterDriver } from "@stackra/errors";
+import { isReported, MemoryErrorReporterDriver, reportOnce } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { Locks, MemoryLockDriver } from "@stackra/locking";
 import { MemoryQueueDriver, QueueService, registerJobs } from "@stackra/queue";
@@ -279,6 +280,34 @@ describe("dispatchScheduled", () => {
     ).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(AggregateError);
     expect((failure as AggregateError).errors).toHaveLength(2);
+  });
+
+  it("reports each failed step once, with its own error, and throws it marked as reported (STA-3953)", async () => {
+    const { scheduler, reporter, container } = recording();
+    scheduler.failTick = true;
+    scheduler.failFire = "reports.report.hourly@1";
+    const failure = await dispatchScheduled(
+      { cron: "0 2 * * *", scheduledTime: TWO_AM },
+      container,
+      PLAN,
+    ).catch((error: unknown) => error);
+    expect(reporter.errors).toEqual((failure as AggregateError).errors);
+    // the Workers runtime's `scheduled` sees the rethrow and adds no second report
+    expect(isReported(failure)).toBe(true);
+    expect(reportOnce(reporter, failure)).toBe(false);
+    expect(reporter.errors).toHaveLength(2);
+  });
+
+  it("leaves a failed step unmarked when no reporter is bound, so the runtime reports it", async () => {
+    const scheduler = new RecordingScheduler();
+    scheduler.failFire = "ops.cleanup.nightly@1";
+    const container = containerOf([[SchedulerService, scheduler]]);
+    const failure = await dispatchScheduled(
+      { cron: "0 2 * * *", scheduledTime: TWO_AM },
+      container,
+      PLAN,
+    ).catch((error: unknown) => error);
+    expect(isReported(failure)).toBe(false);
   });
 
   it("logs one line and records the firing's metrics, with no schedule input", async () => {

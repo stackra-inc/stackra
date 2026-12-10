@@ -6,7 +6,8 @@
  *          `ctx.producer` only when the publishing relay's stamp names it too, and no owner means no producer
  *          (STA-1792); a receipt that fails is logged and retried after
  *          the job backoff by its delivery attempts, without failing the rest of the batch; a body that is not an
- *          envelope is logged and acknowledged.
+ *          envelope is logged and acknowledged; a failed receipt's fault is reported once and an unknown event (a refusal)
+ *          never (STA-3953).
  * Boundary: test only; the real `InboxService` over the memory inbox, the real bus with one listener and a fixed clock,
  *           a stand-in database, and a map container; messages are built as Cloudflare Queues delivers what the broker
  *           event publisher sent (`{ id, body: envelope }`).
@@ -18,6 +19,8 @@ import type { AnyClass, Container } from "@stackra/container";
 import { Logger } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
+import { MemoryErrorReporterDriver } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { EventBus, IntegrationEvent, Listener, type ListenerContext } from "@stackra/events";
 import { describe, expect, it } from "@stackra/testing";
 import { registerSchemas } from "@stackra/validation";
@@ -108,8 +111,8 @@ function batchOf(messages: ReturnType<typeof messageOf>[]): EventMessageBatch {
   };
 }
 
-/** The consumer's world: an inbox with one listener in a map container. */
-function setup() {
+/** The consumer's world: an inbox with one listener in a map container, and `extra` bindings. */
+function setup(extra: readonly (readonly [AnyClass, object])[] = []) {
   const bus = new EventBus(clock);
   const listener = new CountingListener();
   bus.subscribe(NotePublished, listener);
@@ -120,15 +123,12 @@ function setup() {
   const inbox = new InboxService(new MemoryInboxDriver(), bus, database, clock);
   const connect = vi.spyOn(inbox, "connect");
   const logger = new RecordingLogger();
-  const bound = new Map<AnyClass, object>([
-    [InboxService, inbox],
-    [Logger, logger],
-  ]);
+  const bound = new Map<AnyClass, object>([[InboxService, inbox], [Logger, logger], ...extra]);
   const container = {
     has: (type: AnyClass) => bound.has(type),
     get: <T extends object>(type: AnyClass<T>): T => bound.get(type) as T,
   } as unknown as Container;
-  return { listener, logger, container, connect };
+  return { listener, logger, container, connect, inbox };
 }
 
 describe(consumeEventBatch, () => {
@@ -190,5 +190,18 @@ describe(consumeEventBatch, () => {
     await consumeEventBatch(batchOf([poison]), container);
     expect(poison.ack).toHaveBeenCalledOnce();
     expect(logger.errors).toEqual([OUTBOX_LOG_EVENTS.messagePoisoned]);
+  });
+
+  it("reports a fault of a failed receipt once, and an unknown event never (STA-3953)", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const { container, inbox } = setup([[ErrorReporter, reporter]]);
+    const down = new Error("inbox store unreachable");
+    vi.spyOn(inbox, "receive").mockRejectedValueOnce(down);
+    const failed = messageOf({ id: "evt_c", body: envelopeOf("evt_c") });
+    const unknown = messageOf({ id: "evt_u", body: envelopeOf("evt_u", "notes.note.unknown.v1") });
+    await consumeEventBatch(batchOf([failed, unknown]), container);
+    expect(reporter.errors).toEqual([down]);
+    expect(failed.retry).toHaveBeenCalledOnce();
+    expect(unknown.retry).toHaveBeenCalledOnce();
   });
 });

@@ -11,6 +11,7 @@
  * Governing contract: ADR 0295 (decision 10); ADR 0297 (prerender); ADR 0305 (rules 37 to 41).
  */
 import { ContainerProvider } from "@stackra/container/react";
+import { installWindowErrorHandlers } from "@stackra/errors/browser";
 import { I18nConfig } from "@stackra/i18n";
 import { createElement, StrictMode } from "react";
 import type { ComponentType } from "react";
@@ -40,6 +41,8 @@ import { Contexts } from "#react/contexts/contexts";
  */
 export async function hydrateRoute(root: Element, options: HydrateRouteOptions): Promise<void> {
   const { container, reporter, wiring } = await bootApp(options.wiring, { env: browserEnv() });
+  // The page's script errors and unhandled rejections reach the reporter once (ADR 0232 amendment of 2026-12-09).
+  installWindowErrorHandlers(reporter);
   const wanted = options.locale.toLowerCase();
   const locale = container.get(I18nConfig).locales.find((known) => known.toLowerCase() === wanted);
   if (locale === undefined)

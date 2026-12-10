@@ -9,8 +9,8 @@
  *           A job not due yet (`job_not_due`: a delay, a backoff, another delivery's live lease, a row not committed
  *           yet) is retried with the time remaining; a settled one (`job_settled`: done, dead, rescheduled, never
  *           committed) is acknowledged; a body that is not a job is logged and acknowledged so a poison message
- *           cannot loop. Any other throw (the store or the broker failing while the outcome is recorded) is logged
- *           and retried after the job backoff by the message's delivery attempts, so the queue's `max_retries` and
+ *           cannot loop. Any other throw (the store or the broker failing while the outcome is recorded) is logged,
+ *           reported once when it is no refusal (ADR 0232 amendment of 2026-12-09), and retried after the job backoff by the message's delivery attempts, so the queue's `max_retries` and
  *           dead letter queue (Runway settings) bound it. A scoped job with no `CallIsolation` bound is refused
  *           (`JobIsolationMissingError`) before its row is touched: without its tenant it would read no row. The
  *           follow-up transaction of a chain is the bound `Database`'s `requiresNew` one. Structurally a
@@ -24,6 +24,8 @@ import { CallIsolation } from "@stackra/actions/contracts";
 import type { Container } from "@stackra/container";
 import { Clock, Logger } from "@stackra/contracts";
 import { Database } from "@stackra/database";
+import { isRefusal, reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 
 import { QueueDriver } from "#contracts/ports/queue-driver.port";
 import type { QueuedJob } from "#contracts/types/queued-job.type";
@@ -109,6 +111,10 @@ async function consume(
       attempts: message.attempts,
       cause: error,
     });
+    // The delivery's own boundary: a store that failed around the attempt is retried here, so it is reported here,
+    // once; an attempt's own failure was reported by `runClaimedJob` and is skipped by the mark (STA-3953).
+    if (!isRefusal(error) && context.resolver.has(ErrorReporter))
+      reportOnce(context.resolver.get(ErrorReporter), error);
     message.retry({ delaySeconds: deliveryDelay({ attempts: message.attempts }, now) });
   }
 }

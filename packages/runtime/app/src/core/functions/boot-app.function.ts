@@ -5,7 +5,9 @@
  *          reader, `readEnvironment` of @stackra/config: `STACKRA_ENVIRONMENT` from the raw environment, `dev` when
  *          unset; secrets by name from the same source), binds the wiring itself as
  *          `AppWiring`, binds the same secrets as the `SecretStore` port unless the caller overrides it, boots the
- *          container with those instances in place of their classes, and picks the error reporter.
+ *          container with those instances in place of their classes, and picks the error reporter: the bound
+ *          `ErrorReporter`, else the console fallback, which writes whole errors only on a developer machine or in a
+ *          test and a one-line summary anywhere else (ADR 0232 amendment of 2026-12-09).
  * Boundary: boots; it starts nothing (no server, no window, no render). A configuration that breaks its rule or a
  *           required secret that is missing throws `ConfigInvalidError` naming it, and a port with no driver throws
  *           `UnresolvedPortError`, so a bad environment fails boot instead of a later call. A host override is built
@@ -18,7 +20,7 @@
  *                     runway's values are the last layer; amendment 2026-11-26: the environment comes from the runtime
  *                     only); ADR 0263 (decisions 1, 9 and 11); ADR 0173; STA-2844; STA-2798.
  */
-import { buildConfig, readEnvironment } from "@stackra/config";
+import { buildConfig, isDeployedEnvironment, readEnvironment } from "@stackra/config";
 import type { Config } from "@stackra/config";
 import { Container } from "@stackra/container";
 import type { ContainerOptions, Token, Wiring } from "@stackra/container";
@@ -31,6 +33,21 @@ import { AppWiring } from "#core/values/app-wiring.value";
 import type { AppSections } from "#core/types/app-sections.type";
 import type { BootedApp } from "#core/types/booted-app.type";
 import type { BootOptions } from "#core/types/boot-options.type";
+
+/**
+ * Whether the fallback reporter may write whole errors: the running environment is `dev` or `test` and the bundle is
+ * no production build (Vite's `PROD`, `NODE_ENV=production`, React Native's `__DEV__` false). Anything unreadable is
+ * treated as production, so a raw error never reaches a deployed console (ADR 0232 amendment of 2026-12-09).
+ */
+function verboseIn(env: Readonly<Record<string, unknown>>): boolean {
+  try {
+    if (isDeployedEnvironment(readEnvironment(env))) return false;
+  } catch {
+    return false;
+  }
+  if (env["PROD"] === true || env["NODE_ENV"] === "production") return false;
+  return Reflect.get(globalThis, "__DEV__") !== false;
+}
 
 /**
  * Boots the container of `wiring`.
@@ -68,6 +85,6 @@ export async function bootApp(
   const container = await Container.create([wiring], containerOptions);
   const reporter = container.has(ErrorReporter)
     ? container.get(ErrorReporter)
-    : new ConsoleErrorReporterDriver();
+    : new ConsoleErrorReporterDriver({ verbose: verboseIn(env) });
   return { container, reporter, wiring };
 }

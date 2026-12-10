@@ -52,6 +52,8 @@ import { CallIsolation } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import { Duration, Logger } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
+import { reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { Database } from "@stackra/database";
 
 import type { QueueDriver, QueuedJob } from "#contracts/index";
@@ -136,7 +138,8 @@ export class QueueWorkerService extends Service {
 
   /**
    * Works `queue` with `concurrency` loops (one when absent) until `signal` aborts: each reserves the next due job and
-   * runs it, and waits a second when none is due. A store that fails is logged and retried after the same pause. Each
+   * runs it, and waits a second when none is due. A store that fails is logged and retried after the same pause, and
+   * the first failure of a run of failed polls is reported once (ADR 0232 amendment of 2026-12-09). Each
    * pass that reached the store beats the `queue-<queue>` heartbeat when a `HeartbeatService` is bound, and so does a
    * running attempt every `minInterval` until it settles.
    *
@@ -157,13 +160,19 @@ export class QueueWorkerService extends Service {
   /** One worker loop. */
   private async loop(queue: string, signal: AbortSignal): Promise<void> {
     const heartbeat = heartbeatName(`queue-${queue}`);
+    // a run of failed ticks or polls, kept on an object so each iteration reads what the last one wrote
+    const streak = { failing: false };
     while (!signal.aborted) {
       try {
         const run = await this.next(queue, this.clock.now(), heartbeat);
+        streak.failing = false;
         this.beat(heartbeat);
         if (run === undefined) await this.pause(signal);
       } catch (error) {
         this.logger()?.error(QUEUE_LOG_EVENTS.workerFailed, { queue, cause: error });
+        // an outage is one report, not one a poll: the first failure of a run of failed polls (STA-3953)
+        if (!streak.failing) reportOnce(this.reporter(), error);
+        streak.failing = true;
         await this.pause(signal);
       }
     }
@@ -242,6 +251,12 @@ export class QueueWorkerService extends Service {
   private logger(): Logger | undefined {
     const resolver = this.connection?.resolver;
     return resolver?.has(Logger) === true ? resolver.get(Logger) : undefined;
+  }
+
+  /** The bound error reporter, when there is one. */
+  private reporter(): ErrorReporter | undefined {
+    const resolver = this.connection?.resolver;
+    return resolver?.has(ErrorReporter) === true ? resolver.get(ErrorReporter) : undefined;
   }
 
   /**

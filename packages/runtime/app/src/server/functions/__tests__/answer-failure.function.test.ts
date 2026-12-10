@@ -3,7 +3,8 @@
  * Purpose: unit tests of `answerFailure`: a refusal answers its kind's status and envelope and is never reported; any
  *          other thrown value is reported once with the correlation id and answered 500 with the `internal` problem,
  *          which says nothing of the error; a refusal whose envelope cannot be written is reported and answered 500; a
- *          throwing reporter still gets the client its answer.
+ *          throwing reporter still gets the client its answer; an error answered twice is reported once, and a bigint
+ *          detail is answered as its string (STA-3953).
  * Boundary: test only; the memory `ErrorReporter` of @stackra/errors.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0140 (decisions 1 to 3); ADR 0232 (decision 8; amendment of
@@ -21,6 +22,9 @@ class OrderLockedError extends Refusal({ kind: ErrorKind.Conflict }) {}
 class LedgerRefusedError extends Refusal({ kind: ErrorKind.Conflict }) {
   total!: bigint;
 }
+
+/** A refusal whose class name breaks the code rule, so no envelope can be written for it. */
+class LedgerRefusal extends Refusal({ kind: ErrorKind.Conflict }) {}
 
 /** The `internal` problem of the one error table (ADR 0232 amendment of 2026-12-09), with the call's id. */
 const INTERNAL = problemOf({ kind: ErrorKind.Internal }, { correlationId: "req-1" });
@@ -56,11 +60,33 @@ describe(answerFailure, () => {
 
   it("reports and answers 500 for a refusal whose envelope cannot be written", async () => {
     const reporter = new MemoryErrorReporterDriver();
-    const refusal = LedgerRefusedError.create({ total: 1n });
+    const refusal = LedgerRefusal.create();
     const response = answerFailure(refusal, { correlationId: "req-1", reporter });
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual(INTERNAL);
     expect(reporter.errors).toEqual([refusal]);
+  });
+
+  it("answers a bigint detail as its decimal string, unreported (STA-3953)", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const response = answerFailure(LedgerRefusedError.create({ total: 1n }), {
+      correlationId: "req-1",
+      reporter,
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "ledger_refused",
+      details: { total: "1" },
+    });
+    expect(reporter.errors).toEqual([]);
+  });
+
+  it("reports an error once however many boundaries answer it (STA-3953)", () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const crash = new Error("pool exhausted");
+    answerFailure(crash, { correlationId: "req-1", reporter });
+    answerFailure(crash, { correlationId: "req-1", reporter });
+    expect(reporter.errors).toEqual([crash]);
   });
 
   it("answers even when the reporter throws", async () => {

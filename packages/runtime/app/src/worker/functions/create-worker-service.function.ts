@@ -29,7 +29,9 @@
  *           (the ADR 0140 envelope plus `type`, `title`, `status` and `kind`, ADR 0232 amendment of 2026-12-09)
  *           (`answerFailure`: a refusal its status, anything else reported once and 500 `internal`), `queue` reports a
  *           throw and retries every message the handler did not settle, `scheduled` reports a throw and rethrows so the
- *           runtime records the failed firing. A path no route serves is 404 `not_found`; a path served under another
+ *           runtime records the failed firing. Every report goes through `reportOnce`, so an error an inner layer
+ *           reported (the pipeline's transport, a job's attempt, a cron step) is never reported twice (ADR 0232
+ *           amendment of 2026-12-09). A path no route serves is 404 `not_found`; a path served under another
  *           method only is 405 `method_not_allowed` with `Allow`; an `OPTIONS` preflight on a served path is answered
  *           by `answerWorkerCall`. The request guards run once per request: inside `serveGuardedCall` for a routed
  *           call (over the exact body bytes, ADR 0437) and before the upgrade hook for a request with
@@ -64,6 +66,7 @@ import {
   problemOf,
   problemResponse,
   RateLimitedError,
+  reportOnce,
   TransportCode,
 } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
@@ -303,7 +306,7 @@ export function createWorkerService(
       const indicators = [...new Set(container.getAll(HealthIndicator))];
       // The down names reach the reporter only, never the public body (STA-3274), as `createApp` does.
       const readiness = readinessOf(indicators, {
-        onNotReady: (down) => booted.reporter.report(new NotReadyError(down)),
+        onNotReady: (down) => reportOnce(booted.reporter, new NotReadyError(down)),
       });
       const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
       const metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
@@ -414,7 +417,7 @@ export function createWorkerService(
         reporter = isolate.booted.reporter;
         const handler = queueHandlerOf(options.queues, batch.queue);
         if (handler === undefined) {
-          reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
+          reportOnce(reporter, new WorkerHandlerMissingError("queue", batch.queue), {
             correlationId: invocation.correlationId,
           });
           batch.retryAll();
@@ -424,8 +427,9 @@ export function createWorkerService(
           invoke(isolate, (container) => handler(batch, container, invocation)),
         );
       } catch (error) {
-        // Every message the handler did not ack or retry itself is retried; none is lost.
-        reporter.report(error, { correlationId: invocation.correlationId });
+        // Every message the handler did not ack or retry itself is retried; none is lost. A failure the consumer
+        // reported already (a job's attempt, an event's receipt) is not reported again (STA-3953).
+        reportOnce(reporter, error, { correlationId: invocation.correlationId });
         batch.retryAll();
       } finally {
         flushAfter(ctx);
@@ -447,7 +451,7 @@ export function createWorkerService(
         if (handler === undefined) {
           // The firing would fail the same way again: no runtime retry, one report.
           controller.noRetry();
-          reporter.report(new WorkerHandlerMissingError("cron", controller.cron), {
+          reportOnce(reporter, new WorkerHandlerMissingError("cron", controller.cron), {
             correlationId: invocation.correlationId,
           });
           return;
@@ -457,7 +461,9 @@ export function createWorkerService(
           invoke(isolate, (container) => handler(controller, container, invocation)),
         );
       } catch (error) {
-        reporter.report(error, { correlationId: invocation.correlationId });
+        // `dispatchScheduled` reports each failed step itself and throws them marked, so a failed step is reported
+        // once, there; a firing that failed around the steps (boot, the handler itself) is reported here (STA-3953).
+        reportOnce(reporter, error, { correlationId: invocation.correlationId });
         throw error;
       } finally {
         flushAfter(ctx);

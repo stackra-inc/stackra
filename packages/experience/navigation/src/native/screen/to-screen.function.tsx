@@ -6,12 +6,16 @@
  *          reload the page reaches with `useRouteReload`. Loading shows a spinner, a failure the error state with a
  *          retry.
  * Boundary: gen writes the calls in `#stackra/navigation`; a hand-written navigator is banned. The loader runs in the
- *           app's current locale with the container above the navigator.
+ *           app's current locale with the container above the navigator. A load that fails with anything but a refusal
+ *           or a route answer is reported once (`reportOnce`), so the native loader no longer drops it.
  * Runtime: react-native
- * Governing contract: ADR 0165 (React Navigation; expo-router rejected); ADR 0294 (decisions 14 and 16); ADR 0110.
+ * Governing contract: ADR 0165 (React Navigation; expo-router rejected); ADR 0294 (decisions 14 and 16); ADR 0110;
+ *                     ADR 0232 (amendment of 2026-12-09: report once).
  */
 import { useNavigation, type NavigationProp, type ParamListBase } from "@react-navigation/native";
 import { useContainer } from "@stackra/container/react";
+import { isRefusal, reportOnce, reportUnhandled } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { useLocale } from "@stackra/i18n/react";
 import { ErrorState, Spinner } from "@stackra/ui/native";
 import {
@@ -24,6 +28,7 @@ import {
 } from "react";
 import { Linking } from "react-native";
 
+import { isRouteResponse } from "#core/functions/is-route-response.function";
 import type { RouteClass } from "#core/types/route-class.type";
 import type { RouteProps } from "#core/types/route-props.type";
 import { RouteReloadContext } from "#native/route-reload/route-reload-context";
@@ -80,6 +85,13 @@ export function toScreen<R extends RouteClass>(entry: {
         if (outcome.kind === "redirect") followRedirect(navigation, outcome.redirect, openUrl);
         else setState({ status: "ready", ...outcome });
       } catch (error) {
+        // A refusal is the loader's answer; anything else is reported once, to the container's reporter when it
+        // binds one, else to the one the app's boot installed (ADR 0232 amendment of 2026-12-09).
+        const unexpected =
+          !isRefusal(error) && !isRouteResponse(error) && !(error instanceof Response);
+        if (unexpected && container.has(ErrorReporter))
+          reportOnce(container.get(ErrorReporter), error);
+        else if (unexpected) reportUnhandled(error);
         setState({ status: "failed", error });
       } finally {
         setRunning(false);

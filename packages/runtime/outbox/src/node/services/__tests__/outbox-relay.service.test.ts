@@ -4,7 +4,8 @@
  *          part batch inside the batch window; hands a row
  *          change to each bound consumer of its model in the row's scope (or none) and skips an unbound one; retries a
  *          failed delivery after its backoff and dead-letters (and logs) it after the last attempt; does nothing while
- *          another relay holds the lock; refuses to run before `connect`; `work` ticks until aborted. From the change
+ *          another relay holds the lock; refuses to run before `connect`; `work` ticks until aborted; a failed delivery
+ *          is reported once and a run of failed ticks once (STA-3953). From the change
  *          log it hands each bound consumer the changes after its cursor run by run in each run's scope (coalesced to
  *          `consumeMany` when the consumer has it), saves the cursor, keeps the log, backs a failed consumer off from
  *          its kept progress and stalls it (logged) after the last attempt, and skips a stalled cursor. An event with a
@@ -41,6 +42,8 @@ import {
   type ScopeRef,
 } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
+import { MemoryErrorReporterDriver } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { Locks, MemoryLockDriver } from "@stackra/locking";
 import { HeartbeatConfig, HeartbeatService } from "@stackra/queue";
 import { EventBus, IntegrationEvent, Listener, type ListenerContext } from "@stackra/events";
@@ -507,6 +510,36 @@ describe(OutboxRelayService, () => {
     expect(wait).toBeLessThanOrEqual(3_600_000);
     expect(dead).toMatchObject({ id: "evt_B", attempts: 10, deadAt: NOON });
     expect(logger.errors).toEqual(["outbox.message_dead"]);
+  });
+
+  it("reports each failed delivery once, and nothing for one that succeeds (STA-3953)", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const { relay, store, publisher } = relayOf(undefined, 0, [[ErrorReporter, reporter]]);
+    publisher.failing = true;
+    await store.write([eventMessage({ id: "evt_A" }), eventMessage({ id: "evt_B" })]);
+    await relay.relay();
+    expect(reporter.errors).toHaveLength(2);
+    expect(new Set(reporter.errors).size).toBe(2);
+    publisher.failing = false;
+    reporter.clear();
+    await relay.relay();
+    expect(reporter.errors).toEqual([]);
+  });
+
+  it("reports a run of failed ticks once, and again after a tick that succeeded (STA-3953)", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const { relay } = relayOf(undefined, 0, [[ErrorReporter, reporter]]);
+    const controller = new AbortController();
+    const outcomes = ["down", "down", "ok", "down", "stop"];
+    const ticks = relay as unknown as { relay: () => Promise<number>; pause: () => Promise<void> };
+    ticks.pause = () => Promise.resolve();
+    ticks.relay = () => {
+      const next = outcomes.shift();
+      if (next === "stop") controller.abort();
+      return next === "down" ? Promise.reject(new Error("store down")) : Promise.resolve(1);
+    };
+    await relay.work({ signal: controller.signal });
+    expect(reporter.errors).toHaveLength(2);
   });
 
   it("does nothing while another relay holds the lock", async () => {

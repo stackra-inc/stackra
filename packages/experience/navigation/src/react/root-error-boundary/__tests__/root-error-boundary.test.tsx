@@ -1,15 +1,22 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `RootErrorBoundary`: a thrown 404 renders the not-found page with a home link in the mount, a
- *          refusal's kind decides its state (forbidden), an unexpected error renders the error state with a retry, and
+ *          refusal's kind decides its state (forbidden), an unexpected error renders the error state with a retry and
+ *          is reported once to the installed reporter while a route answer and a refusal are not (STA-3953), and
  *          `statusOf` reads each kind of error.
  * Boundary: test only; jsdom with a memory data router whose loaders throw; `@stackra/ui/react` is stubbed with plain
  *           elements so the test reads what the boundary hands it, not HeroUI's rendering.
  * Runtime: node (vitest, jsdom)
- * Governing contract: ADR 0022; ADR 0305 (rule 35); ADR 0324.
+ * Governing contract: ADR 0022; ADR 0305 (rule 35); ADR 0324; ADR 0232 (amendment of 2026-12-09: report once).
  */
 // @vitest-environment jsdom
-import { ErrorKind, Refusal } from "@stackra/errors";
+import {
+  ErrorKind,
+  MemoryErrorReporterDriver,
+  Refusal,
+  reportOnce,
+  setGlobalErrorReporter,
+} from "@stackra/errors";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -72,6 +79,7 @@ function mountThrowing(error: unknown, path = "/x", prefix?: string) {
 afterEach(() => {
   cleanup();
   ROUTE_TABLE.clear();
+  setGlobalErrorReporter(undefined);
 });
 
 describe("RootErrorBoundary", () => {
@@ -90,6 +98,30 @@ describe("RootErrorBoundary", () => {
     expect((await screen.findByTestId("error")).dataset["kind"]).toBe("unexpected");
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.getByRole("link").getAttribute("href")).toBe("/");
+  });
+});
+
+describe("RootErrorBoundary reporting", () => {
+  it("reports an unexpected error once and never a route answer or a refusal", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    setGlobalErrorReporter(reporter);
+    registerRoutes({ landing: LandingRoute });
+    mountThrowing(data({ code: "page_not_found" }, { status: 404 }));
+    await screen.findByTestId("empty");
+    cleanup();
+    mountThrowing(ForbiddenError.create());
+    await screen.findByTestId("error");
+    cleanup();
+    const boom = new Error("boom");
+    mountThrowing(boom);
+    await screen.findByTestId("error");
+    await vi.waitFor(() => expect(reporter.errors).toEqual([boom]));
+    cleanup();
+    const seen = new Error("reported by the route adapter");
+    reportOnce(new MemoryErrorReporterDriver(), seen);
+    mountThrowing(seen);
+    await screen.findByTestId("error");
+    expect(reporter.errors).toEqual([boom]);
   });
 });
 

@@ -120,8 +120,10 @@ import {
   isRefusal,
   RateLimitedError,
   refusalFromStored,
+  reportOnce,
   storedRefusal,
 } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import type { Event } from "@stackra/events";
 import { EventOutbox } from "@stackra/events/contracts";
 import { duration, schemaOf, validate } from "@stackra/validation";
@@ -179,6 +181,7 @@ import type { Query } from "#core/bases/query.base";
 import { ACTION_CALLED_EVENT } from "#core/constants/action-called-event.constant";
 import { ACTION_REGISTRY } from "#core/constants/action-registry.constant";
 import { AFTER_COMMIT_FAILED } from "#core/constants/after-commit-failed.constant";
+import { REFUSAL_AUDIT_FAILED } from "#core/constants/refusal-audit-failed.constant";
 import { APPROVAL_PARK_FAILED } from "#core/constants/approval-park-failed.constant";
 import { ANALYTICS_CONSENT_CATEGORY } from "#core/constants/analytics-consent-category.constant";
 import { ANALYTICS_SKIPPED } from "#core/constants/analytics-skipped.constant";
@@ -1693,8 +1696,33 @@ export class ActionPipeline {
       if (!call.state.audited) await trail?.record(this.auditEntry(call, "ok"));
       return output;
     } catch (error) {
-      if (isRefusal(error)) await trail?.record(this.auditEntry(call, "refused", error.code));
+      if (isRefusal(error)) await this.auditRefusal(trail, call, error.code);
+      // always the call's own refusal or fault: a failed audit write never takes its place
       throw error;
+    }
+  }
+
+  /**
+   * Writes the audit entry of a refused call. A store that fails here must not answer for the refusal (the caller would
+   * read an audit outage instead of why it was refused), so its error is logged and reported once, and the refusal
+   * stands (ADR 0232 amendment of 2026-12-09).
+   */
+  private async auditRefusal(
+    trail: AuditTrail | undefined,
+    call: Call,
+    code: string,
+  ): Promise<void> {
+    try {
+      await trail?.record(this.auditEntry(call, "refused", code));
+    } catch (error) {
+      // shortcut: dropped silently when no Logger is bound; every booted container binds one.
+      this.optional(Logger)?.error(REFUSAL_AUDIT_FAILED, {
+        key: call.descriptor.key,
+        callId: call.descriptor.callId,
+        code,
+        cause: error,
+      });
+      reportOnce(this.optional(ErrorReporter), error, { correlationId: call.descriptor.callId });
     }
   }
 

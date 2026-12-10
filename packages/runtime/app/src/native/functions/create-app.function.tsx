@@ -6,7 +6,9 @@
  *          and every context in graph order (the navigation context renders the generated tree) and hides the splash.
  *          Boot also loads the session for `ctx.session` and `ctx.identity`.
  * Boundary: synchronous, so the entry needs no top-level await (Hermes has none); boot runs once, on the first mount.
- *           A boot failure is reported and thrown from `Root`, to the error screen. `setLocale` loads the new
+ *           A boot failure is reported (to the console: whole in a development build, a summary line in a release) and
+ *           thrown from `Root`, to the error screen. Once booted, `installNativeErrorHandlers` reports every error that
+ *           reaches `ErrorUtils` and every unhandled rejection once (ADR 0232 decision 5). `setLocale` loads the new
  *           catalogues and re-renders; the RTL flip of a locale change applies on the next launch (React Native's
  *           rule).
  * Runtime: react-native
@@ -14,6 +16,8 @@
  */
 import type { ModuleClass } from "@stackra/container";
 import { ContainerProvider } from "@stackra/container/react";
+import { reportOnce } from "@stackra/errors";
+import { installNativeErrorHandlers } from "@stackra/errors/native";
 import { I18nConfig } from "@stackra/i18n";
 import type { Locale } from "@stackra/i18n";
 import { contributeRouteContext } from "@stackra/navigation";
@@ -57,6 +61,8 @@ export function createApp(root: ModuleClass, options: NativeAppOptions): NativeA
         roots: [root],
         env: globalThis.process?.env ?? {},
       });
+      // ErrorUtils and Hermes's rejection tracker report to the app's reporter from here on (ADR 0232 decision 5).
+      installNativeErrorHandlers(booted.reporter);
       // shortcut: loaded once per launch; refresh it on sign-in and sign-out when identity's device flow needs it.
       await loadRouteSession(booted.container);
       contributeRouteContext(routeSessionPart);
@@ -74,7 +80,9 @@ export function createApp(root: ModuleClass, options: NativeAppOptions): NativeA
 
     useEffect(() => {
       start().then(setState, (error: unknown) => {
-        new ConsoleErrorReporterDriver().report(error);
+        // Boot failed, so no reporter was bound: the console, whole only in a development build.
+        const verbose = Reflect.get(globalThis, "__DEV__") === true;
+        reportOnce(new ConsoleErrorReporterDriver({ verbose }), error);
         setState(error instanceof Error ? error : new Error(String(error)));
       });
     }, []);

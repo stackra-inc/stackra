@@ -88,9 +88,11 @@ import {
   IdempotencyKeyReusedError,
   isRefusal,
   LiveReadOnlyError,
+  MemoryErrorReporterDriver,
   RateLimitedError,
   Refusal,
 } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { AnalyticsEvent, DomainEvent, IntegrationEvent } from "@stackra/events";
 import type { RecordedEvent } from "@stackra/events/contracts";
 import { EventOutbox } from "@stackra/events/contracts";
@@ -2389,6 +2391,32 @@ describe("ActionPipeline remainder (STA-765)", () => {
       ),
     ).rejects.toBeInstanceOf(OrdersPausedError);
     expect(log.at(-1)).toBe("audit:refused");
+  });
+
+  it("answers the refusal when its audit write fails, and logs and reports the failure once (STA-3953)", async () => {
+    /** An audit store that is down for refusals. */
+    class DownTrail extends Driver(AuditTrail) {
+      async record(entry: AuditEntry): Promise<void> {
+        if (entry.outcome === "refused") throw new Error("audit store unavailable");
+      }
+    }
+    const reporter = new MemoryErrorReporterDriver();
+    const { pipeline, shop, lines } = setup([
+      [AuditTrail, new DownTrail()],
+      [ErrorReporter, reporter],
+    ]);
+    shop.open = false;
+    await expect(
+      pipeline.execute(
+        CreateOrderAction,
+        { quantity: 1 },
+        { actor: customer, idempotencyKey: "k-audit-down" },
+      ),
+    ).rejects.toBeInstanceOf(OrdersPausedError);
+    expect(lines.errors.map(([event]) => event)).toContain("actions.refusal_audit_failed");
+    expect(reporter.errors).toEqual([
+      expect.objectContaining({ message: "audit store unavailable" }),
+    ]);
   });
 
   it("puts the written effect tags on the descriptor when gen registered none", async () => {

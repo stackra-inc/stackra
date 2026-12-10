@@ -35,6 +35,8 @@ import { CallIsolation } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import { backoffDelay, Duration, Logger } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
+import { reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import type { Locks } from "@stackra/locking";
 import { HeartbeatService, JOB_BACKOFF } from "@stackra/queue";
 
@@ -151,15 +153,21 @@ export class CrossAppRelayService extends Service {
 
   /**
    * Ticks until `signal` aborts, pausing the poll interval after a tick that tried nothing; a tick that fails is logged
-   * and paused after the same way.
+   * and paused after the same way. The first failure of a run of failed ticks is reported once (an outage is one
+   * report, not one a second); a tick that succeeds ends the run (ADR 0232 amendment of 2026-12-09).
    */
   async work(options: { readonly signal: AbortSignal }): Promise<void> {
+    // a run of failed ticks or polls, kept on an object so each iteration reads what the last one wrote
+    const streak = { failing: false };
     while (!options.signal.aborted) {
       try {
-        if ((await this.relay()) === 0)
-          await pauseFor(options.signal, OUTBOX_DEFAULTS.pollInterval);
+        const tried = await this.relay();
+        streak.failing = false;
+        if (tried === 0) await pauseFor(options.signal, OUTBOX_DEFAULTS.pollInterval);
       } catch (error) {
         this.logger()?.error(OUTBOX_LOG_EVENTS.crossAppRelayFailed, { cause: error });
+        if (!streak.failing) reportOnce(this.reporter(), error);
+        streak.failing = true;
         await pauseFor(options.signal, OUTBOX_DEFAULTS.pollInterval);
       }
     }
@@ -258,5 +266,11 @@ export class CrossAppRelayService extends Service {
   private logger(): Logger | undefined {
     const resolver = this.resolver;
     return resolver?.has(Logger) === true ? resolver.get(Logger) : undefined;
+  }
+
+  /** The bound error reporter, when there is one. */
+  private reporter(): ErrorReporter | undefined {
+    const resolver = this.resolver;
+    return resolver?.has(ErrorReporter) === true ? resolver.get(ErrorReporter) : undefined;
   }
 }

@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `bootApp`: each configuration class is built and bound under its base (a host override
  *          answers for both), the wiring is bound as `AppWiring`, the bound `ErrorReporter` is picked over the console
- *          fallback, the environment answers the SecretStore port, given overrides win over the built configuration, an invalid configuration fails boot, a
+ *          fallback (whole errors in dev only, STA-3953), the environment answers the SecretStore port, given overrides win over the built configuration, an invalid configuration fails boot, a
  *          deployed environment refuses the memory action stores (STA-2798), runway's values of the running environment
  *          win over the defaults (ADR 0296) for the environment the one reader names, a misspelt environment or a runway
  *          value for the runtime-only environment fails boot (STA-2844), and the roots option boots only the given
@@ -56,6 +56,12 @@ class GreetingService extends Service {
 
 class GreetingModule extends Module({ exports: [GreetingService] }) {}
 
+/** Whether `bootApp`'s console fallback writes whole errors under `env` (STA-3953). */
+async function verboseUnder(env: Readonly<Record<string, unknown>>): Promise<boolean> {
+  return ((await bootApp({ member: "web" }, { env })).reporter as ConsoleErrorReporterDriver)
+    .verbose;
+}
+
 describe("bootApp", () => {
   it("builds each configuration and binds it under its base and its override", async () => {
     const { container } = await bootApp({
@@ -90,6 +96,14 @@ describe("bootApp", () => {
   it("falls back to the console reporter when no ErrorReporter is bound", async () => {
     const { reporter } = await bootApp({ member: "web" });
     expect(reporter).toBeInstanceOf(ConsoleErrorReporterDriver);
+  });
+
+  it("lets the console fallback write whole errors in dev only, never in a deployed environment (STA-3953)", async () => {
+    expect(await verboseUnder({ STACKRA_ENVIRONMENT: "dev" })).toBe(true);
+    expect(await verboseUnder({ STACKRA_ENVIRONMENT: "production" })).toBe(false);
+    expect(await verboseUnder({ STACKRA_ENVIRONMENT: "staging" })).toBe(false);
+    expect(await verboseUnder({ STACKRA_ENVIRONMENT: "dev", PROD: true })).toBe(false);
+    expect(await verboseUnder({ STACKRA_ENVIRONMENT: "dev", NODE_ENV: "production" })).toBe(false);
   });
 
   it("picks the bound ErrorReporter", async () => {

@@ -6,7 +6,8 @@
  *          Cloudflare Queues' at-least-once delivery runs each event's handlers once. The owner is the verified
  *          producer (`ctx.producer`) only when the publishing relay's stamp names the same service (STA-1792).
  * Boundary: each message is settled alone, one after another, so one failure never fails the batch. A failed receipt
- *           (a listener's store down, an event this release does not know yet) is logged and retried after the job
+ *           (a listener's store down, an event this release does not know yet) is logged, reported once when it is no
+ *           refusal (`ErrorReporter`, when bound; ADR 0232 amendment of 2026-12-09) and retried after the job
  *           backoff by the message's delivery attempts, and dead-lettered by the queue's `max_retries` and dead letter
  *           queue (Runway settings); a receipt that answers `false` (received before, or a newer version than this
  *           release reads, whose producer publishes the older one too) is acknowledged; a body that is not an envelope
@@ -24,6 +25,8 @@
  */
 import type { Container } from "@stackra/container";
 import { backoffDelay, Logger } from "@stackra/contracts";
+import { isRefusal, reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { JOB_BACKOFF } from "@stackra/queue";
 
 import type { EventEnvelope } from "#contracts/types/event-envelope.type";
@@ -59,17 +62,20 @@ export async function consumeEventBatch(
   const inbox = container.get(InboxService);
   inbox.connect(container);
   const logger = container.has(Logger) ? container.get(Logger) : undefined;
-  for (const message of batch.messages) await receive(inbox, logger, batch.queue, message, owner);
+  const reporter = container.has(ErrorReporter) ? container.get(ErrorReporter) : undefined;
+  for (const message of batch.messages)
+    await receive(inbox, { logger, reporter }, batch.queue, message, owner);
 }
 
 /** Receives and settles one message, its producer `owner` when the envelope's stamp agrees; never throws. */
 async function receive(
   inbox: InboxService,
-  logger: Logger | undefined,
+  sinks: { readonly logger: Logger | undefined; readonly reporter: ErrorReporter | undefined },
   queue: string,
   message: Message,
   owner: string | undefined,
 ): Promise<void> {
+  const { logger, reporter } = sinks;
   const parsed = EVENT_MESSAGE_SCHEMA.safeParse(message.body);
   if (!parsed.success) {
     logger?.error(OUTBOX_LOG_EVENTS.messagePoisoned, {
@@ -94,6 +100,9 @@ async function receive(
       attempts: message.attempts,
       cause: error,
     });
+    // The receipt is this boundary's end (retried, never rethrown), so a fault (the inbox's store down) is reported
+    // here, once; a refusal (an event this release does not know yet) is an answer and only logged (STA-3953).
+    if (!isRefusal(error)) reportOnce(reporter, error);
     const wait = backoffDelay(JOB_BACKOFF, Math.max(1, Math.trunc(message.attempts)));
     message.retry({
       delaySeconds: Math.min(MAX_DELAY_SECONDS, Math.max(1, Math.ceil(wait / 1000))),

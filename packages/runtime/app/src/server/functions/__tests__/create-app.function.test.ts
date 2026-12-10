@@ -17,7 +17,8 @@
  *          before the generated boot runs and with the container shut down, even under a host override of
  *          `BearerConfig` that carries a free-string `environment = "dev"`; and they boot under `dev` (STA-2795,
  *          STA-2844). The app carries the bound `ErrorReporter`, else the console reporter, for the adapters'
- *          `answerFailure`.
+ *          `answerFailure`; `run` reports an unexpected rejection once (never a refusal or a gone client), and the process
+ *          handlers are installed while the app runs and removed by `close` (STA-3953).
  * Boundary: test only; boots real containers; `process.exit` is mocked and signals are emitted as events; the
  *           deadline tests fake only `setTimeout` and `clearTimeout`.
  * Runtime: node (vitest)
@@ -840,6 +841,62 @@ describe("createApp (server)", () => {
       const boom = new Error("boom");
       await expect(app.handlers.shed(new Request("https://api.example/"), boom)).rejects.toBe(boom);
       await app.close();
+    });
+  });
+
+  describe("report once (STA-3953)", () => {
+    /** Keeps what the app reports. */
+    class OnceErrorReporterDriver extends Driver(ErrorReporter) {
+      static readonly errors: unknown[] = [];
+
+      report(error: unknown): void {
+        OnceErrorReporterDriver.errors.push(error);
+      }
+    }
+
+    const once: Wiring = {
+      ...wiring,
+      drivers: [
+        {
+          port: ErrorReporter,
+          candidates: { memory: () => Promise.resolve(OnceErrorReporterDriver) },
+        },
+      ],
+    };
+
+    afterEach(() => {
+      OnceErrorReporterDriver.errors.length = 0;
+    });
+
+    it("reports a run's unexpected rejection once, a refusal or a gone client never", async () => {
+      const app = await createApp(OrdersModule, { wiring: once });
+      const boom = new Error("cron step failed");
+      await expect(app.handlers.run(() => Promise.reject(boom), { shed: false })).rejects.toBe(
+        boom,
+      );
+      await expect(app.handlers.run(() => Promise.reject(boom))).rejects.toBe(boom);
+      await expect(
+        app.handlers.run(() => Promise.reject(AppDrainingError.create())),
+      ).rejects.toSatisfy((error: unknown) => isRefusal(error));
+      const controller = new AbortController();
+      controller.abort(new Error("client went away"));
+      await expect(
+        app.handlers.run(() => Promise.reject(new Error("aborted")), { signal: controller.signal }),
+      ).rejects.toThrow();
+      expect(OnceErrorReporterDriver.errors).toEqual([boom]);
+      await app.close();
+    });
+
+    it("installs the process handlers while it runs and removes them on close", async () => {
+      const before = process.listeners("unhandledRejection");
+      const app = await createApp(OrdersModule, { wiring: once });
+      const listener = process.listeners("unhandledRejection").at(-1) as (reason: unknown) => void;
+      expect(before).not.toContain(listener);
+      const forgotten = new Error("forgotten promise");
+      listener(forgotten);
+      expect(OnceErrorReporterDriver.errors).toEqual([forgotten]);
+      await app.close();
+      expect(process.listeners("unhandledRejection")).not.toContain(listener);
     });
   });
 });

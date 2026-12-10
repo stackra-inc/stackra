@@ -7,13 +7,16 @@
  *          desktop shell (`app:` origin). The session is loaded once at boot for `ctx.session` and `ctx.identity`.
  * Boundary: the contexts of the config classes are mounted by the route tree's root (the web `root.tsx`, the router
  *           root `toRoot` writes), which holds the locale and its catalogues, the same on the server and here. Every
- *           render error React catches or misses goes to the reporter once.
+ *           render error React catches or misses goes to the reporter once, and so does every script error and
+ *           unhandled rejection of the page (`installWindowErrorHandlers`, installed once boot succeeded; ADR 0232
+ *           amendment of 2026-12-09).
  * Runtime: browser
  * Governing contract: ADR 0295 (decisions 7, 8 and 10); ADR 0165 (React Router 7); ADR 0249 (web, PWA and Electron);
- *                     ADR 0457 (session on RouteServices).
+ *                     ADR 0457 (session on RouteServices); ADR 0232 (amendment of 2026-12-09: report once).
  */
 import type { Wiring } from "@stackra/container";
 import { ContainerProvider } from "@stackra/container/react";
+import { installWindowErrorHandlers } from "@stackra/errors/browser";
 import { NonceProvider } from "@stackra/csp/react";
 import { contributeRouteContext } from "@stackra/navigation";
 import { StrictMode, startTransition } from "react";
@@ -56,6 +59,8 @@ export async function createApp(
   // A wiring always names its member; the options object never does.
   const options: BrowserAppOptions = "member" in input ? { wiring: input } : input;
   const { container, reporter } = await bootApp(options.wiring, { env: browserEnv() });
+  // The page's script errors and unhandled rejections, and the root boundary's `reportUnhandled`, reach the reporter.
+  installWindowErrorHandlers(reporter);
   // shortcut: loaded once per page load; the web's sign-in and sign-out leave the page, a device flow re-boots.
   await loadRouteSession(container);
   contributeRouteContext(routeSessionPart);

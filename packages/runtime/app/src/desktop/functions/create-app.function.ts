@@ -16,7 +16,7 @@
 import { buildConfig } from "@stackra/config";
 import type { AnyClass } from "@stackra/container";
 import { CspConfig, contentSecurityPolicy, cspHeaderName } from "@stackra/csp";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, reportOnce } from "@stackra/errors";
 import { app, autoUpdater, BrowserWindow, ipcMain, net, protocol, session, shell } from "electron";
 import { fileURLToPath } from "node:url";
 
@@ -83,7 +83,7 @@ export async function createApp(options: DesktopAppOptions): Promise<DesktopApp>
         try {
           return await (container.forRequest().get(type) as BridgeInstance).handle(input);
         } catch (error) {
-          if (!isRefusal(error)) reporter.report(error);
+          if (!isRefusal(error)) reportOnce(reporter, error);
           throw error;
         }
       });
@@ -109,7 +109,7 @@ export async function createApp(options: DesktopAppOptions): Promise<DesktopApp>
         if (process.platform !== "darwin") app.quit();
       });
       app.on("will-quit", () => {
-        void container.close().catch((error: unknown) => reporter.report(error));
+        void container.close().catch((error: unknown) => reportOnce(reporter, error));
       });
 
       const window = new BrowserWindow({
@@ -132,7 +132,7 @@ export async function createApp(options: DesktopAppOptions): Promise<DesktopApp>
       await window.loadURL(dev?.url ?? "app://bundle/");
 
       if (app.isPackaged && options.updateFeed !== null) {
-        autoUpdater.on("error", (error) => reporter.report(error));
+        autoUpdater.on("error", (error) => reportOnce(reporter, error));
         autoUpdater.setFeedURL({ url: options.updateFeed });
         autoUpdater.checkForUpdates();
       }

@@ -12,17 +12,22 @@
  *           CronJob does. Stored schedules stay in the `postgres` schedule store (Cron Triggers cannot be created at
  *           run time, so a schedule is never a trigger). An expression missing from the plan, or a task the entry
  *           binds no handler for, is reported (`ErrorReporter`, when bound) and skipped, never thrown, so a stray
- *           trigger cannot fail every minute. A step that throws does not stop the steps after it; once every step
- *           ran, its error is thrown (an `AggregateError` for more than one) so the runtime records a failed firing.
+ *           trigger cannot fail every minute. A step that throws is reported once, here, with its own error (never as
+ *           one untyped aggregate), and does not stop the steps after it; once every step ran, its error is thrown (an
+ *           `AggregateError` for more than one) so the runtime records a failed firing, and `createWorkerService`'s
+ *           `scheduled` skips it as already reported (ADR 0232 amendment of 2026-12-09: the Workers cron double
+ *           report). With no `ErrorReporter` bound nothing is marked, so the runtime layer reports instead.
  *           Each firing logs one `scheduler.cron_dispatched` line and records the `scheduler.cron.*` metrics when a
  *           `Logger` and `Metrics` are bound; neither carries a schedule's input. The scheduler names no task's
  *           package: the outbox and the workflow engine depend on this one, so the entry binds them. Structurally a
  *           `WorkerCronHandler` once bound to its plan and tasks.
  * Runtime: worker
- * Governing contract: ADR 0542 (decision 4); ADR 0148 (decisions 4 and 5: the scheduler); ADR 0140 (reports).
+ * Governing contract: ADR 0542 (decision 4); ADR 0148 (decisions 4 and 5: the scheduler); ADR 0140 (reports); ADR
+ *                     0232 (amendment of 2026-12-09: report once).
  */
 import type { AnyClass, Container } from "@stackra/container";
 import { Logger, Metrics } from "@stackra/contracts";
+import { reportOnce } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 
 import { SchedulerService } from "#core/services/scheduler.service";
@@ -96,7 +101,7 @@ export async function dispatchScheduled(
   // `Object.hasOwn`, so an expression such as `constructor` never reads the prototype.
   const run = Object.hasOwn(plan, cron) ? plan[cron] : undefined;
   if (run === undefined) {
-    reporter?.report(CronTriggerUnplannedError.create({ cron }));
+    reportOnce(reporter, CronTriggerUnplannedError.create({ cron }));
     logger?.warn(UNPLANNED, { cron });
     metrics?.counter(FIRINGS_METRIC, 1, { cron, outcome: "unplanned" });
     return;
@@ -106,12 +111,16 @@ export async function dispatchScheduled(
   const failures: unknown[] = [];
   // Filled by the steps; an object, so what a step's closure writes is read back here.
   const tally: { pushed: number; ticked: boolean | undefined } = { pushed: 0, ticked: undefined };
-  /** Runs one step; a throw is logged and kept, so the steps after it still run. */
+  /**
+   * Runs one step; a throw is reported once (the step is the boundary that carries on past it), logged and kept, so
+   * the steps after it still run and the runtime layer that sees the rethrow skips the marked error.
+   */
   const step = async (name: string, work: () => Promise<void>): Promise<void> => {
     try {
       await work();
     } catch (error) {
       failures.push(error);
+      reportOnce(reporter, error);
       logger?.error(STEP_FAILED, { cron, step: name, cause: error });
     }
   };
@@ -131,7 +140,7 @@ export async function dispatchScheduled(
   for (const name of run.tasks ?? []) {
     const task = Object.hasOwn(tasks, name) ? tasks[name] : undefined;
     if (task === undefined) {
-      reporter?.report(CronTriggerTaskMissingError.create({ cron, task: name }));
+      reportOnce(reporter, CronTriggerTaskMissingError.create({ cron, task: name }));
       continue;
     }
     // oxlint-disable-next-line no-await-in-loop -- tasks run in the plan's order, after the scheduler's work

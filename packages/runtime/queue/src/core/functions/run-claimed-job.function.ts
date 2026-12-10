@@ -14,7 +14,8 @@
  *           job at once; any other error, a timeout included, is retried while attempts remain. A store that cannot
  *           record an attempt's outcome (the remove, the retry, the release, the dead letter) fails the drain or the
  *           delivery and the job stays reserved until its lease lapses; it is never counted as the job's own failure
- *           (ADR 0182 decision 4). A job whose key this process does not know is dead-lettered at once. Every attempt carries an Idempotency-Key (the queued
+ *           (ADR 0182 decision 4). An attempt that fails with anything but a refusal is reported once
+ *           (`ErrorReporter`, when bound; ADR 0232 amendment of 2026-12-09). A job whose key this process does not know is dead-lettered at once. Every attempt carries an Idempotency-Key (the queued
  *           call's, else one derived from the job when a store is bound), so an attempt that ran but was not recorded
  *           replays instead of running twice. The timeout aborts the attempt's signal; code that ignores the signal
  *           keeps running unobserved. A throttle counts in the bound `RateLimitStore` (bucket `queue.throttle:<key>`);
@@ -39,7 +40,8 @@ import {
 import type { AnyClass } from "@stackra/container";
 import { actingScopeId, backoffDelay, Duration, Logger } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 
 import type { JobClaim } from "#contracts/types/job-claim.type";
 import type { JobError } from "#contracts/types/job-error.type";
@@ -248,7 +250,11 @@ async function attempt(
   }
 }
 
-/** Records a failed attempt: a retry while attempts remain, else the dead letter or the drop. */
+/**
+ * Records a failed attempt: a retry while attempts remain, else the dead letter or the drop. An attempt that failed
+ * with anything but a refusal is reported once here, the job's boundary (the attempt's error ends its journey: it is
+ * recorded, not rethrown), so each failed attempt is one report and the consumer around it adds none (STA-3953).
+ */
 async function failed(
   context: JobRunnerContext,
   type: AnyClass<Action>,
@@ -259,6 +265,7 @@ async function failed(
   inOwner: InOwner,
 ): Promise<JobRun> {
   const { driver } = context;
+  if (!isRefusal(error)) reportOnce(reporterOf(context), error);
   const failure = failureOf(error);
   const retryable = !isRefusal(error) || error.retryable;
   if (retryable && job.attempts <= plan.retries) {
@@ -353,4 +360,9 @@ function failureOf(error: unknown): JobError {
 /** The bound logger, when there is one. */
 function loggerOf(context: JobRunnerContext): Logger | undefined {
   return context.resolver.has(Logger) ? context.resolver.get(Logger) : undefined;
+}
+
+/** The bound `ErrorReporter`, if any. */
+function reporterOf(context: JobRunnerContext): ErrorReporter | undefined {
+  return context.resolver.has(ErrorReporter) ? context.resolver.get(ErrorReporter) : undefined;
 }

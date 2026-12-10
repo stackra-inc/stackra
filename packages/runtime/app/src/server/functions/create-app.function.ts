@@ -49,7 +49,8 @@ import { buildConfig, ENVIRONMENT_VARIABLE } from "@stackra/config";
 import type { AnyClass, ModuleClass } from "@stackra/container";
 import { Bulkhead, HealthIndicator, Metrics, Tracer } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
-import { isRefusal, problemOf, problemResponse } from "@stackra/errors";
+import { isRefusal, problemOf, problemResponse, reportOnce } from "@stackra/errors";
+import { installProcessErrorHandlers } from "@stackra/errors/node";
 
 import { BearerConfig } from "#config/bearer.config";
 import { CorsConfig } from "#config/cors.config";
@@ -170,14 +171,22 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
                 release();
               }
             });
+      // The run's own reporting point (ADR 0232 amendment of 2026-12-09): a cron run, a topic subscription or any
+      // other caller with no answer of its own leaves an unexpected rejection here, so it is reported once before
+      // Encore records it. A refusal is an answer, and a client that went away is no fault; an error the HTTP
+      // adapter or the typed bridge reported already is skipped by the mark.
+      const reported = result.catch((error: unknown) => {
+        if (!isRefusal(error) && runOptions?.signal?.aborted !== true) reportOnce(reporter, error);
+        throw error;
+      });
       // A settled marker, so drain waits for the call without seeing its rejection.
-      const settled = result.then(
+      const settled = reported.then(
         () => undefined,
         () => undefined,
       );
       inFlight.add(settled);
       void settled.then(() => inFlight.delete(settled));
-      return result;
+      return reported;
     },
     guard(request, scoped) {
       return checkRequestGuards(request, scoped, carriers.get(scoped));
@@ -197,6 +206,10 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
     },
   };
 
+  // ADR 0232 decision 6: an uncaught exception is reported, flushed and exits 1; an unhandled rejection is reported
+  // and the service keeps serving. Installed once boot succeeded, removed by `close()`.
+  const uninstallHandlers = installProcessErrorHandlers(reporter);
+
   const drain = (): Promise<void> =>
     (draining ??= (async () => {
       if (inFlight.size === 0) return;
@@ -208,7 +221,7 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
         // `run` refuses new calls once `draining` is set, so the set only shrinks while this waits.
         while (inFlight.size > 0)
           if ((await Promise.race([Promise.all(inFlight), deadline])) === DEADLINE) {
-            reporter.report(new DrainTimeoutError(inFlight.size, drainTimeoutSeconds));
+            reportOnce(reporter, new DrainTimeoutError(inFlight.size, drainTimeoutSeconds));
             return;
           }
       } finally {
@@ -220,7 +233,7 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
     close().then(
       () => process.exit(0),
       (error: unknown) => {
-        reporter.report(error);
+        reportOnce(reporter, error);
         process.exit(1);
       },
     );
@@ -232,6 +245,7 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
       await drain();
       shutdown.abort();
       await container.close();
+      uninstallHandlers();
     })());
 
   for (const signal of STOP_SIGNALS) process.once(signal, onSignal);
@@ -244,7 +258,7 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
 
   // One shared, cached readiness round for the public /readyz; the down names reach the reporter, never the body.
   const readiness = readinessOf(indicators, {
-    onNotReady: (down) => reporter.report(new NotReadyError(down)),
+    onNotReady: (down) => reportOnce(reporter, new NotReadyError(down)),
   });
 
   return {

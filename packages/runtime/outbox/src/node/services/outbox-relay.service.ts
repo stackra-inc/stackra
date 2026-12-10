@@ -56,7 +56,8 @@ import type { AnyClass } from "@stackra/container";
 import { ActorKind, backoffDelay, Logger } from "@stackra/contracts";
 import type { Actor, Clock, ScopeRef } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, reportOnce } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import type { Locks } from "@stackra/locking";
 import { HeartbeatService, JOB_BACKOFF } from "@stackra/queue";
 
@@ -264,17 +265,25 @@ export class OutboxRelayService extends Service {
 
   /**
    * Ticks until `signal` aborts, pausing a second after a tick that handled nothing; a tick that fails is logged and
-   * paused after the same way.
+   * paused after the same way, and the first failure of a run of failed ticks is reported once (ADR 0232 amendment of
+   * 2026-12-09); a tick that succeeds ends the run.
    *
    * @throws Error before `connect`.
    */
   async work(options: { readonly signal: AbortSignal }): Promise<void> {
     this.connected();
+    // a run of failed ticks or polls, kept on an object so each iteration reads what the last one wrote
+    const streak = { failing: false };
     while (!options.signal.aborted) {
       try {
-        if ((await this.relay()) === 0) await this.pause(options.signal);
+        const handled = await this.relay();
+        streak.failing = false;
+        if (handled === 0) await this.pause(options.signal);
       } catch (error) {
         this.logger()?.error(OUTBOX_LOG_EVENTS.relayFailed, { cause: error });
+        // an outage is one report, not one a tick: the first failure of a run of failed ticks (STA-3953)
+        if (!streak.failing) reportOnce(this.reporter(), error);
+        streak.failing = true;
         await this.pause(options.signal);
       }
     }
@@ -350,7 +359,9 @@ export class OutboxRelayService extends Service {
   }
 
   /**
-   * Records a failed delivery of `message`: one more attempt and its retry time, or, at the last, its dead letter.
+   * Records a failed delivery of `message`: one more attempt and its retry time, or, at the last, its dead letter. The
+   * delivery is the boundary its error ends at (recorded, never rethrown), so a fault is reported here, once; a
+   * refusal is an answer and is only recorded (ADR 0232 amendment of 2026-12-09).
    *
    * @throws a store's error, which fails the tick with nothing recorded.
    */
@@ -360,6 +371,7 @@ export class OutboxRelayService extends Service {
     error: unknown,
     inOwner: <T>(work: () => Promise<T>) => Promise<T>,
   ): Promise<void> {
+    if (!isRefusal(error)) reportOnce(this.reporter(), error);
     const failure = this.failureOf(error);
     const attempt = message.attempts + 1;
     if (attempt < OUTBOX_DEFAULTS.attempts) {
@@ -542,6 +554,12 @@ export class OutboxRelayService extends Service {
   private logger(): Logger | undefined {
     const resolver = this.resolver;
     return resolver?.has(Logger) === true ? resolver.get(Logger) : undefined;
+  }
+
+  /** The bound error reporter, when there is one. */
+  private reporter(): ErrorReporter | undefined {
+    const resolver = this.resolver;
+    return resolver?.has(ErrorReporter) === true ? resolver.get(ErrorReporter) : undefined;
   }
 
   /**

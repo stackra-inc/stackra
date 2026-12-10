@@ -110,7 +110,15 @@ registerRootComponent(app.Root);
 bindings, `import.meta.env`), resolves `@Secret` fields by name from the same source, and binds each instance under
 its base class, so a package that injects its base gets the host's override. A value that breaks its rule fails boot
 with `ConfigInvalidError` naming it; a port with no driver fails with `UnresolvedPortError`. The reporter is the bound
-`ErrorReporter`, or the console when none is bound.
+`ErrorReporter`, or the console when none is bound: the whole error in `dev` and `test`, and anywhere else one
+`errors.unreported` line with the name, code and correlation id, never the message or stack.
+
+Every boundary reports an unexpected error exactly once, through `reportOnce` of `@stackra/errors` (ADR 0232
+amendment of 2026-12-09): `answerFailure` and the typed bridge for HTTP, `handlers.run` for a run with no answer of its
+own (an Encore cron job, a topic subscription), the Workers `queue` and `scheduled` for what a handler threw, and the
+bundle's router; an error an inner layer reported is skipped. Boot installs the process and global handlers: the
+server `createApp` installs `installProcessErrorHandlers` (removed by `close()`), the browser `createApp` and
+`hydrateRoute` install `installWindowErrorHandlers`, and the native `createApp` installs `installNativeErrorHandlers`.
 
 The server `createApp` builds the configuration with `STACKRA_ENVIRONMENT` set to the running environment from the one
 reader (`readEnvironment` of `@stackra/config`), given what the platform reported. A service's generated

@@ -6,7 +6,7 @@
  *          duplicate or early delivery is retried with the time remaining; a settled one is acknowledged; a body that
  *          is not a job is logged and acknowledged; a scoped job with no isolation bound, and a store or broker failing
  *          while the outcome is recorded, are logged and retried after the job backoff, one message never failing the
- *          batch.
+ *          batch; a crashed attempt and a failed delivery are reported once each, a refusal never (STA-3953).
  * Boundary: test only; a map resolver with an allowing `AccessControl`, the `cloudflare_queues` driver over a stand-in
  *           database and a recording broker, a manual clock, and messages built from what the broker recorded, as
  *           Cloudflare Queues would deliver them.
@@ -28,7 +28,8 @@ import {
   type PublicId,
 } from "@stackra/contracts";
 import { Database } from "@stackra/database";
-import { ErrorKind, Refusal } from "@stackra/errors";
+import { ErrorKind, MemoryErrorReporterDriver, Refusal } from "@stackra/errors";
+import { ErrorReporter } from "@stackra/errors/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
@@ -86,8 +87,9 @@ class IndexNoteAction extends Action({
 }) {
   readonly indexed: string[] = [];
 
-  async handle(input: { noteId: string; down?: boolean }): Promise<void> {
+  async handle(input: { noteId: string; down?: boolean; crash?: boolean }): Promise<void> {
     if (input.down === true) throw ProviderDownError.create();
+    if (input.crash === true) throw new Error("search index unreachable");
     this.indexed.push(input.noteId);
   }
 }
@@ -312,5 +314,26 @@ describe(consumeJobBatch, () => {
     expect(failing.retry).toHaveBeenCalledOnce();
     expect(index.indexed).toEqual(["not_2"]);
     expect(fine.ack).toHaveBeenCalledOnce();
+  });
+
+  it("reports a crashed attempt and a failed delivery once each, and a refusal never (STA-3953)", async () => {
+    const reporter = new MemoryErrorReporterDriver();
+    const { queue, broker, container } = setup([[ErrorReporter, reporter]]);
+    await queue.push(IndexNoteAction, { noteId: "not_1", crash: true });
+    await queue.push(IndexNoteAction, { noteId: "not_2", down: true });
+    await consumeJobBatch(
+      batchOf([messageOf(broker.sentAt(0)), messageOf(broker.sentAt(1))]),
+      container,
+    );
+    expect(reporter.errors).toEqual([
+      expect.objectContaining({ message: "search index unreachable" }),
+    ]);
+    reporter.clear();
+    // a refused attempt whose retry cannot be published: the broker's error, reported once by the delivery
+    await queue.push(IndexNoteAction, { noteId: "not_3", down: true });
+    const stuck = messageOf(broker.sentAt(broker.sent.length - 1));
+    broker.fail = true;
+    await consumeJobBatch(batchOf([stuck]), container);
+    expect(reporter.errors).toEqual([expect.objectContaining({ message: "broker down" })]);
   });
 });
