@@ -550,8 +550,8 @@ describe("renderWebCss, the coarse pointer", () => {
  * that commit's until STA-3880. The web one was also the `@stackra/tokens@0.33.1` release's (`84d53fc1…`, tag
  * `@stackra/tokens@0.33.1`, commit 79f0ba8e6) until STA-3768 added, on purpose, the two rules that write a checked
  * checkbox's fill in plain selectors. Both were re-pinned at core `50caeb101e` (STA-3880), which renamed, on purpose,
- * the `tamo-*` tokens to `assistant-*` (`mark-eyes` became `mark-glyph`) and gave them the neutral colours on the
- * accent's hue; nothing else in either file changed (STA-4029).
+ * the old product-named AI tokens to `assistant-*` (`mark-eyes` became `mark-glyph`) and gave them the neutral
+ * colours on the accent's hue; nothing else in either file changed (STA-4029).
  */
 const STACKRA_SHA256 = {
   "web.css": "8af785d12bd24538c388b3996e1fcfd647b9eb4f87a3f718635ac59e91e647db",
