@@ -19,8 +19,9 @@ export const schedulerSchedules = api({ expose: false }, async (): Promise<void>
     async (container) => {
       await container.get(SchedulerService).tick(undefined, { crons: false });
     },
-    // Never shed: Encore does not retry a failed CronJob invocation, so a run turned away would be lost.
-    { shed: false },
+    // Never shed: Encore does not retry a failed CronJob invocation, so a run turned away would be lost. The
+    // firing runs under a fresh run id in its root span, which the jobs it pushes carry on.
+    { shed: false, firing: { name: "channels-scheduler-schedules" } },
   );
 });
 

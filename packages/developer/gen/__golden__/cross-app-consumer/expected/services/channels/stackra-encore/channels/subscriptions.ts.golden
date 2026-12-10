@@ -18,14 +18,20 @@ import type { BrokerMessage } from "./broker-message";
 import { app } from "../../.stackra/entry/server";
 import { eventCatalogueItemPublishedV1 } from "../../../catalogue/stackra-encore/catalogue/events";
 
-/** Hands one delivered envelope to this service's inbox; the topic's owner is its producer when the relay's stamp agrees. */
-function receive(message: BrokerMessage, owner: string): Promise<void> {
-  return app.handlers.run(async (container) => {
-    await container.get(InboxService).receiveFromTopic(message.body as EventEnvelope, owner);
-  });
+/**
+ * Hands one delivered envelope to this service's inbox; the topic's owner is its producer when the relay's stamp
+ * agrees. The run continues the envelope's trace as a consumer span of `topic`, under its correlation id.
+ */
+function receive(message: BrokerMessage, owner: string, topic: string): Promise<void> {
+  return app.handlers.run(
+    async (container) => {
+      await container.get(InboxService).receiveFromTopic(message.body as EventEnvelope, owner);
+    },
+    { consume: { destination: topic, message } },
+  );
 }
 
 /** Delivers `catalogue.item.published.v1` to this service's typed listeners. */
 export const eventCatalogueItemPublishedV1Subscription = new Subscription(eventCatalogueItemPublishedV1, "channels-catalogue-item-published-v1", {
-  handler: (message) => receive(message, "catalogue"),
+  handler: (message) => receive(message, "catalogue", "catalogue.item.published.v1"),
 });
