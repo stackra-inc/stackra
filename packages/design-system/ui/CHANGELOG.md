@@ -1,5 +1,18 @@
 # @stackra/ui
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/icons@0.37.1
+  - @stackra/tokens@0.37.1
+  - @stackra/shortcuts@0.37.1
+  - @stackra/config@0.37.1
+  - @stackra/container@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/i18n@0.37.1
+  - @stackra/validation@0.37.1
+
 ## 0.37.0
 
 ### Minor Changes

@@ -1,5 +1,25 @@
 # @stackra/app
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/actions@0.37.1
+  - @stackra/clients@0.37.1
+  - @stackra/database@0.37.1
+  - @stackra/navigation@0.37.1
+  - @stackra/config@0.37.1
+  - @stackra/container@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/errors@0.37.1
+  - @stackra/i18n@0.37.1
+  - @stackra/validation@0.37.1
+  - @stackra/cache@0.37.1
+  - @stackra/csp@0.37.1
+  - @stackra/identity@0.37.1
+  - @stackra/scope@0.37.1
+  - @stackra/settings@0.37.1
+
 ## 0.37.0
 
 ### Minor Changes

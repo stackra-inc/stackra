@@ -1,6 +1,6 @@
 {
   "name": "@stackra/console",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": false,
   "description": "The Stackra command framework: the Command kind with @Argument and @Option fields, the kernel, themed terminal output, prompts, the testing harness and createConsole",
   "keywords": [

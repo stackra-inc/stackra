@@ -1,5 +1,13 @@
 # @stackra/brand-kit
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/tokens@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/support@0.37.1
+
 ## 0.37.0
 
 ### Patch Changes

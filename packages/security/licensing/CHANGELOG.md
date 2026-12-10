@@ -1,5 +1,17 @@
 # @stackra/licensing
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/config@0.37.1
+  - @stackra/container@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/errors@0.37.1
+  - @stackra/support@0.37.1
+  - @stackra/transport@0.37.1
+  - @stackra/validation@0.37.1
+
 ## 0.37.0
 
 ### Patch Changes

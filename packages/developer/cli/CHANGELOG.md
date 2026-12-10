@@ -1,5 +1,21 @@
 # @stackra/cli
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/agents@0.37.1
+  - @stackra/console@0.37.1
+  - @stackra/gen@0.37.1
+  - @stackra/mcp@0.37.1
+  - @stackra/repo-checks@0.37.1
+  - @stackra/runway@0.37.1
+  - @stackra/skills@0.37.1
+  - @stackra/config@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/support@0.37.1
+  - @stackra/validation@0.37.1
+
 ## 0.37.0
 
 ### Minor Changes
