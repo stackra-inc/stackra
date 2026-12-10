@@ -1,0 +1,122 @@
+---
+title: "Take a product live with one command"
+description: "stackra runway up takes a product from nothing to live: vault, secrets, DNS plan, host services, identity, data, resources, principals, secret sync, deploy and smoke, resumable."
+---
+
+{/* Stackra file contract. Purpose: the reference page of `stackra runway up` (STA-3856, owner ruling 2026-12-09 "runway run should handle all e2e"): the stages in order, which are wired and which are placeholders, the flags, the resume file, the DNS stop, the production confirmation, the summary and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayUpCommand, runRunwayUp and runwayUpStages, and the CLI's runwayUpOverrides (the deploy stage). Runtime: docs. Governing contract: STA-3856, ADR 0544 (decision 8), ADR 0542 (amendment of 2026-12-09), ADR 0525, STA-3586. */}
+
+One command takes a product from nothing to live. Run it again at any time: every stage is idempotent.
+
+```bash
+stackra runway up <environment> --product <key> [options]
+```
+
+| Argument or option   | Kind     | Meaning                                                                             |
+| -------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `environment`        | argument | The environment, such as `staging` or `production`.                                 |
+| `--product`          | option   | The product key. It must be the root `runway.yaml`'s `project`.                     |
+| `--names`, `--plan`  | option   | List what each stage would create, names only. Change nothing and write no state.   |
+| `--from <stage>`     | option   | Start at this stage, whatever the last run left.                                    |
+| `--only <stage>`     | option   | Run this one stage only.                                                            |
+| `--dns-applied`      | option   | The owner has applied the DNS records the DNS stage printed.                        |
+| `--confirm <word>`   | option   | Production only. The owner types `<product>-production`.                            |
+| `--skip-unavailable` | option   | Record a stage this version does not have yet and go on, instead of stopping there. |
+
+## The stages
+
+The stages run in this order. Each one is planned, applied, then verified.
+
+| #   | Stage          | What it does                                                                                  | Status in this version |
+| --- | -------------- | --------------------------------------------------------------------------------------------- | ---------------------- |
+| 1   | `runner`       | Proves the runner may apply: a proved GitHub job or the build box.                            | Placeholder (G6)       |
+| 2   | `vault`        | Creates the product's vault project, environments and `/runtime/<member>` folders.            | Placeholder (G4)       |
+| 3   | `secrets`      | Generates missing secret values and copies platform-shared names.                             | Placeholder (G3)       |
+| 4   | `dns`          | Plans the DNS records and stops for the owner. See [DNS](#dns).                               | Wired                  |
+| 5   | `compose`      | Deploys host services such as ZITADEL to a named host, behind its tunnel.                     | Placeholder (G1)       |
+| 6   | `identity`     | Creates the identity provider's org, project, apps and machine users.                         | Placeholder (G2)       |
+| 7   | `data`         | Creates databases, roles and Hyperdrive ([`runway data`](/runway/data)).                      | Wired                  |
+| 8   | `resources`    | Creates Cloudflare queues, R2 buckets and KV namespaces.                                      | Placeholder (G5)       |
+| 9   | `principals`   | Creates service principals and writes their keys ([`runway principals`](/runway/principals)). | Wired                  |
+| 10  | `secrets-sync` | Syncs the vault's names into the Workers ([`runway secrets sync`](/runway/secrets-sync)).     | Wired                  |
+| 11  | `deploy`       | Ships the API gateway and the private service Workers (`stackra deploy`).                     | Wired                  |
+| 12  | `smoke`        | Calls the gateway's `/healthz` and `/readyz` on each API host.                                | Wired                  |
+
+A placeholder answers "not available in this version" and the run stops there. Each one turns into a real stage when
+its lane lands in a Runway release. With `--skip-unavailable` the run records it and goes on; the next run still
+starts from it.
+
+## Plan first
+
+```bash
+stackra runway up staging --product os --names
+```
+
+Each stage lists what it would create: data targets and their resources, principal accounts, secret names and their
+writers, the Workers the deploy ships, the DNS records and the smoke URLs. Names only, never a value. Nothing changes
+and no state is written. A plan needs no production confirmation.
+
+## Resume after a stop
+
+The run stops at the first stage that fails, waits for the owner, or is missing from this version. It keeps a resume
+file at `.stackra/runway-up/<product>-<environment>.json` (the folder is gitignored). The next run starts from that
+stage and marks the earlier ones `kept`. Once a run finishes, the next one starts from the first stage again.
+
+- `--from <stage>` starts at a stage, whatever the file says.
+- `--only <stage>` runs one stage. It keeps the earlier resume point, unless it ran that very stage.
+
+## DNS
+
+DNS is owner-only. The DNS stage never applies a record. It prints each record exactly, then stops with exit code 3:
+
+```text
+  DNS is owner-only: apply these records, then rerun with --dns-applied:
+    Workers Custom Domain api.os.staging.figentra.com → os-gateway-staging (proxied) [gateway]
+```
+
+The records come from the API gateway's hosts (`gateway.environments.<env>.customDomains`), each Worker's own
+`customDomains`, and, once G1 lands, each host service's tunnel hostname. When the owner has applied them, rerun with
+`--dns-applied`. Runway keeps the records with the owner's word, so a later run with the same records does not stop
+again. A new or changed record asks again.
+
+## Production
+
+A production run needs the owner's word:
+
+```bash
+stackra runway up production --product os --confirm os-production
+```
+
+Without it, or with any other word, the run is refused before any stage runs. The deploy stage hands the word on to
+`stackra deploy`. `--confirm` outside production is a usage error. A staging run needs no confirmation: `runway up` is
+the owner's own command there, so the data stage applies its plan.
+
+## The summary
+
+Every run ends with one line per stage:
+
+```text
+runway up os staging: stopped at dns (exit 3)
+  ✓ runner       G6   done       ok
+  …
+  … dns               waiting    1 record(s) wait for the owner
+    compose      G1   pending
+next: the owner applies the records above, then rerun with --dns-applied (resumes from dns)
+```
+
+## Exit codes
+
+| Code | Meaning                                                          |
+| ---- | ---------------------------------------------------------------- |
+| 0    | Every stage that ran is done or skipped, or a plan run finished. |
+| 1    | A stage failed or is not available in this version.              |
+| 2    | A usage error, such as a wrong `--product` or stage name.        |
+| 3    | The run waits for the owner: apply the DNS records.              |
+
+## What it does not do
+
+- It never applies DNS, and it never prints a secret value.
+- The principals and secret sync stages run only in a proved runner, as their own commands do. Until G6 lands, that
+  is a proved GitHub job.
+- The `runway` binary alone (deprecated) has no deploy stage. Use `stackra runway up`.
+
+See the [runbook](/runbooks/runway-up) for the order of a first go-live.

@@ -10,9 +10,10 @@
  *          `canaryVerdict`, `checkShellCompatibility`, `checkOpsReview`, `platformRows`, `readBundles`, `uploadBundle`,
  *          `bundleSurfaces`, `EDGE_PUBLISH_SETTINGS`, `WranglerEdgeKvDriver`, `EdgeKvConfig`, `EdgeKvOptions`) those
  *          and Figentra Data's drivers, `runData`, the provisioner conformance suite (ADR 0544, STA-3616), the
- *          deploy's data step `deployData` (STA-3842), and the `cloudflare-wfp` provider with its `WorkersForPlatforms`
- *          drivers (`CloudflareWfpProviderDriver`, `CloudflareWorkersForPlatformsDriver`, `MemoryWorkersForPlatformsDriver`)
- *          are its only values, none of them shared with `.`, and the types resolve.
+ *          deploy's data step `deployData` (STA-3842), the `cloudflare-wfp` provider with its `WorkersForPlatforms`
+ *          drivers (`CloudflareWfpProviderDriver`, `CloudflareWorkersForPlatformsDriver`, `MemoryWorkersForPlatformsDriver`),
+ *          and `runway up` (`RunwayUpCommand`, its orchestrator, stages, ports and drivers, STA-3856) are its only
+ *          values, none of them shared with `.`, and the types resolve.
  * Boundary: test only; imports the stand-in barrels through their aliases.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15); ADR 0439; ADR 0441; ADR 0436;
@@ -61,7 +62,10 @@ describe("@stackra/runway/node", () => {
       "ElectronSmokeDriver",
       "EncoreCloudProviderDriver",
       "ExpoGraphqlProjectsDriver",
+      "FetchGatewayProbeDriver",
+      "FileRunwayUpStateStoreDriver",
       "FirebaseManagementDriver",
+      "GatewayProbe",
       "GoogleCloudDriver",
       "GooglePlayConsoleDriver",
       "IMAGE_SUPPLY_CHAIN_SETTINGS",
@@ -83,10 +87,12 @@ describe("@stackra/runway/node", () => {
       "MemoryDatabaseProvisionerDriver",
       "MemoryExpoProjectsDriver",
       "MemoryFirebaseDriver",
+      "MemoryGatewayProbeDriver",
       "MemoryGoogleCloudDriver",
       "MemoryHyperdriveConfigsDriver",
       "MemoryIdentityProviderAdminDriver",
       "MemoryPlayConsoleDriver",
+      "MemoryRunwayUpStateStoreDriver",
       "MemorySecretsStoreDriver",
       "MemorySentryProjectsDriver",
       "MemoryServiceAccountsDriver",
@@ -106,7 +112,10 @@ describe("@stackra/runway/node", () => {
       "PlaywrightSmokeDriver",
       "PostgresDatabaseProvisionerDriver",
       "RUNWAY_COMMANDS",
+      "RUNWAY_UP_STAGE_NAMES",
       "ReportTunnelIngressDriver",
+      "RunwayUpCommand",
+      "RunwayUpStateStore",
       "SCREENSHOT_CAPTURE_DEFAULTS",
       "SentryApiProjectsDriver",
       "SshComposeHostDriver",
@@ -147,6 +156,7 @@ describe("@stackra/runway/node", () => {
       "deployProduct",
       "deployVault",
       "devServer",
+      "dnsUpStage",
       "dryRunCommand",
       "easJsonOf",
       "exportSourceOf",
@@ -187,8 +197,11 @@ describe("@stackra/runway/node", () => {
       "runLaunchCheck",
       "runMobileJob",
       "runProgram",
+      "runRunwayUp",
       "runScreenshotCapture",
       "runtimeOnlyFieldsOf",
+      "runwayUpStages",
+      "runwayUpSummary",
       "scramVerifier",
       "screenshotCaptureJob",
       "secretSyncPlan",
@@ -198,10 +211,12 @@ describe("@stackra/runway/node", () => {
       "startWhiteLabelJob",
       "syncSecrets",
       "toolVersionOf",
+      "unavailableStage",
       "uploadBundle",
       "vaultPortsOf",
       "verifyImage",
       "whiteLabelVariantOf",
+      "workersDnsRecordsOf",
       "workspacePackages",
       "writeCloudflareResourceIds",
       "writeComposeSecrets",

@@ -243,6 +243,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runbooks/security-testing",
             "runbooks/capacity",
             "runbooks/host-move",
+            "runbooks/runway-up",
           ],
         },
         {
@@ -266,6 +267,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/identity",
             "runway/data",
             "runway/resources",
+            "runway/up",
             "runway/env-check",
             "runway/env-orphans",
             "runway/evidence",

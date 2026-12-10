@@ -216,6 +216,36 @@
       }
     },
     {
+      "port": "GatewayProbe",
+      "key": "runway.GatewayProbe",
+      "candidates": ["fetch", "memory"],
+      "classes": {
+        "fetch": {
+          "class": "FetchGatewayProbeDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryGatewayProbeDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
+      "port": "RunwayUpStateStore",
+      "key": "runway.RunwayUpStateStore",
+      "candidates": ["file", "memory"],
+      "classes": {
+        "file": {
+          "class": "FileRunwayUpStateStoreDriver",
+          "from": "@stackra/runway/node"
+        },
+        "memory": {
+          "class": "MemoryRunwayUpStateStoreDriver",
+          "from": "@stackra/runway/node"
+        }
+      }
+    },
+    {
       "port": "Firebase",
       "key": "runway.Firebase",
       "candidates": ["firebase_management", "memory"],
@@ -792,6 +822,16 @@
       "bin": true,
       "class": "RunwayStatusCommand",
       "file": "src/node/commands/runway-status.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "up",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayUpCommand",
+      "file": "src/node/commands/runway-up.command.ts",
       "entry": "node"
     },
     {

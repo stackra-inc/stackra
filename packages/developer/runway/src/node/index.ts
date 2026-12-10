@@ -57,6 +57,11 @@
  *          The vault stage (STA-3858): the `infisical` and `memory` vault provisioners, the `cloudflare-api`
  *          and `memory` Secrets Store drivers, `vaultPortsOf` and `deployVault`, the stage `stackra deploy` and
  *          `stackra runway up` run.
+ *          `runway up` (STA-3856): the command (`RunwayUpCommand`, whose `hostOverrides` `stackra runway` sets to add
+ *          the deploy), its orchestrator (`runRunwayUp`), stage list (`runwayUpStages`, `RUNWAY_UP_STAGE_NAMES`), the
+ *          stage helpers a lane wires its stage with (`unavailableStage`, `dnsUpStage`, `workersDnsRecordsOf`), the
+ *          summary (`runwayUpSummary`), the resume file and gateway probe ports with their file, fetch and memory
+ *          drivers, and the stage contract's types.
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -105,6 +110,34 @@ export { EdgeKvOptions } from "#node/schemas/edge-kv-options.schema";
 export { EDGE_PUBLISH_SETTINGS } from "#node/constants/edge-publish-settings.constant";
 export { PULL_REQUEST_PREVIEW_SETTINGS } from "#node/constants/pull-request-preview-settings.constant";
 export { RUNWAY_COMMANDS } from "#node/constants/runway-commands.constant";
+
+// `runway up` (STA-3856): one run takes a product from nothing to live.
+export { RunwayUpCommand } from "#node/commands/runway-up.command";
+export { RUNWAY_UP_STAGE_NAMES } from "#core/constants/runway-up-stage-names.constant";
+export { dnsUpStage } from "#core/functions/dns-up-stage.function";
+export { runRunwayUp } from "#core/functions/run-runway-up.function";
+export { runwayUpSummary } from "#core/functions/runway-up-summary.function";
+export { unavailableStage } from "#core/functions/unavailable-stage.function";
+export { workersDnsRecordsOf } from "#core/functions/workers-dns-records-of.function";
+export { GatewayProbe } from "#core/ports/gateway-probe.port";
+export { RunwayUpStateStore } from "#core/ports/runway-up-state-store.port";
+export { FetchGatewayProbeDriver } from "#node/drivers/fetch-gateway-probe.driver";
+export { FileRunwayUpStateStoreDriver } from "#node/drivers/file-runway-up-state-store.driver";
+export { MemoryGatewayProbeDriver } from "#node/drivers/memory-gateway-probe.driver";
+export { MemoryRunwayUpStateStoreDriver } from "#node/drivers/memory-runway-up-state-store.driver";
+export { runwayUpStages } from "#node/functions/runway-up-stages.function";
+export type { RunwayUpContext } from "#core/types/runway-up-context.type";
+export type { RunwayUpDnsRecord } from "#core/types/runway-up-dns-record.type";
+export type { RunwayUpOptions } from "#core/types/runway-up-options.type";
+export type { RunwayUpReport } from "#core/types/runway-up-report.type";
+export type { RunwayUpRow } from "#core/types/runway-up-row.type";
+export type { RunwayUpStage } from "#core/types/runway-up-stage.type";
+export type { RunwayUpStageName } from "#core/types/runway-up-stage-name.type";
+export type { RunwayUpStageRecord } from "#core/types/runway-up-stage-record.type";
+export type { RunwayUpStageResult } from "#core/types/runway-up-stage-result.type";
+export type { RunwayUpState } from "#core/types/runway-up-state.type";
+export type { RunwayUpStatus } from "#core/types/runway-up-status.type";
+export type { RunwayUpStageDeps } from "#node/types/runway-up-stage-deps.type";
 export { IMAGE_SUPPLY_CHAIN_SETTINGS } from "#node/constants/image-supply-chain-settings.constant";
 export { BRAND_STEP_SETTINGS } from "#node/constants/brand-step-settings.constant";
 export { SCREENSHOT_CAPTURE_DEFAULTS } from "#node/constants/screenshot-capture-defaults.constant";
