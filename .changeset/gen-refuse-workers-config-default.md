@@ -1,5 +1,8 @@
 ---
 "@stackra/gen": patch
+"@stackra/iam": patch
+"@stackra/platform": patch
+"@stackra/sandbox": patch
 "@stackra/access-log": patch
 "@stackra/actions": patch
 "@stackra/analytics": patch
