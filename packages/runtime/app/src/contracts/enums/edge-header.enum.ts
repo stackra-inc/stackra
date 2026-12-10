@@ -5,7 +5,7 @@
  *          typed-route signing on, also the public host and the header-only HMAC a typed Encore call is checked by. The API
  *          pipeline trusts the first four only with a valid, fresh signature; without one only public endpoints answer.
  *          The request id is the request's one correlation id, in the one header every hop uses (`REQUEST_ID_HEADER`,
- *          `x-request-id`); `LegacyRequestId` (`x-figentra-request-id`) is the name it had until 0.37, which the edge
+ *          `x-request-id`); `LegacyRequestId` (`x-figentra-request-id`) is the name it had until 0.38, which the edge
  *          still sends beside it and the guard still reads, for one release (ADR 0147 amendment of 2026-12-09).
  * Boundary: an `Enum.of` value plus the type of the same name; header names, lower case. `RequestId` alone does not
  *           make a request edge traffic (the product API gateway and every hop set it too); every other name does. The
@@ -31,10 +31,10 @@ export const EdgeHeader = Enum.of({
   /** The request id the Worker assigned: the request's one correlation id (`x-request-id`). */
   RequestId: REQUEST_ID_HEADER,
   /**
-   * The request id under its name until 0.37 (`x-figentra-request-id`): sent beside `RequestId` with the same value and
-   * read when `RequestId` is absent, until 0.38.0.
+   * The request id under its name until 0.38 (`x-figentra-request-id`): sent beside `RequestId` with the same value and
+   * read when `RequestId` is absent, until 0.39.0.
    *
-   * @deprecated since 0.37.0; read `RequestId`. Removed in 0.38.0.
+   * @deprecated since 0.38.0; read `RequestId`. Removed in 0.39.0.
    */
   LegacyRequestId: LEGACY_REQUEST_ID_HEADERS[0],
   /** When the Worker signed, Unix seconds. */

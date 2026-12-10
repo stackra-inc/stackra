@@ -9,7 +9,7 @@
  *          a header-only signature (spoofed ones stripped) that `serveTypedCall` accepts on a body-less typed request,
  *          while the body signature still passes raw mode; with it off neither header is sent and a typed POST is the
  *          generic 401 (STA-2946). A client's own request id is never trusted: the edge mints one, sends it as
- *          `x-request-id` and, until 0.38.0, as the legacy `x-figentra-request-id`, and echoes it on the answer
+ *          `x-request-id` and, until 0.39.0, as the legacy `x-figentra-request-id`, and echoes it on the answer
  *          (STA-3949).
  * Boundary: test only; real Web Crypto (an RS256 key pair per run), a recording origin fetch, and the real
  *           `EdgeHeaderGuard` with its memory drivers from `@stackra/app/server`.

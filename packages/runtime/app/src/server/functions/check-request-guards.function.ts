@@ -3,7 +3,7 @@
  * Purpose: `checkRequestGuards(request, container, carrier)`, the guard step both targets run on an inbound request:
  *          every `RequestGuard` the request container resolves, lowest `order` first (wiring order for equal orders),
  *          each `check`ed on `request`; once all pass, the call's trace carrier takes the request's `traceparent` and
- *          its request id (`requestIdOf`: `x-request-id`, else the legacy edge name until 0.38.0). The engine target's `handlers.guard` and the Workers target's `runRequestGuards`
+ *          its request id (`requestIdOf`: `x-request-id`, else the legacy edge name until 0.39.0). The engine target's `handlers.guard` and the Workers target's `runRequestGuards`
  *          both call it, so the order and the carrier fill can never drift apart.
  * Boundary: a guard's refusal propagates unchanged and the later guards do not run; the carrier is filled only after
  *           every guard passed, and only when the call has one (a `Tracer` is bound). Marks nothing: each caller keeps

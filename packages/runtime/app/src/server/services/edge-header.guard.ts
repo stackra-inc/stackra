@@ -5,7 +5,7 @@
  *          a rotation), a timestamp inside the validity window and a request id not seen inside it. A request that
  *          carries any edge header (an identity header, the signature, the legacy request id or the timestamp) must
  *          verify; the request id alone (`x-request-id`, which the API gateway and every hop set too) does not make a
- *          request edge traffic, but a signed request needs it (else the legacy `x-figentra-request-id`, until 0.38.0);
+ *          request edge traffic, but a signed request needs it (else the legacy `x-figentra-request-id`, until 0.39.0);
  *          one that carries none is not edge traffic (a service call, a cross-app delivery, a provider's webhook) and
  *          goes on to authentication or its endpoint's own signature check. A typed Encore call (marked in
  *          `TYPED_EDGE_REQUESTS` by `serveTypedCall`) that carries the Worker's header-only signature is verified by it

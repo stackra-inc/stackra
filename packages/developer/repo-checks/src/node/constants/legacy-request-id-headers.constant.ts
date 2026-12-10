@@ -17,7 +17,7 @@ export const LEGACY_REQUEST_ID_HEADERS: {
   readonly allowed: readonly string[];
 } = Object.freeze({
   names: Object.freeze([["x-figentra", "request", "id"].join("-")]),
-  sunset: "0.38.0",
+  sunset: "0.39.0",
   allowed: Object.freeze([
     "packages/foundation/contracts/src/core/constants/legacy-request-id-headers.constant.ts",
   ]),

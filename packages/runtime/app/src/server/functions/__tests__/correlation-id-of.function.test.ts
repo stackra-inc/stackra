@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `correlationIdOf`: the request id wins (`x-request-id`, else the legacy
- *          `x-figentra-request-id` an edge before 0.37 sends), then the `traceparent`'s trace id, then the
+ *          `x-figentra-request-id` an edge before 0.38 sends), then the `traceparent`'s trace id, then the
  *          runtime's trace id, then a fresh `req_` id; a header that is not a plain id (spaces, quotes, too long) and
  *          an all-zero or malformed trace id are skipped, never echoed.
  * Boundary: test only.

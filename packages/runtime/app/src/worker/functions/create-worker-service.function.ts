@@ -14,7 +14,7 @@
  *          - Per invocation: a request container (`container.forRequest()`), the invocation scopes around the work
  *            (outermost first: the Hyperdrive connection of the invocation), and, when a `Tracer` is bound, the work
  *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
- *          - The correlation id of a request: its request id (`x-request-id`, else the legacy edge name until 0.38.0),
+ *          - The correlation id of a request: its request id (`x-request-id`, else the legacy edge name until 0.39.0),
  *            else the `traceparent`'s trace id, else `cf-ray`, else a minted `req_` id (`correlationIdOf`); every
  *            answer echoes it in `x-request-id`. A batch runs under the one id its messages carry from the request
  *            that produced them (`correlationIdOfBatch`), else a minted one; a firing mints one, which the jobs it
