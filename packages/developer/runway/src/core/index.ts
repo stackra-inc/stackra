@@ -17,7 +17,7 @@
  *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
  *          `renderWorkerDevConfig`; the product's API gateway, STA-3827: `WORKER_GATEWAY`,
  *          `WORKER_GATEWAY_SETTINGS_SCHEMA`, `GATEWAY_MOUNT_PATTERN`, `checkWorkersGateway`, `gatewayRoutesOf`,
- *          `isPrivateWorkerMember`, `gatewayBindingOf`, `gatewayPlanOf`, `gatewayWorkerNameOf`,
+ *          `isPrivateWorkerMember`, `gatewayBindingOf`, `gatewayPlanOf`, `gatewaySecretsOf`, `gatewayWorkerNameOf`,
  *          `renderGatewayConfig`), the one-Worker app bundle and its Workers for Platforms destination (ADR 0542
  *          amendment of 2026-12-08, STA-3622: `mergeWorkerBuildFacts`, `WORKER_BUNDLE_FACTS_SCHEMA`, `WORKER_BUNDLE_FILES`,
  *          `renderWorkerBundleEntry`, `CLOUDFLARE_WFP_SETTINGS_SCHEMA`, `renderWfpMetadata`, `wfpScriptIdsOf`,
@@ -107,10 +107,12 @@ export { gatewayRoutesOf } from "#core/functions/gateway-routes-of.function";
 export { isPrivateWorkerMember } from "#core/functions/is-private-worker-member.function";
 export { gatewayBindingOf } from "#core/functions/gateway-binding-of.function";
 export { gatewayPlanOf } from "#core/functions/gateway-plan-of.function";
+export { gatewaySecretsOf } from "#core/functions/gateway-secrets-of.function";
 export { gatewayWorkerNameOf } from "#core/functions/gateway-worker-name-of.function";
 export { renderGatewayConfig } from "#core/functions/render-gateway-config.function";
 export type { GatewayExporter } from "#core/types/gateway-exporter.type";
 export type { GatewayPlan } from "#core/types/gateway-plan.type";
+export type { GatewayPlanLimits } from "#core/types/gateway-plan-limits.type";
 export type { CloudflareWorkersSettings } from "#core/types/cloudflare-workers-settings.type";
 export type { GatewayRoute } from "#core/types/gateway-route.type";
 export type { WorkerGatewaySettings } from "#core/types/worker-gateway-settings.type";

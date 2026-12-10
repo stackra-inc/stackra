@@ -2092,6 +2092,36 @@ describe("CloudflareWorkersProviderDriver (the product's API gateway, STA-3827)"
     expect(existsSync(join(root, ".stackra/gateway/wrangler.deploy.json"))).toBe(false);
   });
 
+  it("uploads the gateway with the signing key when it verifies callers, and refuses a deploy without it", async () => {
+    // auth.mode: verify (STA-3827, phase 2): the gateway signs admissions and callers with the services' edge keys
+    const verifying: DeployTarget = {
+      ...TARGET,
+      settings: {
+        compatibilityDate: "2026-10-06",
+        gateway: {
+          name: "acme-gateway-{environment}",
+          auth: { mode: "verify" },
+          environments: { staging: { customDomains: ["api.acme.example.com"] } },
+        },
+        members: {
+          billing: { path: "services/billing", service: { name: "acme-{member}-{environment}" } },
+          usage: { path: "services/usage", service: {} },
+        },
+      },
+    };
+    const { driver, calls, plans } = gatewayDriver();
+    driver.env = { ...driver.env, STACKRA_EDGE_SIGNING_KEYS: "canary-gateway-key" };
+    await driver.apply(verifying, SHA);
+    expect(plans[0]).toMatchObject({ auth: { mode: "verify", verifier: "billing" } });
+    const upload = calls.find(
+      (call) => call.includes("versions upload") && call.includes(".stackra/gateway"),
+    );
+    expect(upload).toContain('<<< {"STACKRA_EDGE_SIGNING_KEYS":"canary-gateway-key"}');
+    const unkeyed = gatewayDriver();
+    await expect(unkeyed.driver.apply(verifying, SHA)).rejects.toThrow(/STACKRA_EDGE_SIGNING_KEYS/);
+    expect(unkeyed.calls.some((call) => call.includes("versions upload"))).toBe(false);
+  });
+
   it("refuses a private service with no gateway host to smoke it through, before anything ships", async () => {
     const { driver, calls } = gatewayDriver();
     const bare = {
