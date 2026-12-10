@@ -22,8 +22,9 @@
  */
 import { Secret } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import type { Clock, Logger, Metrics } from "@stackra/contracts";
-import { Duration } from "@stackra/contracts";
+import type { Container } from "@stackra/container";
+import type { Clock } from "@stackra/contracts";
+import { Duration, Logger, Metrics } from "@stackra/contracts";
 import { ErrorKind, NotFoundError } from "@stackra/errors";
 import { WebhookEvent } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
@@ -346,13 +347,21 @@ function setup() {
   const clock = { now: () => SENT };
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const metrics = { counter: vi.fn(), histogram: vi.fn(), gauge: vi.fn() };
+  // The host's container: the receiver reads Logger and Metrics from it, each only when bound.
+  const bound = new Map<unknown, unknown>([
+    [Logger, logger],
+    [Metrics, metrics],
+  ]);
+  const container = {
+    has: (port: unknown) => bound.has(port),
+    get: (port: unknown) => bound.get(port),
+  };
   const receiver = new WebhookReceiver(
     connections as unknown as ConnectionStore,
     new TestSecretStore(),
     outbox as unknown as EventOutbox,
     clock as unknown as Clock,
-    logger as unknown as Logger,
-    metrics as unknown as Metrics,
+    container as unknown as Container,
   );
   return { receiver, connections, outbox, logger, metrics };
 }

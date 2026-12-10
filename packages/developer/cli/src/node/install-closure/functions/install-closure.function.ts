@@ -4,15 +4,15 @@
  *          its `dependencies`, `optionalDependencies` and required `peerDependencies` (pnpm installs those too),
  *          followed through every workspace package's manifest and, for external packages, through the snapshots of
  *          `pnpm-lock.yaml`. The CLI's install guard counts it against `CLI_INSTALL_BUDGET`.
- * Boundary: reads `pnpm-workspace.yaml`'s member folders (through the manifests under `packages/`), each member's
- *           `package.json` and `<root>/pnpm-lock.yaml`; writes nothing. Optional peers are not followed. Every
+ * Boundary: reads `<root>/pnpm-lock.yaml` and the `package.json` of each importer under `packages/` (the members
+ *           the lockfile installs; no other manifest is read); writes nothing. Optional peers are not followed. Every
  *           platform's optional binaries count, so the number does not depend on the machine. A dependency the
  *           lockfile does not resolve throws, because the count would be wrong.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3: the CLI; amendment of 2026-12-09: the slim CLI); STA-3917.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { parseAllDocuments } from "yaml";
 
@@ -45,16 +45,6 @@ interface Lockfile {
   >;
 }
 
-/** Every `package.json` under `dir` (members only: `node_modules`, `dist` and fixtures are skipped). */
-function manifests(dir: string): string[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (!entry.isDirectory()) return entry.name === "package.json" ? [join(dir, entry.name)] : [];
-    if (["node_modules", "dist", "src", "__tests__", "coverage"].includes(entry.name)) return [];
-    return manifests(join(dir, entry.name));
-  });
-}
-
 /** The snapshot key a dependency resolves to: `name@version`, or the version itself for an alias (`typescript@6.0.3`). */
 function snapshotKey(name: string, version: string): string {
   const bare = version.split("(")[0] ?? version;
@@ -79,13 +69,15 @@ export function installClosure(root: string, name: string): InstallClosure {
     .map((document) => document.toJS({ maxAliasCount: -1 }) as Lockfile)
     .find((document) => Object.keys(document.importers ?? {}).some((key) => key !== "."));
   if (lock === undefined) throw new Error(`${root}/pnpm-lock.yaml has no workspace importers`);
-  // A member is a folder the lockfile installs; a template's or fixture's package.json under it is not one.
+  // A member is a folder under `packages/` the lockfile installs. Only those manifests are read: walking the tree
+  // also met files that are not members (a template's or a build copy's `package.json`, or one a concurrent test
+  // writes), and one that is not JSON broke the guard in CI (STA-4029).
   const members = new Map<string, { readonly folder: string; readonly manifest: Manifest }>();
-  for (const file of manifests(join(root, "packages"))) {
-    const folder = relative(root, join(file, ".."));
+  for (const folder of Object.keys(lock.importers ?? {})) {
+    const file = join(root, folder, "package.json");
+    if (!folder.startsWith("packages/") || !existsSync(file)) continue;
     const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-    if (manifest.name !== undefined && lock.importers?.[folder] !== undefined)
-      members.set(manifest.name, { folder, manifest });
+    if (manifest.name !== undefined) members.set(manifest.name, { folder, manifest });
   }
 
   const workspace = new Map<string, string | undefined>();

@@ -31,7 +31,9 @@
 import { Secret } from "@stackra/config";
 import type { SecretStore } from "@stackra/config/contracts";
 import { kindOf, Service } from "@stackra/container";
-import type { Clock, Logger, Metrics } from "@stackra/contracts";
+import type { AnyClass, Container } from "@stackra/container";
+import { Logger, Metrics } from "@stackra/contracts";
+import type { Clock } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import type { Event } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
@@ -84,35 +86,44 @@ export class WebhookReceiver extends Service {
   /** The tolerance window's now. */
   private readonly clock: Clock;
 
-  /** Where a refused or dropped delivery is logged, when the host binds a logger. */
-  private readonly logger: Logger | undefined;
-
-  /** Where a refused or dropped delivery is counted, when the host binds metrics. */
-  private readonly metrics: Metrics | undefined;
+  /**
+   * The container the host's `Logger` and `Metrics` are read from, each only when bound. They are not constructor
+   * ports: gen wires every constructor parameter as a required token, so an optional port there would fail to
+   * resolve in an app that binds no metrics (STA-4029).
+   */
+  private readonly container: Container | undefined;
 
   /**
    * @param connections - the connection store.
    * @param secrets - the secret store.
    * @param outbox - the event outbox.
    * @param clock - the clock.
-   * @param logger - the host's logger, for refused and dropped deliveries (never their body); optional.
-   * @param metrics - the host's metrics, for the refusal and drop counters; optional.
+   * @param container - the container the host's `Logger` (refused and dropped deliveries, never their body) and
+   *                    `Metrics` (the refusal and drop counters) are read from, each only when bound; optional.
    */
   constructor(
     connections: ConnectionStore,
     secrets: SecretStore,
     outbox: EventOutbox,
     clock: Clock,
-    logger?: Logger,
-    metrics?: Metrics,
+    container?: Container,
   ) {
     super();
     this.connections = connections;
     this.secrets = secrets;
     this.outbox = outbox;
     this.clock = clock;
-    this.logger = logger;
-    this.metrics = metrics;
+    this.container = container;
+  }
+
+  /** The host's logger, or `undefined` when it binds none. */
+  private get logger(): Logger | undefined {
+    return this.bound(Logger);
+  }
+
+  /** The host's metrics, or `undefined` when it binds none. */
+  private get metrics(): Metrics | undefined {
+    return this.bound(Metrics);
   }
 
   /**
@@ -254,5 +265,17 @@ export class WebhookReceiver extends Service {
       },
     ]);
     return event;
+  }
+
+  /** The bound instance of `port` in the injected container, or `undefined` when there is none. */
+  private bound<T extends object>(port: AnyClass<T>): T | undefined {
+    const container = this.container;
+    if (container === undefined) return undefined;
+    try {
+      return container.has(port) ? container.get(port) : undefined;
+    } catch {
+      // A port the container lists but cannot build (no driver) is the same as an unbound one here.
+      return undefined;
+    }
   }
 }

@@ -180,7 +180,9 @@ describe("@stackra/identity", () => {
 
   it("ships a schema a member's generated override extends, as the template's mobile sample does", () => {
     const base = identity.IdentityConfig$;
-    const extended = base.extend({
+    // `safeExtend`, as gen writes the override: the schema refines its object (`refuseDevOnly`, ADR 0541 amendment
+    // of 2026-12-09), and zod refuses `extend` over a refined object's keys.
+    const extended = base.safeExtend({
       nativeRedirectPath: base.shape.nativeRedirectPath.unwrap().default("auth/callback"),
       scopes: base.shape.scopes
         .unwrap()
