@@ -19,6 +19,7 @@
 // @covers sta-350:FR-195 sta-350:FR-196 sta-350:FR-197 sta-350:SC-013
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { focusInView } from "../support/focus-in-view.function";
 import { pageTitle } from "../support/page-title.function";
 import { example } from "../support/example.function";
 
@@ -56,15 +57,6 @@ const liveBar = (page: Page) =>
 /** The number of orders the live list shows, from the page's own polite count. */
 const matching = (page: Page) =>
   example(page, "live").locator('[role="status"]', { hasText: /match/ });
-
-/**
- * Centres an element in the window, then focuses it. React Aria closes an open list or menu on a scroll, and a field
- * at the window's edge, where focus alone would leave it, scrolls once its list opens below it.
- */
-const focusInView = async (locator: Locator) => {
-  await locator.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await locator.focus();
-};
 
 /** Opens the add-filter menu of a bar with the keyboard and chooses a filter, returning its open editor. */
 const addFilter = async (page: Page, bar: Locator, label: string) => {

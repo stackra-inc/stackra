@@ -13,7 +13,8 @@
  */
 // @covers sta-350:FR-201 sta-350:SC-002
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { focusInView } from "../support/focus-in-view.function";
 import { pageTitle } from "../support/page-title.function";
 
 const SCHEMES = ["light", "dark"] as const;
@@ -26,15 +27,6 @@ const open = async (page: Page, scheme: string, locale: string) => {
   await expect(
     page.getByRole("heading", { level: 1, name: pageTitle("Entity picker", locale) }),
   ).toBeVisible();
-};
-
-/**
- * Centres an element in the window, then focuses it. React Aria closes an open list or menu on a scroll, and a field
- * at the window's edge, where focus alone would leave it, scrolls once its list opens below it.
- */
-const focusInView = async (locator: Locator) => {
-  await locator.evaluate((element) => element.scrollIntoView({ block: "center" }));
-  await locator.focus();
 };
 
 /** Runs axe on the page and expects nothing, neither a violation nor a check left for review. */

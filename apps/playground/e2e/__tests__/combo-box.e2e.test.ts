@@ -7,7 +7,8 @@
  *          focused and a read-only one cannot be typed in; the live field shows a busy list while the pretend server
  *          answers, loads more at the end of the list and reports the chosen key; and the trigger sits at the
  *          reading-end side in both directions.
- * Boundary: the production build under `vite preview`; Chromium only.
+ * Boundary: the production build under `vite preview`; Chromium only. A field whose list a test opens is focused with
+ *           `focusInView`, so the list opens in view and no click scrolls: React Aria closes the list on a scroll.
  * Runtime: node
  * Governing contract: ADR 0302 (decision 5); ADR 0303 (decision 7); ADR 0182 (test tiers); ADR 0022 (test placement);
  *          WCAG 2.2 SC 1.3.1, 2.1.1, 4.1.2.
@@ -15,6 +16,7 @@
 // @covers sta-350:FR-081 sta-350:SC-002
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { focusInView } from "../support/focus-in-view.function";
 import { pageTitle } from "../support/page-title.function";
 import { example } from "../support/example.function";
 
@@ -69,7 +71,7 @@ test("typing narrows the list, and a choice is made from the keyboard alone", as
   const input = page
     .getByRole("region", { name: "Usage" })
     .getByRole("combobox", { name: /Country/ });
-  await input.focus();
+  await focusInView(input);
   await page.keyboard.type("aus");
   await expect(page.getByRole("option")).toHaveText([/Australia/, /Austria/]);
   await page.keyboard.press("ArrowDown");
@@ -84,7 +86,7 @@ test("Escape closes the list and keeps focus in the field", async ({ page }) => 
   const input = page
     .getByRole("region", { name: "Usage" })
     .getByRole("combobox", { name: /Country/ });
-  await input.focus();
+  await focusInView(input);
   await page.keyboard.type("fra");
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -104,8 +106,11 @@ test("several choices are tags that can be removed and added to", async ({ page 
   await expect(tags).toHaveCount(2);
 
   const input = modes.getByRole("combobox", { name: /Several countries/ });
-  await input.focus();
+  await focusInView(input);
   await page.keyboard.type("fra");
+  // Wait for the list to narrow to its one match before the click: while it narrows it shrinks and moves, and an
+  // option clicked mid-way is not stable or is replaced under the pointer.
+  await expect(page.getByRole("option")).toHaveText([/France/]);
   await page.getByRole("option", { name: "France" }).click();
   await expect(tags).toHaveCount(3);
   await expect(tags.last()).toContainText("France");
@@ -116,13 +121,13 @@ test("a field with a no-match message says so, and a list without one stays clos
 }) => {
   await open(page, "light", "en");
   const states = page.getByRole("region", { name: "States" });
-  await states.getByRole("combobox", { name: /With a no-match message/ }).focus();
+  await focusInView(states.getByRole("combobox", { name: /With a no-match message/ }));
   await page.keyboard.type("zzz");
   await expect(page.getByText("No country found.")).toBeVisible();
 
   await page.keyboard.press("Escape");
   const plain = states.getByRole("combobox", { name: /Required/ });
-  await plain.focus();
+  await focusInView(plain);
   await page.keyboard.type("zzz");
   // A count, not `toBeHidden`: the first field's list may still be leaving while the second is read, and a locator
   // that resolves to two elements is an error to `toBeHidden`, where a count simply retries.
@@ -151,7 +156,7 @@ test("the live field is busy while the server answers, loads more at the end and
   const input = live.getByRole("combobox", { name: /Find a country/ });
   await expect(live.getByTestId("combo-box-shown")).toHaveText("Showing 8 of 24 countries.");
 
-  await input.focus();
+  await focusInView(input);
   await page.keyboard.type("an");
   await expect(page.getByRole("status", { name: "Loading countries" })).toBeVisible();
   await expect(live.getByTestId("combo-box-shown")).toHaveText("Showing 7 of 7 countries.");

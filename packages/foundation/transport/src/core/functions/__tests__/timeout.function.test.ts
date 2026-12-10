@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `timeout`: a request with no response in time is aborted and refused with
- *          `RequestTimedOutError`, the caller's abort stays the platform's abort error, the timer stops once headers
- *          arrive (a stream is not cut), and a duration of zero is refused.
+ *          `RequestTimedOutError`, also when the transport below ignores the abort (the case that hung CI for 30 s
+ *          once garbage collection unhooked the inner request's signal), the caller's abort stays the platform's
+ *          abort error, the timer stops once headers arrive (a stream is not cut), and a duration of zero is refused.
  * Boundary: test only; real timers with durations of a few milliseconds.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269; ADR 0140.
@@ -24,6 +25,12 @@ const hanging: Transport = (request) =>
     else request.signal.addEventListener("abort", abort);
   });
 
+/** A fetch that never settles and never listens to its signal: the shape a lost signal leaves behind. */
+const deaf: Transport = () =>
+  new Promise<Response>(() => {
+    // Intentionally never resolves or rejects.
+  });
+
 describe("timeout", () => {
   it("refuses with RequestTimedOutError when no response arrives in time", async () => {
     const send = createTransport({ middleware: [timeout(Duration.seconds(0.01))], fetch: hanging });
@@ -33,6 +40,15 @@ describe("timeout", () => {
     expect(isRefusal(error, RequestTimedOutError)).toBe(true);
     expect((error as RequestTimedOutError).timeout).toBe(Duration.seconds(0.01));
     expect((error as RequestTimedOutError).cause).toBeInstanceOf(DOMException);
+  });
+
+  it("refuses at the deadline even when the transport ignores the abort", async () => {
+    const send = createTransport({ middleware: [timeout(Duration.seconds(0.01))], fetch: deaf });
+    const error: unknown = await send(new Request("https://api.test/deaf")).catch(
+      (caughtError) => caughtError,
+    );
+    expect(isRefusal(error, RequestTimedOutError)).toBe(true);
+    expect((error as RequestTimedOutError).timeout).toBe(Duration.seconds(0.01));
   });
 
   it("passes the caller's abort through as the platform's abort error", async () => {
