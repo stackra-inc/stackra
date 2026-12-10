@@ -45,6 +45,7 @@
     ]
   },
   "exports": {
+    ".": "./src/main.ts",
     "./app.json": "./app.json",
     "./capabilities.json": "./capabilities.json",
     "./package.json": "./package.json",

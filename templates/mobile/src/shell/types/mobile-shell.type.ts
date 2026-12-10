@@ -8,7 +8,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decisions 2 and 3: capability flags decide what a build holds).
  */
-import type { MobileScreen } from "#src/shell/types/mobile-screen.type";
+import type { MobileScreen } from "./mobile-screen.type";
 
 /** The registry a product package fills. */
 export type MobileShell<C = unknown> = {
