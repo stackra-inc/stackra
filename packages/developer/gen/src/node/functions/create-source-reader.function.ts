@@ -8,7 +8,7 @@
  *          `#stackra/clients/<service>` by its import, or `EventEnvelope` from `@stackra/outbox` as a relay), refusals, the workflows it starts (`ctx.run(XWorkflow, ...)`, ADR 0101), a query's caller reads (`ctx.actor`, ...; STA-1445), statics and traits (an object argument keeps its constant properties, STA-1408); each shape's fields from the declared
  *          type node first and the checker second, with rules and constant defaults; each model's entity facts
  *          (`[OptionalProps]` keys, relations with their target, inverse and options, getters); each `Enum.of` in
- *          source order; each file's exports; and the services any own file (tests included) imports from
+ *          source order (a case whose value is a constant reads as the constant's string value, STA-3949); each file's exports; and the services any own file (tests included) imports from
  *          `#stackra/clients/<service>`. `@Deprecated` on a class or a field, and a trait's `createTrait` `deprecated`
  *          option, read as their terms, refused by `deprecationProblem`'s codes or `deprecation_not_constant`
  *          (ADR 0131 decision 4, STA-2836).
@@ -1084,6 +1084,20 @@ export function createSourceReader(
     };
   };
 
+  /**
+   * The code an `Enum.of` case's value names: a string literal's text, else the string literal type the checker gives
+   * the expression (a constant imported from another package, `REQUEST_ID_HEADER`, or an element of a `const` tuple,
+   * `LEGACY_REQUEST_ID_HEADERS[0]`), else the expression's text. Never the constant's name when its value is known
+   * (STA-3949).
+   */
+  const codeOf = (node: TsNode | undefined): string => {
+    if (node === undefined) return "";
+    const kind = host.kind(node);
+    if (kind === "StringLiteral" || kind === "NoSubstitutionTemplateLiteral") return nameOf(node);
+    const resolved = host.literal(host.typeAt(node));
+    return typeof resolved === "string" ? resolved : nameOf(node);
+  };
+
   // Field types.
   const enumOf = (symbol: TsSymbol | undefined, at?: TsNode): TypeDesc | undefined => {
     if (symbol === undefined) return undefined;
@@ -1101,9 +1115,11 @@ export function createSourceReader(
     ) {
       const values = (argument.properties ?? []).map((property) => {
         const value = property.initializer;
-        return value !== undefined && host.kind(value) === "ArrayLiteralExpression"
-          ? nameOf(value.elements?.[0])
-          : nameOf(value);
+        return codeOf(
+          value !== undefined && host.kind(value) === "ArrayLiteralExpression"
+            ? value.elements?.[0]
+            : value,
+        );
       });
       const path = host.fileName(declaration);
       return {
