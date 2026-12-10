@@ -2280,6 +2280,24 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Import only `.`, `./contracts` and `./worker` entries and the Node built-ins `nodejs_compat` provides from `src/worker/`; move the Node-only code behind a port the Worker binds to a worker-safe driver.",
   },
   {
+    code: "worker-driver-closure",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A driver that gen's Workers wiring may load (a `.`, `./contracts` or `./worker` driver, or a `./node` or `./server` one whose `runtimes` list `worker`) reaches, through its import closure, a `node:` module a Worker lacks or a Node-only package, or no source file declares its class.",
+    fix: "Use a Web API or a module of `WORKER_NODE_BUILTINS`, or reach the resource through a port, at the import the message's chain names; otherwise drop `worker` from the driver's `runtimes` or move it to the package's `./node` entry.",
+  },
+  {
+    code: "dev-only-defaults",
+    tool: "check",
+    group: "Repository rules",
+    anchor: "repository-rules",
+    cause:
+      "A config schema field defaults to `memory` or `ephemeral` but no `refuseDevOnly` call of its file names it, so a deployed environment would boot on a store that loses its data; or a `DEV_ONLY_DEFAULTS_BASELINE` entry is no longer such a field.",
+    fix: "Name the field in `refuseDevOnly` of `@stackra/config`, or add `<path>#<field>` to `DEV_ONLY_DEFAULTS_ALLOWED` with the reason the value is safe in a deployment; drop a baseline entry the message names.",
+  },
+  {
     code: "agent-sources",
     tool: "check",
     group: "Repository rules",

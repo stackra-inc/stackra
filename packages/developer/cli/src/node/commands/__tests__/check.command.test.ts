@@ -4,7 +4,7 @@
  *          under `--json` the document's data is `{ phases, findings }`, each phase's status, counts and `durationMs`
  *          and every finding, with or without `--format json`; `validate --repository --json` reports its findings as
  *          `{ dir, text }` with the skipped rules' notes (none in the core repository, the core-only rules in an app:
- *          STA-3462, R4); standard output then holds the document alone; and `--list --json` is the array of steps
+ *          STA-3462, R4) and the Workers driver closure report (STA-3921); standard output then holds the document alone; and `--list --json` is the array of steps
  *          (each with the command that runs it alone, `--allow-skip` on the row it names), with no phase run.
  * Boundary: test only; `CHECK_PHASES` and the repository finding functions are replaced, so no tool runs. Runs in a
  *           throwaway folder in the OS temp directory.
@@ -44,6 +44,8 @@ vi.mock("@stackra/repo-checks/node", async (original) => ({
   configFindings: () => [{ dir: "packages/a", text: "convert a.json (ADR 0007)" }],
   layoutFindings: () => [{ dir: "", text: "a stray folder" }],
   catalogueFindings: () => [],
+  // The runtime refusal catalogue rule (STA-2891) reads the real page, which the stand-in context has none of.
+  refusalCatalogueFindings: () => [],
   structureFindings: async () => [],
 }));
 vi.mock("#node/any-ratchet/functions/any-ratchet-findings.function", () => ({
@@ -176,6 +178,8 @@ describe("the check commands under --json", () => {
         { dir: ".", text: "a stray folder" },
       ],
       skipped: [],
+      // The stand-in structure phase judges no Workers driver, so the closure report is empty (STA-3921).
+      workerDrivers: [],
     });
   });
 

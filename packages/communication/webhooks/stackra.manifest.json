@@ -409,14 +409,8 @@
         },
         {
           "class": {
-            "name": "Logger",
-            "from": "@stackra/contracts"
-          }
-        },
-        {
-          "class": {
-            "name": "Metrics",
-            "from": "@stackra/contracts"
+            "name": "Container",
+            "from": "@stackra/container"
           }
         }
       ]

@@ -7,8 +7,9 @@
  *          device redirect path, the route after sign-out, the idle rule and the refresh switches, plus the external
  *          providers, the step-up rule, the staff PIN rules, the API key prefixes, the last-use write interval, the market-pack keys sign-in and
  *          verification read, the app approval values (STA-1304) and the account deletion grace period (STA-1567).
- * Boundary: the stand-in for what gen writes for this package. Every field has a default and there is no object-level
- *           refinement, so `.parse({})` gives the full defaults and a member's generated `IdentityConfig$` extends it
+ * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
+ *           full defaults; the only object-level refinement is the dev-only refusal below, so a member's generated
+ *           `IdentityConfig$` extends it with `safeExtend`, as gen writes it, which keeps that refusal
  *           (`IdentityConfig$.shape.idleMinutes.unwrap().default(30)`). The rules sit on the fields: a flow is keyed by
  *           a known target, the issuer is an absolute URL or unset, the scopes are OAuth scope tokens with `openid`,
  *           the BFF mount is an absolute path, the redirect path is relative, and the idle rule fits a timer. The

@@ -546,14 +546,16 @@ describe("renderWebCss, the coarse pointer", () => {
 
 /**
  * The SHA-256 of the stackra theme's committed stylesheets at core `ebc2e42fc`, the base of release 0.34.0, from
- * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The native one is still
- * that commit's. The web one was also the `@stackra/tokens@0.33.1` release's (`84d53fc1…`, tag
+ * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The native one stayed
+ * that commit's until STA-3880. The web one was also the `@stackra/tokens@0.33.1` release's (`84d53fc1…`, tag
  * `@stackra/tokens@0.33.1`, commit 79f0ba8e6) until STA-3768 added, on purpose, the two rules that write a checked
- * checkbox's fill in plain selectors; nothing else in it changed.
+ * checkbox's fill in plain selectors. Both were re-pinned at core `50caeb101e` (STA-3880), which renamed, on purpose,
+ * the `tamo-*` tokens to `assistant-*` (`mark-eyes` became `mark-glyph`) and gave them the neutral colours on the
+ * accent's hue; nothing else in either file changed (STA-4029).
  */
 const STACKRA_SHA256 = {
-  "web.css": "510de8dc69a48c49da94382946689c3c7d20f6c66b01c6198553fde069527c58",
-  "native.css": "934fc7f66f0ffbb0768f4bad526747b6399f6b778c00d07bf3170b9979868d3f",
+  "web.css": "8af785d12bd24538c388b3996e1fcfd647b9eb4f87a3f718635ac59e91e647db",
+  "native.css": "747e36fb3d7308542cb637068356a2091a305733af33b8778c6e4be6a57a70f9",
 } as const;
 
 /** The SHA-256 of `text`, as hex. */
