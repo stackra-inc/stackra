@@ -3,21 +3,30 @@
  * Purpose: `handleTurboCacheRequest(request, env)`, Turborepo's remote-cache API (v8) over R2:
  *          `GET /v8/artifacts/status` (`{ status: "enabled" }`), `POST /v8/artifacts/events` (accepted, dropped),
  *          `PUT|GET|HEAD /v8/artifacts/:hash` (upload, download, exists) and `POST /v8/artifacts` (`{ hashes }` in,
- *          size, task duration and tag per hash out). The team (`teamId`, else `slug` query) namespaces every key as
- *          `<prefix><team>/<hash>`.
- * Boundary: every request needs `Authorization: Bearer <TURBO_CACHE_TOKEN>`, checked in constant time; a missing
- *           token or setting fails closed with 503 before anything is read. An artifact older than the TTL setting is
- *           a miss; the bucket's lifecycle rule deletes it later. Uploads over the size setting get 413 and need a
- *           Content-Length (411). Artifacts are opaque: turbo signs them (`remoteCache.signature`) and checks the tag
- *           itself, the Worker only stores and returns `x-artifact-tag`. No body or token is ever logged.
+ *          size, task duration and tag per hash out). Every key is `<prefix><namespace>/<hash>`, where the namespace
+ *          is the one the bearer token carries on the server (`resolveIdentity`); turbo's `teamId` / `slug` query is
+ *          ignored, so a client can never pick another namespace (STA-3969).
+ * Boundary: every request needs `Authorization: Bearer <token>` that resolves to a configured token (401 otherwise);
+ *           no token or a bad setting fails closed with 503 before anything is read. A `read` token's upload gets
+ *           403. Uploads never overwrite: a fresh artifact under the key answers 409, and the write itself is an R2
+ *           conditional put (`etagDoesNotMatch: "*"`, or `etagMatches` the expired object it replaces), so two racing
+ *           uploads cannot both land. An artifact older than the TTL setting is a miss; the bucket's lifecycle rule
+ *           deletes it later. Uploads over the size setting get 413 and need a Content-Length (411). Artifacts are
+ *           opaque: turbo signs them (`remoteCache.signature`) and checks the tag itself, the Worker only stores and
+ *           returns `x-artifact-tag`. No body, token or hash is ever logged.
  * Runtime: worker
- * Governing contract: ADR 0026 (decisions 1 to 3); ADR 0289 (decision 2); the Turborepo remote-cache API (v8).
+ * Governing contract: ADR 0026 (decisions 1 to 3; amendment 2026-12-09: scoped tokens, no overwrite); ADR 0289 (decision 2); the Turborepo remote-cache API (v8).
  */
-import { ARTIFACT_HASH_PATTERN, TEAM_PATTERN } from "#src/constants";
-import type { TurboCacheEnv, TurboCacheObject, TurboCacheSettings } from "#src/interfaces";
+import { ARTIFACT_HASH_PATTERN } from "#src/constants";
+import type {
+  TurboCacheEnv,
+  TurboCacheIdentity,
+  TurboCacheObject,
+  TurboCacheSettings,
+} from "#src/interfaces";
 
 import { readSettings } from "./read-settings";
-import { tokensMatch } from "./tokens-match";
+import { resolveIdentity } from "./resolve-identity";
 
 /** `/v8/artifacts`, optionally followed by one segment (a hash, `status` or `events`) and a trailing slash. */
 const ROUTE = /^\/v8\/artifacts(?:\/([^/]+))?\/?$/;
@@ -72,8 +81,8 @@ export async function handleTurboCacheRequest(
 
   const authorization = request.headers.get("authorization") ?? "";
   const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!(await tokensMatch(bearer, settings.token)))
-    return fail(401, "unauthorized", "A valid bearer token is required");
+  const identity = await resolveIdentity(bearer, settings, Date.now());
+  if (identity === undefined) return fail(401, "unauthorized", "A valid bearer token is required");
 
   const segment = route[1];
   if (segment === "status")
@@ -82,14 +91,9 @@ export async function handleTurboCacheRequest(
   if (segment === "events")
     return request.method === "POST" ? new Response(null, { status: 200 }) : notAllowed("POST");
 
-  const team = url.searchParams.get("teamId") ?? url.searchParams.get("slug");
-  if (team === null || !TEAM_PATTERN.test(team))
-    return fail(
-      400,
-      "bad_request",
-      "A teamId or slug query of letters, digits, _ or - is required",
-    );
-  const keyOf = (hash: string): string => `${settings.keyPrefix}${team}/${hash}`;
+  // The namespace is the token's, checked against NAMESPACE_PATTERN when the settings were read; `teamId` and `slug`
+  // are never read, so no query can reach another namespace's keys.
+  const keyOf = (hash: string): string => `${settings.keyPrefix}${identity.namespace}/${hash}`;
 
   if (segment === undefined)
     return request.method === "POST" ? query(request, env, settings, keyOf) : notAllowed("POST");
@@ -111,7 +115,7 @@ export async function handleTurboCacheRequest(
         : fail(404, "not_found", "Artifact not found");
     }
     case "PUT": {
-      return upload(request, env, settings, key, `${team}/${segment}`);
+      return upload(request, env, settings, identity, key, `${identity.namespace}/${segment}`);
     }
     default: {
       return notAllowed("GET, HEAD, PUT");
@@ -119,14 +123,20 @@ export async function handleTurboCacheRequest(
   }
 }
 
-/** `PUT /v8/artifacts/:hash`: stores the body with its tag and duration, within the size setting. */
+/**
+ * `PUT /v8/artifacts/:hash`: stores the body with its tag and duration, within the size setting, for a `readwrite`
+ * token only, and never over a fresh artifact (409).
+ */
 async function upload(
   request: Request,
   env: TurboCacheEnv,
   settings: TurboCacheSettings,
+  identity: TurboCacheIdentity,
   key: string,
   url: string,
 ): Promise<Response> {
+  if (identity.role !== "readwrite")
+    return fail(403, "forbidden", "This token may read the cache but not write to it");
   const length = request.headers.get("content-length");
   if (length === null || !/^\d+$/.test(length))
     return fail(411, "length_required", "Content-Length is required");
@@ -140,7 +150,24 @@ async function upload(
   const duration = request.headers.get("x-artifact-duration");
   if (duration !== null && /^\d+$/.test(duration)) customMetadata["duration"] = duration;
 
-  await env.BUCKET.put(key, request.body, { customMetadata });
+  // An artifact is written once. A fresh one under the key is kept (409); an expired one the lifecycle rule has not
+  // deleted yet may be replaced, but only while it is still that object (etagMatches), so the check and the write
+  // cannot race another upload.
+  const existing = await env.BUCKET.head(key);
+  if (existing !== null && fresh(existing, settings))
+    return fail(
+      409,
+      "conflict",
+      "An artifact with this hash exists; artifacts are never overwritten",
+    );
+  const onlyIf = existing === null ? { etagDoesNotMatch: "*" } : { etagMatches: existing.etag };
+  const stored = await env.BUCKET.put(key, request.body, { customMetadata, onlyIf });
+  if (stored === null)
+    return fail(
+      409,
+      "conflict",
+      "An artifact with this hash exists; artifacts are never overwritten",
+    );
   return json(202, { urls: [url] });
 }
 

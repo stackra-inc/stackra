@@ -6,4 +6,4 @@
  * Governing contract: ADR 0006 (explicit barrels), ADR 0233 (subpath imports).
  */
 export { ARTIFACT_HASH_PATTERN } from "./artifact-hash-pattern.constant";
-export { TEAM_PATTERN } from "./team-pattern.constant";
+export { NAMESPACE_PATTERN } from "./namespace-pattern.constant";

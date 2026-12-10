@@ -128,7 +128,7 @@
         "repository": "stackra-inc/stackra",
         "environment": "release-pr"
       },
-      "readers": "release.yml -> runway-npm.yml turbo cache (version-PR runs)"
+      "readers": "release.yml -> runway-npm.yml version-PR runs; none today: the turbo cache step reads ci/production/turbo, which this identity cannot, and builds with the local cache (STA-3969)"
     },
     {
       "name": "gh-stackra-docs",
@@ -232,7 +232,7 @@
         "repository": "stackra-inc/stackra",
         "environment": "release"
       },
-      "readers": "release.yml prerelease and runway-npm.yml (ci/build/turbo, ci/production/release)"
+      "readers": "release.yml prerelease and runway-npm.yml (ci/production/turbo, the trusted turbo cache, STA-3969; ci/production/release)"
     },
     {
       "name": "gh-stackra-registry",

@@ -1,7 +1,13 @@
 ---
 title: "0026 — Turborepo remote cache self-hosted on Cloudflare R2"
-description: "Accepted, amended 2026-11-05 (figentra-turbo-cache), amended by 0527 · 2026-10-19"
+description: "Accepted, amended 2026-11-05 (figentra-turbo-cache) and 2026-12-09 (scoped tokens), amended by 0527 · 2026-10-19"
 ---
+
+<Note>
+  Amended 2026-12-09 (STA-3969, security, "Amendment 2026-12-09: scoped tokens, no overwrite, a
+  trusted namespace" below): every cache token is bound on the server to a role and a namespace,
+  uploads never overwrite, and release and deploy builds never read what a pull request can write.
+</Note>
 
 <Note>
   Amended 2026-11-06 by [0527](/adr/0527-operated-workers-and-namespaces-as-data) (repo standards).
@@ -63,6 +69,40 @@ The owner decided on 2026-11-05 that one Figentra-owned cache serves every repos
   off. The Worker's `TURBO_CACHE_TOKEN` is CI's `TURBO_TOKEN`, as before.
 
 Decisions 2 to 4 are unchanged: signed artifacts, no lock-in, no Vercel.
+
+## Amendment 2026-12-09: scoped tokens, no overwrite, a trusted namespace
+
+STA-3969 (security, High). The audit found that a same-repository pull request could poison the cache that release
+and deploy builds read. The pull request's CI job decrypted the one cache token and the one signature key (ci-build
+`/ci/turbo`, which pull requests read), the Worker took the namespace from the client's `teamId` / `slug` query, and
+an upload overwrote an existing artifact. Decision 2's signature did not help, because the pull request held the key.
+
+- **Decision 2, as amended: tokens carry their scope.** The Worker accepts several tokens, each stored as its SHA-256
+  in `TURBO_CACHE_TOKENS` (a `vars` entry in `wrangler.jsonc`) with a role (`read` or `readwrite`) and a namespace.
+  The namespace of every key comes from the token, never from the request. A `read` token's upload answers 403. The
+  hashes are reviewed config rather than a secret: a hash of a 256-bit random token reveals nothing, and a change of
+  who may write which namespace then needs a reviewed pull request, not only vault access.
+- **No overwrite.** A fresh artifact under the key answers 409. The write is an R2 conditional put
+  (`etagDoesNotMatch: "*"`, or `etagMatches` the expired object it replaces), so a check-then-write race cannot
+  replace it either.
+- **Separate trust levels.** `pr`: ci-build `/ci/turbo` (scope `ci/build/turbo`), read by pull requests, branches,
+  main CI and the smokes, with its own signature key. `trusted`: ci-production `/ci/turbo` (scope
+  `ci/production/turbo`), read only by the protected release environments, with a different signature key. Release
+  builds (`release.yml` prerelease, `runway-npm.yml`) read and write `trusted` only. Deploy builds
+  (`runway-cloudflare-workers.yml`, `runway-image.yml`) use no remote cache (`TURBO_CACHE=local:rw`).
+- **Why pull requests do not read `trusted`.** The brief proposed a read-only `trusted` token for pull requests. Turbo's
+  signature is an HMAC, so verifying a trusted artifact needs the trusted key, which would let a pull request forge a
+  trusted tag. With separate keys such reads would all miss, so pull requests get their hits from `pr` alone.
+- **Migration.** The old single token (`TURBO_CACHE_TOKEN`, set on each deploy from ci-build `TURBO_TOKEN`) stays
+  accepted, but only in `pr` (`TURBO_CACHE_LEGACY_NAMESPACE`), so it never reaches `trusted`. It may write until the
+  cutover, `TURBO_CACHE_LEGACY_WRITES_UNTIL` = 2026-12-23T00:00:00Z, and only reads from then on. Until the owner
+  creates the ci-production folder, release builds use the local cache. Nothing breaks on the way.
+- **Enforcement.** The Worker's tests (`workers/turbo-cache/src/cache/__tests__`) and
+  `tools/scripts/__tests__/turbo-cache-trust.test.mjs`. That test fails when a release or deploy workflow signs in as
+  the pull-request or branch identity, or holds ci/build/turbo without a local-only `TURBO_CACHE`. It also fails when
+  the trusted scope is readable by those identities, or when the migration token is placed in `trusted`.
+
+Decisions 1, 3 and 4 are unchanged.
 
 ## Supersedes and sources
 
