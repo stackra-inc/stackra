@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `requestIdOf(headers)`, the request id a request carries: `REQUEST_ID_HEADER` (`x-request-id`), else the
- *          first of `LEGACY_REQUEST_ID_HEADERS` that holds one (accepted until 0.38.0), else `undefined`.
+ *          first of `LEGACY_REQUEST_ID_HEADERS` that holds one (accepted until 0.39.0), else `undefined`.
  * Boundary: pure. A value is taken only when it is a plain id (word characters, `.`, `:`, `-`, 1 to 128), so nothing a
  *           caller sends is echoed into a body, a log line or a report as it came; a header that is not one is skipped,
  *           and the next name is tried. It decides nothing about trust: the edge regenerates the id on public ingress.
@@ -19,7 +19,7 @@ const PLAIN_ID = /^[\w.:-]{1,128}$/;
  *
  * @example
  * requestIdOf(new Headers({ "x-request-id": "req_7f3a" })); // "req_7f3a"
- * requestIdOf(new Headers({ "x-figentra-request-id": "0b1c" })); // "0b1c" (a legacy edge, until 0.38.0)
+ * requestIdOf(new Headers({ "x-figentra-request-id": "0b1c" })); // "0b1c" (a legacy edge, until 0.39.0)
  * requestIdOf(new Headers({ "x-request-id": "not an id" })); // undefined
  */
 export function requestIdOf(headers: Headers): string | undefined {
