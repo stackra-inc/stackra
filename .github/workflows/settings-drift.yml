@@ -1,0 +1,98 @@
+# Stackra file contract:
+# Purpose: the nightly GitHub settings-drift check (STA-3988, the guard for STA-3970, STA-3972, STA-3973, STA-3974):
+#          runs tools/scripts/settings-drift.mjs, which reads, through the GitHub API, the settings of every repository
+#          in .github/actions/secrets-decrypt/identities.json and of the organisations that own them, and fails the run
+#          with a report (one `::error` per finding and a table in the job summary) when
+#            - an environment whose vault identity reads ci-production is not main-only,
+#            - an organisation requires no two-factor authentication,
+#            - the organisation owners or a repository's admins differ from .github/settings-drift.json,
+#            - a tag pattern admitted to a production-class environment has no active tag ruleset.
+#          It only reads (GET requests); it changes no setting.
+# Boundary: the job SKIPS, with a notice, until the owner turns it on: while the repository variable
+#           SETTINGS_DRIFT_ENABLED is not `true` nothing is read and the run is green. A manual run follows the same
+#           gate. When it is `true` the vault scope ci/build/settings-drift must hold SETTINGS_DRIFT_TOKEN; a missing
+#           value fails the run at the decrypt step, which is the right signal once the owner has opted in.
+# Owner set-up (the pull request that added this file lists it too):
+#           1. Create a read-only credential: a GitHub App installed on stackra-inc, figentra and tanel-hq, or a
+#              fine-grained token of an organisation owner, with organisation "Administration: read" and "Members:
+#              read" and repository "Administration: read" and "Environments: read" on the four repositories of
+#              identities.json. (Organisation Administration: read is what exposes two_factor_requirement_enabled.)
+#           2. Store its token as SETTINGS_DRIFT_TOKEN in the vault: project ci-build, environment prod, folder
+#              /ci/settings-drift (scope ci/build/settings-drift in scopes.json). The existing gh-stackra-main identity
+#              reads ci-build, so no new identity is needed.
+#           3. Set the repository variable SETTINGS_DRIFT_ENABLED to `true`.
+# Runtime: GitHub Actions
+# Governing contract: ADR 0525 (vault reads over OIDC, no repository secret), ADR 0512, ADR 0019, STA-3988.
+# Owner: release-operations
+# Secrets: none in the repository. SETTINGS_DRIFT_TOKEN comes by name from the vault scope ci/build/settings-drift,
+#          decrypted by the job as itself, never printed; it is exported to the step as GITHUB_DRIFT_TOKEN.
+name: Settings drift
+
+on:
+  schedule:
+    # Nightly, off the hour like the other scheduled jobs.
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+# ADR 0019 D2: nothing by default; the job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: settings-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Settings drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout (the local secrets-decrypt action and the script)
+      id-token: write # GitHub OIDC token, exchanged with the vault for ci/build/settings-drift
+    env:
+      # The owner's switch, read once so every step tests the same value (a variable, never a secret).
+      SETTINGS_DRIFT_ENABLED: ${{ vars.SETTINGS_DRIFT_ENABLED }}
+    steps:
+      # The skip is explicit and visible: a notice names what the owner must do, instead of a silent skipped job.
+      - name: Gate
+        id: gate
+        run: |
+          set -euo pipefail
+          if [ "$SETTINGS_DRIFT_ENABLED" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=settings-drift skipped::SETTINGS_DRIFT_ENABLED is not true. Store SETTINGS_DRIFT_TOKEN in the vault scope ci/build/settings-drift, then set the repository variable (see the header of this workflow)."
+          fi
+
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        if: steps.gate.outputs.enabled == 'true'
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node
+
+      - name: Read-only GitHub token (vault)
+        if: steps.gate.outputs.enabled == 'true'
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
+          scope: ci/build/settings-drift
+          names: SETTINGS_DRIFT_TOKEN
+
+      # Exits 1, and so fails the run, listing each finding; see the script's header for the finding codes.
+      - name: Check the settings
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          GITHUB_DRIFT_TOKEN: ${{ env.SETTINGS_DRIFT_TOKEN }}
+        run: node tools/scripts/settings-drift.mjs

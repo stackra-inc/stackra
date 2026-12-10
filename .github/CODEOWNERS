@@ -12,6 +12,7 @@
 /.changeset/config.json @stackra-usr
 /.github/rulesets/** @stackra-usr
 /.github/branch-protection.json @stackra-usr
+/.github/settings-drift.json @stackra-usr
 /.github/settings.yml @stackra-usr
 **/CODEOWNERS @stackra-usr
 /pnpm-workspace.yaml @stackra-usr

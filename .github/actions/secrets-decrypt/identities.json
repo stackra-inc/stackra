@@ -80,7 +80,7 @@
         "repository": "stackra-inc/stackra",
         "environment": null
       },
-      "readers": "ci.yml nightly and dispatch, heartbeats.yml, testbed-fallback.yml (main, no environment)"
+      "readers": "ci.yml nightly and dispatch, heartbeats.yml, settings-drift.yml, testbed-fallback.yml (main, no environment)"
     },
     {
       "name": "gh-stackra-branch",
