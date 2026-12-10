@@ -4,17 +4,22 @@
  *          staging plan): the job variable that holds the bootstrap token, the vault names each IdP-issued value goes
  *          under when the root runway's `providers.zitadel.bootstrap` block does not rename it (the names
  *          `@stackra/app` and `@stackra/identity` read: `STACKRA_BEARER_AUDIENCE`, `IDENTITY_BFF_CLIENT_SECRET`,
- *          `IDENTITY_IDP_ADMIN_TOKEN`, `IDENTITY_IDP_EVENTS_SIGNING_KEY`), the admin machine user's default name, role
- *          and token life, the renewal window of its token, and the Actions v2 target's default name, timeout and
- *          event types.
+ *          `IDENTITY_IDP_ADMIN_TOKEN`, `IDENTITY_IDP_EVENTS_SIGNING_KEY`, `ZITADEL_CLAIMS_SIGNING_KEY`), the admin
+ *          machine user's default name, role and token life, the renewal window of its token, the auth-events Actions
+ *          v2 target's default name, timeout and event types, and the claims target's name, timeout and function
+ *          executions (STA-4010).
  * Boundary: data only; frozen. Names, never values: the bootstrap token is read per request from the job's
  *           environment by the name here, and every value the IdP issues goes straight into the vault.
  *           `eventTypes` mirrors the keys of `@stackra/identity`'s `ZITADEL_AUTH_EVENTS` (the events its
  *           `ZitadelAuthEventsService` records); runway does not depend on `@stackra/identity`, so a new row there is
- *           a new row here, or the root runway's `events.types` lists it.
+ *           a new row here, or the root runway's `events.types` lists it. `claimsTarget`, `claimsTimeoutSeconds` and
+ *           `claimsFunctions` mirror `@stackra/identity`'s `ZITADEL_CLAIMS_ACTION` (what its `installClaimsAction`
+ *           sends), so Runway and the runtime install the same target; a test imports that constant and pins the two
+ *           equal.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (ZITADEL); ADR 0173 (secrets are names); ADR 0212 (decision 3: auth events);
- *                     ADR 0209 (decision 3: the provisioner); STA-1579; STA-3856.
+ *                     ADR 0209 (decision 3: the provisioner); ADR 0206 (amendment of 2026-12-09: the claims
+ *                     target); STA-1579; STA-3856; STA-4010.
  */
 
 /** The names and defaults `runway identity` uses. */
@@ -35,6 +40,12 @@ export const IDENTITY_BOOTSTRAP_SETTINGS = Object.freeze({
     adminToken: "IDENTITY_IDP_ADMIN_TOKEN",
     /** The signing key of the auth-events Actions v2 target (`IdpAdminOptions.eventsSigningKey`). */
     eventsKey: "IDENTITY_IDP_EVENTS_SIGNING_KEY",
+    /**
+     * The HMAC-SHA-256 key ZITADEL signs each claims call with (`ZITADEL-Signature`); the identity service reads it
+     * as a `@Secret` to check the call. ZITADEL answers it once, when the claims target is made, so no vault
+     * generator can make it.
+     */
+    claimsKey: "ZITADEL_CLAIMS_SIGNING_KEY",
   }),
   /** The admin machine user's default user name. */
   adminUserName: "identity-admin",
@@ -73,4 +84,14 @@ export const IDENTITY_BOOTSTRAP_SETTINGS = Object.freeze({
     "user.human.signed.out",
     "session.terminated",
   ] as const),
+  /** The claims target's name: `@stackra/identity`'s `installClaimsAction` finds its own target by the same name. */
+  claimsTarget: "stackra-claims",
+  /** How long ZITADEL waits for the claims endpoint, in seconds (the runtime install's default). */
+  claimsTimeoutSeconds: 10,
+  /**
+   * The function executions that call the claims target: before ZITADEL answers userinfo and before it issues an
+   * access token, so both carry the Stackra claims. The target is a call (`IdentityTargetKind.Call`): a failed
+   * claims call fails the token.
+   */
+  claimsFunctions: Object.freeze(["preuserinfo", "preaccesstoken"] as const),
 });

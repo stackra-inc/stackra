@@ -1,21 +1,23 @@
 /**
  * Stackra file contract:
  * Purpose: `MemoryIdentityProviderAdminDriver`, the in-memory driver of the `IdentityProviderAdmin` port (STA-3856):
- *          organisations, projects, apps, machine users, instance members, token expiries and targets in maps, stand-in
- *          ids and secrets from a counter, and every change recorded in order (names and ids only), so a test can tell
- *          what a run made and that a second run made nothing.
+ *          organisations, projects, apps, machine users, instance members, token expiries, targets (with their kind)
+ *          and their event and function executions in maps, stand-in ids and secrets from a counter, and every change
+ *          recorded in order (names and ids only), so a test can tell what a run made and that a second run made
+ *          nothing.
  * Boundary: calls nothing outside the process; serves tests and dry rehearsals only. A stand-in secret is
  *           `memory-<kind>-<n>`, never a real credential, and is not recorded in `calls`. Seed the maps for what the
  *           identity provider already has.
  * Runtime: node
- * Governing contract: ADR 0206; ADR 0173; STA-3856.
+ * Governing contract: ADR 0206 (amendment of 2026-12-09); ADR 0173; STA-3856; STA-4010.
  */
 import { Driver } from "@stackra/container";
 
 import { IdentityProviderAdmin } from "#core/ports/identity-provider-admin.port";
 import type { IdentityAppLive } from "#core/types/identity-app-live.type";
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
-import type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
+import type { IdentityTargetKind } from "#core/enums/identity-target-kind.enum";
+import type { IdentityTargetSpec } from "#core/types/identity-target-spec.type";
 
 /**
  * An identity provider in memory.
@@ -44,11 +46,17 @@ export class MemoryIdentityProviderAdminDriver extends Driver(IdentityProviderAd
   /** Each user's token expiries; a test seeds an existing token here. */
   readonly tokens = new Map<string, Date[]>();
 
-  /** Targets by name. */
-  readonly targets = new Map<string, { readonly id: string; readonly endpoint: string }>();
+  /** Targets by name; a test seeds an existing one without a kind, a made or updated one records its kind. */
+  readonly targets = new Map<
+    string,
+    { readonly id: string; readonly endpoint: string; readonly kind?: IdentityTargetKind }
+  >();
 
   /** Event types by target id. */
   readonly executions = new Map<string, Set<string>>();
+
+  /** Function executions (`preuserinfo`, `preaccesstoken`) by target id. */
+  readonly functions = new Map<string, Set<string>>();
 
   /** Every change, in order, names and ids only. */
   readonly calls: string[] = [];
@@ -181,26 +189,27 @@ export class MemoryIdentityProviderAdminDriver extends Driver(IdentityProviderAd
   override async findTarget(
     name: string,
   ): Promise<{ readonly id: string; readonly endpoint: string } | null> {
-    return this.targets.get(name) ?? null;
+    const target = this.targets.get(name);
+    return target === undefined ? null : { id: target.id, endpoint: target.endpoint };
   }
 
-  /** Creates the target with a stand-in signing key. */
+  /** Creates the target, of its kind, with a stand-in signing key. */
   override async createTarget(
-    spec: IdentityEventsSpec,
+    spec: IdentityTargetSpec,
   ): Promise<{ readonly id: string; readonly signingKey: string }> {
     const id = this.id("target");
-    this.targets.set(spec.target, { id, endpoint: spec.endpoint });
-    this.calls.push(`createTarget ${spec.target}`);
+    this.targets.set(spec.target, { id, endpoint: spec.endpoint, kind: spec.kind });
+    this.calls.push(`createTarget ${spec.target} ${spec.kind}`);
     return { id, signingKey: this.id("memory-signing-key") };
   }
 
-  /** Updates the endpoint; answers a stand-in key when rotating. */
+  /** Updates the endpoint and kind; answers a stand-in key when rotating. */
   override async updateTarget(
     id: string,
-    spec: IdentityEventsSpec,
+    spec: IdentityTargetSpec,
     rotateKey: boolean,
   ): Promise<string | undefined> {
-    this.targets.set(spec.target, { id, endpoint: spec.endpoint });
+    this.targets.set(spec.target, { id, endpoint: spec.endpoint, kind: spec.kind });
     this.calls.push(`updateTarget ${spec.target}${rotateKey ? " rotate" : ""}`);
     return rotateKey ? this.id("memory-signing-key") : undefined;
   }
@@ -212,6 +221,18 @@ export class MemoryIdentityProviderAdminDriver extends Driver(IdentityProviderAd
     for (const type of added) held.add(type);
     this.executions.set(targetId, held);
     if (added.length > 0) this.calls.push(`setEventExecutions ${targetId} ${added.length}`);
+  }
+
+  /** Records the functions that call the target; a change only for a function not set yet. */
+  override async setFunctionExecutions(
+    targetId: string,
+    functions: readonly string[],
+  ): Promise<void> {
+    const held = this.functions.get(targetId) ?? new Set<string>();
+    const added = functions.filter((name) => !held.has(name));
+    for (const name of added) held.add(name);
+    this.functions.set(targetId, held);
+    if (added.length > 0) this.calls.push(`setFunctionExecutions ${targetId} ${added.join(",")}`);
   }
 
   /** The next stand-in id: `<kind>-<n>`. */

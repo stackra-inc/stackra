@@ -3,10 +3,11 @@
  * Purpose: `RunwayIdentityCommand`, `runway identity <plan|apply> <env> [--rotate] [--token-days N] [--write]`
  *          (STA-3856, gap G2): bootstraps the identity provider (self-hosted ZITADEL) of one environment from the root
  *          runway's `providers.zitadel`. `plan` prints the instance, the organisation, the project, each app, the
- *          admin user, the events target and the vault locations, and calls nothing. `apply`, in a proved CI job
- *          only, makes what is missing, brings what drifted in line, writes every value the IdP issues into the vault
- *          by name (the project id, each BFF's client secret, the admin token, the events signing key, and copies for
- *          each consumer product), and prints the project id as the bearer audience; `--write` also replaces the
+ *          admin user, the events target, the claims target (STA-4010) and the vault locations, and calls nothing.
+ *          `apply`, in a proved CI job only, makes what is missing, brings what drifted in line, writes every value
+ *          the IdP issues into the vault by name (the project id, each BFF's client secret, the admin token, the
+ *          events and claims signing keys, and copies for each consumer product), and prints the project id as the
+ *          bearer audience; `--write` also replaces the
  *          instance's `ref:identity.projectId.<instance>` values in `runway.yaml` with it.
  * Boundary: a thin shell over `identityApplyPlan` and `applyIdentity`; names and ids only in every line, never a
  *           value. The ZITADEL driver reads `STACKRA_ZITADEL_BOOTSTRAP_TOKEN`, and the vault driver
@@ -14,7 +15,7 @@
  *           Deploys nothing.
  * Runtime: node
  * Governing contract: ADR 0206 (ZITADEL); ADR 0173; ADR 0506 (decision 8: the runway binary's commands); ADR 0544
- *                     (decision 7); STA-2100; STA-3856.
+ *                     (decision 7); STA-2100; STA-3856; STA-4010.
  */
 import { join } from "node:path";
 
@@ -37,7 +38,7 @@ export class RunwayIdentityCommand extends Command({
   name: "identity",
   bin: true,
   description:
-    "Plan, or in CI apply, the identity provider's bootstrap from runway.yaml: the ZITADEL organisation, project, apps, admin token and auth-events target, every issued value written into the vault by name",
+    "Plan, or in CI apply, the identity provider's bootstrap from runway.yaml: the ZITADEL organisation, project, apps, admin token, auth-events target and claims target, every issued value written into the vault by name",
   examples: [
     "runway identity plan staging",
     "runway identity apply staging --write",
@@ -55,7 +56,7 @@ export class RunwayIdentityCommand extends Command({
   /** Issue every secret again. */
   @Option({
     description:
-      "With apply: issue a new client secret for each BFF, a new admin token and a new events signing key",
+      "With apply: issue a new client secret for each BFF, a new admin token, and new events and claims signing keys",
   })
   rotate = false;
 

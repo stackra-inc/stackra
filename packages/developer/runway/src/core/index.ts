@@ -2,55 +2,67 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/runway until `stackra gen` writes the entry barrels (STA-339):
  *          the runway readers the generated configs import (`baseUrlOf`, `devPorts`, `updateFeed`, folded in from the
- *          old `./ports` entry, owner Q4; `productOf`, ADR 0335), the version 3 runway check, the JSON Schema derivation, the placement
- *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and readers (ADR 0354; `resolveRegion` and `REGION_PRESETS`, STA-2896), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
- *          `deploy`, `promote` and `rollback` orchestration (ADR 0352 decision 3, ADR 0400), the per-environment
+ *          old `./ports` entry, owner Q4; `productOf`, ADR 0335), the version 3 runway check, the JSON Schema
+ *          derivation, the placement check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan
+ *          (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the
+ *          durable action store check (`checkActionStores`, STA-2798), the runtime-only config check
+ *          (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`,
+ *          STA-1796), the region check and readers (ADR 0354; `resolveRegion` and `REGION_PRESETS`, STA-2896), the
+ *          one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and
+ *          the `deploy`, `promote` and `rollback` orchestration (ADR 0352 decision 3, ADR 0400), the per-environment
  *          deploy lock (`withDeployLock`, ADR 0435), the preview database plan (`previewDatabaseOf`, `previewSeedStep`,
- *          the `PreviewDatabaseBrancher` port, ADR 0238 decision 1), the mobile onboarding ports and the store id derivation
- *          (`mobileIdsOf`, ADR 0482), the resource kinds and sizes (ADR 0493), the approved Postgres extensions (`PostgresExtension`,
- *          `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160) with the extensions a server must hold and the script that creates them
- *          (`plannedExtensions`, `createExtensionsScript`, ADR 0160 note of 2026-11-26), the `SmokeDriver` port of the smoke
- *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
- *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
- *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `WORKERS_PACKAGE_PRESETS`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its
- *          local dev run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
+ *          the `PreviewDatabaseBrancher` port, ADR 0238 decision 1), the mobile onboarding ports and the store id
+ *          derivation (`mobileIdsOf`, ADR 0482), the resource kinds and sizes (ADR 0493), the approved Postgres
+ *          extensions (`PostgresExtension`, `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160) with the extensions a server must
+ *          hold and the script that creates them (`plannedExtensions`, `createExtensionsScript`, ADR 0160 note of
+ *          2026-11-26), the `SmokeDriver` port of the smoke step (STA-265), the Worker version proof (`WORKER_VERSION`,
+ *          `WorkerVersionProof`, `servedVersionProblem`, STA-2786), the generated Workers service target (ADR 0542:
+ *          `WORKER_BUILD_FACTS_SCHEMA`, `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`,
+ *          `renderWorkerServiceConfig`, `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`,
+ *          `WORKERS_PACKAGE_PRESETS`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`; its local dev
+ *          run, STA-3294 Q10: `DevServiceRuntime`, `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS`,
  *          `renderWorkerDevConfig`; the product's API gateway, STA-3827: `WORKER_GATEWAY`,
  *          `WORKER_GATEWAY_SETTINGS_SCHEMA`, `GATEWAY_MOUNT_PATTERN`, `checkWorkersGateway`, `gatewayRoutesOf`,
- *          `isPrivateWorkerMember`, `gatewayBindingOf`, `gatewayPlanOf`, `gatewayWorkerNameOf`,
- *          `renderGatewayConfig`), the one-Worker app bundle and its Workers for Platforms destination (ADR 0542
- *          amendment of 2026-12-08, STA-3622: `mergeWorkerBuildFacts`, `WORKER_BUNDLE_FACTS_SCHEMA`, `WORKER_BUNDLE_FILES`,
+ *          `isPrivateWorkerMember`, `gatewayBindingOf`, `gatewayPlanOf`, `gatewayWorkerNameOf`, `renderGatewayConfig`),
+ *          the one-Worker app bundle and its Workers for Platforms destination (ADR 0542 amendment of 2026-12-08,
+ *          STA-3622: `mergeWorkerBuildFacts`, `WORKER_BUNDLE_FACTS_SCHEMA`, `WORKER_BUNDLE_FILES`,
  *          `renderWorkerBundleEntry`, `CLOUDFLARE_WFP_SETTINGS_SCHEMA`, `renderWfpMetadata`, `wfpScriptIdsOf`,
- *          `wfpOwnerIssuesOf`, `wfpSecretNamesOf`, `WFP_TAGS` and the `WorkersForPlatforms` port), the non-interactive EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`, STA-3701), the after-cutover checklist of a host move (`cutoverChecklist`, `renderCutoverChecklist`, `CUTOVER_CONSOLES`, STA-3688), the transient platform failures a deploy retries (`transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), the per-environment Secrets Store names (`secretsStoreNamesOf`, `checkSecretsStoreEnvironments`, `SecretsStoreBinding`, STA-3796), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
- *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
- *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
- *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
- *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
- *          for the CLI's checks to share), the
- *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`; empty
- *          since `compose` was driven), a service
- *          member's own destination check (`checkServiceDestinations`, `plannedServiceDestinations`, ADR 0542
- *          decision 2), the service principals of `runway principals` (STA-3586: the `ServiceAccounts` port,
- *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`),
- *          the identity provider's bootstrap of `runway identity` (STA-3856: the `IdentityProviderAdmin` port,
- *          `IDENTITY_BOOTSTRAP_SETTINGS`, `identityApplyPlan` and its types),
- *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data
- *          (ADR 0544, STA-3616: the `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and
- *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
- *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
- *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
- *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
- *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's mobile settings text
- *          on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734),
- *          the Compose target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`,
- *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
- *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), the
- *          Compose stacks on an SSH host (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress` ports,
- *          `COMPOSE_STACK_DEFAULTS`, `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), their enums,
- *          errors and types. The vault stage (STA-3858): the `VaultProvisioner` and
- *          `SecretsStore` ports, the generator registry (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`,
- *          `defaultGeneratorContext`), the layout (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`,
- *          `ensureGeneratedSecrets`), the line printer (`vaultChangeLine`) and their types.
+ *          `wfpOwnerIssuesOf`, `wfpSecretNamesOf`, `WFP_TAGS` and the `WorkersForPlatforms` port), the non-interactive
+ *          EAS sequence check (`easPreflight`, `EAS_SEQUENCE`, `EasSequenceStep`, `appleTeamEnvOf`, `APPLE_TEAM_TYPES`,
+ *          STA-3701), the after-cutover checklist of a host move (`cutoverChecklist`, `renderCutoverChecklist`,
+ *          `CUTOVER_CONSOLES`, STA-3688), the transient platform failures a deploy retries (`transientReasonOf`,
+ *          `TRANSIENT_PLATFORM_ERRORS`, STA-3696), the vault to Secrets Store sync preflight (`checkSecretsStoreSync`,
+ *          `secretsStoreSyncLines`, `secretsStoreRequirementsOf`, `SECRETS_STORE_NAME_PATTERN`, STA-3698), the
+ *          per-environment Secrets Store names (`secretsStoreNamesOf`, `checkSecretsStoreEnvironments`,
+ *          `SecretsStoreBinding`, STA-3796), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`,
+ *          `renderResolvedRunway`, `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration
+ *          `stackra runway show --resolved` prints and a self-hosted driver reads), the root defaults table and its
+ *          comparison (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of
+ *          2026-12-04), the refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code
+ *          `runway_engine_block_removed`, for the CLI's checks to share), the destinations named before their driver
+ *          ships (`PLANNED_DESTINATIONS`, `plannedDestinations`; empty since `compose` was driven), a service member's
+ *          own destination check (`checkServiceDestinations`, `plannedServiceDestinations`, ADR 0542 decision 2), the
+ *          service principals of `runway principals` (STA-3586: the `ServiceAccounts` port,
+ *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`), the
+ *          identity provider's bootstrap of `runway identity` (STA-3856: the `IdentityProviderAdmin` port,
+ *          `IDENTITY_BOOTSTRAP_SETTINGS`, `identityApplyPlan` and its types), the production watch (STA-3695:
+ *          `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data (ADR 0544, STA-3616: the
+ *          `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and `DatabaseBackups` ports, the cluster and
+ *          database schemas and defaults, `planData`, `applyData`, `readDataLive`, rotation, the Pigsty inventory
+ *          render and import, the restore plan; and, for the data step of a deploy, STA-3842: its targets,
+ *          `dataTargetsOf`, and the words it needs before it writes data, `deployConfirmation`), the Cloudflare account
+ *          resources of `runway resources` (STA-3856: the `CloudflareResources` port, `CloudflareResourceKind`,
+ *          `cloudflareResourcePlanOf` and its types), the console's mobile settings text on how a member's app reaches
+ *          the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734), the Compose target's pure
+ *          planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`, `runtimeConfigOf`, `secretsFileOf`,
+ *          `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`, `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`,
+ *          `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), the Compose stacks on an SSH host
+ *          (STA-3856 gap G1: the `ComposeHost`, `VaultReader` and `TunnelIngress` ports, `COMPOSE_STACK_DEFAULTS`,
+ *          `composeStackSettingsOf`, `composeStackRenderOf`, `composeStacksOf`), their enums, errors and types. The
+ *          vault stage (STA-3858): the `VaultProvisioner` and `SecretsStore` ports, the generator registry
+ *          (`SECRET_GENERATORS`, `SecretFormat`, `generateSecret`, `defaultGeneratorContext`), the layout
+ *          (`vaultLayoutOf`, `VAULT_DEFAULTS`), the two steps (`provisionVault`, `ensureGeneratedSecrets`), the line
+ *          printer (`vaultChangeLine`) and their types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -87,6 +99,9 @@ export type { IdentityApplyPlan } from "#core/types/identity-apply-plan.type";
 export type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
 export type { IdentityAppLive } from "#core/types/identity-app-live.type";
 export type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
+export type { IdentityClaimsSpec } from "#core/types/identity-claims-spec.type";
+export type { IdentityTargetSpec } from "#core/types/identity-target-spec.type";
+export { IdentityTargetKind } from "#core/enums/identity-target-kind.enum";
 export type { ServicePrincipalRow } from "#core/types/service-principal-row.type";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.constant";

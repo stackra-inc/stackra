@@ -21,7 +21,8 @@
  *           in its associated domains. Personal data and secrets are never logged.
  * Runtime: isomorphic
  * Governing contract: ADR 0206; ADR 0207; ADR 0235 (decision 1); RFC 8628; ADR 0376; ADR 0410 (STA-834); RFC 8176; STA-1264; STA-1263;
- *                     STA-1538 (passkeys); STA-1543 (erasure); STA-1580 (session list); STA-1586 (operator bootstrap); STA-2817 (reading the login policy; the sign-in-safe write order).
+ *                     STA-1538 (passkeys); STA-1543 (erasure); STA-1580 (session list); STA-1586 (operator bootstrap); STA-2817 (reading the login policy; the sign-in-safe write order);
+ *                     STA-4010 (the claims target's shape is `ZITADEL_CLAIMS_ACTION`, shared with `runway identity apply`).
  */
 import { Driver } from "@stackra/container";
 import { Enum } from "@stackra/contracts";
@@ -45,6 +46,7 @@ import type {
   PasskeyRequestOptions,
   PasskeySignInChallenge,
 } from "#contracts/index";
+import { ZITADEL_CLAIMS_ACTION } from "#core/constants/zitadel-claims-action.constant";
 import { IdpAdminUnavailableError } from "#core/errors/idp-admin-unavailable.error";
 import { IdpUserExistsError } from "#core/errors/idp-user-exists.error";
 import { randomToken } from "#core/functions/random-token.function";
@@ -60,12 +62,6 @@ const UNKNOWN: readonly number[] = [404];
 
 /** The statuses ZITADEL answers a refused passkey check with. */
 const REFUSED: readonly number[] = [400, 404, 412];
-
-/** The claims action's target name: an install finds its own target by it. */
-const CLAIMS_TARGET = "stackra-claims";
-
-/** The functions the claims action runs on: the userinfo answer and the access token. */
-const CLAIMS_FUNCTIONS: readonly string[] = ["preuserinfo", "preaccesstoken"];
 
 /** How many sessions one search reads. */
 const PAGE = 100;
@@ -603,18 +599,24 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
    * then the `preuserinfo` and `preaccesstoken` function executions set to it.
    */
   async installClaimsAction(input: ClaimsActionInput): Promise<ClaimsActionInstall> {
+    // The shape `runway identity apply` (STA-4010) sends for the same target: one constant, so the two never fight.
     const target = {
-      name: CLAIMS_TARGET,
+      name: ZITADEL_CLAIMS_ACTION.target,
       endpoint: input.endpoint,
-      timeout: `${input.timeoutSeconds ?? 10}s`,
-      restCall: { interruptOnError: true },
+      timeout: `${input.timeoutSeconds ?? ZITADEL_CLAIMS_ACTION.timeoutSeconds}s`,
+      restCall: { interruptOnError: ZITADEL_CLAIMS_ACTION.interruptOnError },
     };
     const { body: found } = await this.call({
       method: "POST",
       path: "/v2/actions/targets/search",
       json: {
         filters: [
-          { targetNameFilter: { targetName: CLAIMS_TARGET, method: "TEXT_FILTER_METHOD_EQUALS" } },
+          {
+            targetNameFilter: {
+              targetName: ZITADEL_CLAIMS_ACTION.target,
+              method: "TEXT_FILTER_METHOD_EQUALS",
+            },
+          },
         ],
       },
     });
@@ -638,7 +640,7 @@ export class ZitadelIdpAdminDriver extends Driver(IdpAdmin) {
         throw new Error("ZITADEL created the claims target without an id or signing key");
       installed = { targetId: id, signingKey };
     }
-    for (const name of CLAIMS_FUNCTIONS)
+    for (const name of ZITADEL_CLAIMS_ACTION.functions)
       await this.call({
         method: "PUT",
         path: "/v2/actions/executions",
