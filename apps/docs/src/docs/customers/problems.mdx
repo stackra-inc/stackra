@@ -1,0 +1,100 @@
+---
+title: "Problem details"
+description: "What a refused API call answers: the RFC 9457 problem body, its ten kinds and statuses, the platform codes, and what a client should do with each."
+icon: "triangle-alert"
+---
+
+{/* Stackra file contract: Purpose: the customer reference that every refusal's `type` links into (`PROBLEM_DOCS#<code>` of @stackra/errors): the RFC 9457 `application/problem+json` body a Stackra service, Worker or gateway answers, the ten kinds with their status, title and retry default, the transport codes and the core refusals, each with an anchor named after its code, and what a client does with each. Boundary: customer-facing documentation only; the source of truth is `ErrorKind` and `TransportCode` meta in @stackra/errors (`problemTable()`), and a change there needs the same change here. An app's own domain codes are not listed: their `type` lands on this page, whose kind sections still apply. Runtime: docs. Governing contract: ADR 0232 (amendment of 2026-12-09: one generated error contract, STA-3952); ADR 0140 (the envelope and the ten kinds); ADR 0231 (snake_case codes); RFC 9457. */}
+
+When a Stackra API refuses a call, it answers **problem details** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457))
+with `Content-Type: application/problem+json`. Every service answers the same way, as do the Workers and the API
+gateway in front of them. Branch on `kind` (or `category`) and `retryable`. Never branch on `title` or `detail`, which
+are for people.
+
+```json
+{
+  "type": "https://docs.stackra.figentra.com/customers/problems#order_locked",
+  "title": "Conflict",
+  "status": 409,
+  "instance": "/orders/ord_1/cancel",
+  "code": "order_locked",
+  "kind": "conflict",
+  "category": "conflict",
+  "retryable": false,
+  "details": { "orderId": "ord_1" },
+  "correlationId": "req_01JF9X2K7M",
+  "action": "orders.order.cancel@1"
+}
+```
+
+| Member          | Meaning                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `type`          | This page, at the section of the code. A domain code of an app lands on the page; read its kind's section. |
+| `title`         | The kind's short summary, the same for every refusal of the kind.                                          |
+| `status`        | The HTTP status of the answer.                                                                             |
+| `detail`        | Optional. A sentence about this occurrence, for people.                                                    |
+| `instance`      | Optional. The request path that was refused (never its query string).                                      |
+| `code`          | The snake_case refusal code. Stable: a rename is a breaking change.                                        |
+| `kind`          | One of the ten kinds below.                                                                                |
+| `category`      | The kind's category (the same word, except `precondition_failed` for the kind `failed_precondition`).      |
+| `retryable`     | Whether the same call may succeed later. Retry only when it is `true`, with backoff.                       |
+| `details`       | Optional. The refusal's declared fields (such as the order id).                                            |
+| `fieldErrors`   | Optional. The refused input paths and why, for a form to show on its fields.                               |
+| `correlationId` | The call's id, also in the `x-request-id` header. Quote it when you ask for support.                       |
+| `action`        | Optional. The key of the action or query that refused.                                                     |
+
+The body keeps every field of the older error envelope where it was, so a client written against the envelope keeps
+working. A typed Encore endpoint carries the same problem in the `details` of its error body. The generated clients
+and SDKs decode all of these forms, and an older producer's plain envelope too.
+
+## The ten kinds
+
+| Kind                                                   | Status | Title                   | Retryable | What a client does                                      |
+| ------------------------------------------------------ | ------ | ----------------------- | --------- | ------------------------------------------------------- |
+| <a id="validation" /> `validation`                     | 400    | Invalid input           | no        | Show `fieldErrors` on the form; fix the input.          |
+| <a id="unauthenticated" /> `unauthenticated`           | 401    | Authentication required | no        | Sign in again, then retry once.                         |
+| <a id="entitlement_required" /> `entitlement_required` | 402    | Entitlement required    | no        | Show the upgrade path for the feature.                  |
+| <a id="forbidden" /> `forbidden`                       | 403    | Forbidden               | no        | Tell the user they may not do this.                     |
+| <a id="not_found" /> `not_found`                       | 404    | Not found               | no        | The reference does not exist for this caller.           |
+| <a id="conflict" /> `conflict`                         | 409    | Conflict                | no        | Reload the record; its state forbids the change.        |
+| <a id="failed_precondition" /> `failed_precondition`   | 412    | Precondition failed     | no        | Meet the precondition the code names, then retry.       |
+| <a id="rate_limited" /> `rate_limited`                 | 429    | Too many requests       | yes       | Wait for `Retry-After`, then retry.                     |
+| <a id="unavailable" /> `unavailable`                   | 503    | Service unavailable     | yes       | Retry with backoff.                                     |
+| <a id="internal" /> `internal`                         | 500    | Internal error          | no        | Report the `correlationId`; the body says nothing more. |
+
+A code without a section of its own on this page, such as an app's `order_locked`, follows its kind's row.
+
+## Transport codes
+
+These codes are answered before any action runs. Each reports a kind, with the status HTTP names for it.
+
+| Code                                                   | Kind          | Status  | When                                                                   |
+| ------------------------------------------------------ | ------------- | ------- | ---------------------------------------------------------------------- |
+| <a id="method_not_allowed" /> `method_not_allowed`     | `validation`  | 405     | The path is served, but not under this method. `Allow` names the ones. |
+| <a id="payload_too_large" /> `payload_too_large`       | `validation`  | 413     | The body is larger than the call accepts.                              |
+| <a id="request_timeout" /> `request_timeout`           | `unavailable` | 408     | The body did not arrive in time; the connection closes. Retry.         |
+| <a id="invalid_body" /> `invalid_body`                 | `validation`  | 400     | The body is not the JSON object the call reads.                        |
+| <a id="upstream_unavailable" /> `upstream_unavailable` | `unavailable` | 503     | The API gateway could not reach the service behind it. Retry.          |
+| <a id="request_refused" /> `request_refused`           | either        | 401/403 | A request check failed (`unauthenticated`, 401, or `forbidden`, 403).  |
+
+`request_refused` names no check on purpose, so a caller cannot probe which one failed.
+
+## Core refusals
+
+| Code                                                                 | Kind          | When                                                                      |
+| -------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
+| <a id="bridge_rejected" /> `bridge_rejected`                         | `forbidden`   | The desktop page called a bridge key the app does not allow.              |
+| <a id="idempotency_key_in_progress" /> `idempotency_key_in_progress` | `conflict`    | The first call with this `Idempotency-Key` still runs (`Retry-After: 1`). |
+| <a id="idempotency_key_reused" /> `idempotency_key_reused`           | `conflict`    | The key was sent again with a different body. Use a new key.              |
+| <a id="live_read_only" /> `live_read_only`                           | `conflict`    | A write to structural configuration in live; change it in a sandbox.      |
+| <a id="workflow_timed_out" /> `workflow_timed_out`                   | `unavailable` | A workflow waited past its step deadline and undid its steps.             |
+
+`forbidden`, `not_found`, `unauthenticated`, `entitlement_required` and `rate_limited` are also core refusal codes:
+see their kind's row.
+
+## For SDK users
+
+A generated SDK raises `ApiError` with `status`, `code`, `kind`, `category`, `retryable`, `type`, `title` and
+`correlationId` (in PHP, the code is `errorCode`). A proxy's error page that is not JSON, such as an HTML 502, never
+raises a parse error. The SDK fills the kind, title and retry flag in from the status and takes the correlation id from
+the `x-request-id` header.

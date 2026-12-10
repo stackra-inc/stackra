@@ -57,6 +57,41 @@ name. Stop minting a `callId` for a call made inside a request: leave it out and
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}
 
+#### Refusals answer RFC 9457 problem details (`application/problem+json`)
+
+**What changes.** Every refusal a Stackra service, Worker or gateway answers over HTTP is now RFC 9457 problem details
+with `Content-Type: application/problem+json`
+([ADR 0232, amendment of 2026-12-09](/adr/0232-stackra-errors-package)). The body keeps every field of the ADR 0140
+envelope (`code`, `category`, `retryable`, `details`, `fieldErrors`, `correlationId`, `action`) where it was, and adds
+`type` (the docs link of the code, `https://docs.stackra.figentra.com/customers/problems#<code>`), `title` (the
+kind's fixed phrase), `status` and `kind`. Statuses do not change. One table in `@stackra/errors` drives every
+transport, so these follow from it too:
+
+- The gateway's `method_not_allowed` (405) and `upstream_unavailable` (503) are `TransportCode`s of the kinds
+  `validation` and `unavailable`, as are `payload_too_large` (413), `request_timeout` (408) and `invalid_body` (400).
+- A typed Encore endpoint throws `APIError` with the problem as its `details` and the refusal code as its message;
+  given `app.reporter` (gen passes it), an error that is not a refusal is reported once and answered `internal`
+  instead of Encore's own 500. `TypedCallAnswer.envelope` is typed `ProblemDetails`.
+- `openapi.json` answers each operation with one `application/problem+json` response per kind status (400 to 503)
+  and the `StackraProblem` schema, instead of one `default` `Refusal` response.
+- Generated clients decode the problem (and still an older producer's envelope, and Encore's typed body) with the new
+  `fromProblem`; the decoded refusal carries it as `problem` (docs link, status, correlation id). The generated SDKs'
+  `ApiError` gains `kind`, `retryable`, `type`, `title` and `correlationId` (PHP: `errorCode` for the code), and a
+  non-JSON 5xx no longer throws a parse error: its kind comes from the status.
+
+**Find it.**
+
+```bash
+git grep -nE "toEqual\(\{ *code:|toStrictEqual\(\{ *code:" -- ':!node_modules'   # tests that compare a whole refusal body
+git grep -nE "components/responses/Refusal|\.envelope\[" -- ':!node_modules'       # the old OpenAPI ref, typed answers
+git grep -nE "new ApiError\(" -- ':!node_modules'                                    # SDK errors you build yourself
+```
+
+**Edit.** Compare refusal bodies with `toMatchObject` or on `code`, `kind` and `retryable`, or build the expected body
+with `problemOf(...)` from `@stackra/errors`. Point any hand-written OpenAPI reference at
+`#/components/responses/<Kind>` (such as `NotFound`). Run `stackra gen` so your routes, typed endpoints, OpenAPI and
+SDKs are written again. A client that accepts only `application/json` reads the same JSON: no edit.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and

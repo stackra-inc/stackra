@@ -76,6 +76,52 @@ answered on 2026-10-20 that one package holds the base error and the platform ho
 planned — a house lint rule forbids `throw new Error(` and `throw "..."` in packages, apps and services, and the code-standards steward reviews
 the rule's exceptions. The envelope round-trip is tested in `core`, and the category-to-UX mapping is tested in `react`.
 
+## Amendment of 2026-12-09: one generated error contract (RFC 9457 problem details)
+
+The 9 Dec observability audit (standard row E3, theme T5) found the mapping of 0140 decision 3 generated for the HTTP
+status only: four envelopes in `@stackra/app` and the gateway Worker were written by hand, the typed Encore bridge and
+OpenAPI had their own shapes, and the SDKs broke on a body that was not JSON. This amendment supersedes the
+hand-written transport mappings that [0140](/adr/0140-error-envelope-and-error-kinds) left to each transport. 0140's
+envelope and its ten categories are unchanged. Owner: STA-3952.
+
+1. **The wire form is RFC 9457 problem details.** Every refusal answered over HTTP is `application/problem+json`. The
+   body has the standard members `type`, `title`, `status`, `detail` (optional) and `instance` (optional, the path
+   only). It also has the extension members `code`, `kind`, `category`, `retryable` and `correlationId`, plus the
+   envelope's `details`, `fieldErrors` and `action`. The problem is a superset of the 0140 envelope, so a client that
+   reads the envelope keeps working. `type` is the docs link of the code (`PROBLEM_DOCS#<code>`, the customer page
+   "Problem details"). `title` is the kind's fixed phrase and never a refusal's message.
+2. **One table.** `ErrorKind` meta is the table: category, HTTP status, default retry flag and title. `TransportCode`
+   lists the refusals a transport answers before any action runs. Each is mapped to a kind and to the status that HTTP
+   fixes for it: `method_not_allowed` 405, `payload_too_large` 413, `request_timeout` 408, `invalid_body` 400 and
+   `upstream_unavailable` 503. A transport code is never a new kind.
+3. **Functions, not literals.** `problemOf(source, context)` builds the problem of a refusal, a `{ kind, code?,
+retryable? }` or a transport code. `problemResponse(problem)` answers it. `fromProblem(body, { status })` reads
+   back a problem, an older envelope or Encore's typed `{ code, message, details }`. `problemTable()` is the table as
+   data. No transport writes a status, a title or an envelope literal.
+4. **Every transport reads the table.**
+   - The raw HTTP adapters (`answerRefusal`, `answerFailure`, the guarded call, the Workers service and bundle) call
+     `problemOf`.
+   - The typed Encore bridge throws `APIError` with the problem as its `details`. Given the app's reporter, it reports a
+     non-refusal error once and answers the `internal` problem.
+   - The gateway Worker gets its rows written in by gen as `PROBLEMS`.
+   - OpenAPI has one `application/problem+json` response per kind status and the `StackraProblem` schema.
+   - The generated clients decode with `fromProblem`. The SDKs carry the kind rows as `KINDS`, so a non-JSON 5xx
+     decodes from its status and never throws a parse error.
+5. **Still open (follow-ups of STA-3952).**
+   - CLI exit codes and the MCP error mapping still read their own tables, because `@stackra/console` and
+     `@stackra/mcp` do not depend on this package yet.
+   - The queue retry or dead-letter decision is owned by the `retryDecision()` lane.
+   - A per-app docs origin for `type` is not built.
+
+Enforcement of this amendment:
+
+- `problem-of.function.test.ts` checks every kind and every transport code against the status and the body.
+- `from-problem.function.test.ts` checks the decode of all three body forms.
+- The gateway test checks that the gateway's answers equal `problemOf`'s rows.
+- An OpenAPI snapshot covers the problem schema and the responses.
+- The SDK test runs the emitted client against a problem, an envelope, Encore's body and an HTML 502.
+- The clients' `http-call` test checks the decoded `problem`.
+
 ## Alternatives
 
 - Keep raw `Error` objects and strings: rejected; the envelope could not be generated from them.

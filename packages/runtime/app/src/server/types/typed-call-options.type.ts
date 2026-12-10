@@ -65,7 +65,7 @@ export interface TypedCallOptions {
 
   /**
    * Where an error that is not a refusal goes, once, before the call answers the `internal` problem. Without it such
-   * an error propagates for Encore's own 500, as before 0.37.
+   * an error propagates for Encore's own 500, as before 0.38.
    */
   readonly reporter?: ErrorReporter;
 }
