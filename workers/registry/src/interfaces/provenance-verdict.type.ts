@@ -1,12 +1,10 @@
 /**
  * Stackra file contract:
- * Purpose: `ProvenanceVerdict`: the verdict of `checkProvenance`.
- * Boundary: no chain verification: Fulcio and Rekor are checked by consumers (`gh attestation verify`) and the
- *           release smoke job, as the ADR decides. shortcut: the identity is found as a byte string in the
- *           certificate DER rather than by parsing its SAN extension; upgrade to an X.509 parser if a client ever
- *           sends a certificate whose other fields could carry that URI.
+ * Purpose: `ProvenanceVerdict`: the verdict of `checkProvenance`: the statement's predicate type when the bundle names
+ *          the tarball and verifies against the pinned Sigstore trust root, or the reason it is refused.
+ * Boundary: types only.
  * Runtime: worker
- * Governing contract: ADR 0453 (decision 9).
+ * Governing contract: ADR 0453 (decision 9, amendment 2026-12-09).
  */
 
 /** The verdict of `checkProvenance`. */

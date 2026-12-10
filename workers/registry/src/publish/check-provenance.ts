@@ -1,28 +1,23 @@
 /**
  * Stackra file contract:
- * Purpose: `checkProvenance`: the provenance check of one publish.
- * Boundary: no chain verification: Fulcio and Rekor are checked by consumers (`gh attestation verify`) and the
- *           release smoke job, as the ADR decides. shortcut: the identity is found as a byte string in the
- *           certificate DER rather than by parsing its SAN extension; upgrade to an X.509 parser if a client ever
- *           sends a certificate whose other fields could carry that URI.
+ * Purpose: `checkProvenance`: the provenance check of one publish. The bundle must be a Sigstore DSSE bundle whose
+ *          in-toto statement names this tarball (by SHA-512, as npm writes it, or SHA-256) and has a predicate type,
+ *          and it must verify cryptographically against the pinned Sigstore trust root (`verifyBundle`): a Fulcio
+ *          certificate for exactly the trusted publisher's workflow identity and OIDC issuer, a valid DSSE signature,
+ *          and a Rekor entry whose signed entry timestamp verifies (STA-3976 F2; before it, the identity was a
+ *          substring of the certificate bytes and nothing was verified).
+ * Boundary: pure apart from Web Crypto. What `verifyBundle` does not check is listed in its file contract and in ADR
+ *           0453's amendment of 2026-12-09.
  * Runtime: worker
- * Governing contract: ADR 0453 (decision 9).
+ * Governing contract: ADR 0453 (decision 9, amendment 2026-12-09).
  */
 import { fromBase64 } from "#src/bytes/from-base64";
 import type { ProvenanceVerdict } from "#src/interfaces/provenance-verdict.type";
 import type { PublisherRow } from "#src/interfaces/publisher-row.interface";
+import type { ProvenanceTrust } from "#src/interfaces/provenance-trust.interface";
+import type { SigstoreBundle } from "#src/interfaces/sigstore-bundle.interface";
 import type { TarballDigests } from "#src/interfaces/tarball-digests.interface";
-
-/** The parts of a Sigstore bundle (v0.1 to v0.3) the check reads. */
-interface SigstoreBundle {
-  readonly verificationMaterial?: {
-    readonly certificate?: { readonly rawBytes?: string };
-    readonly x509CertificateChain?: {
-      readonly certificates?: readonly { readonly rawBytes?: string }[];
-    };
-  };
-  readonly dsseEnvelope?: { readonly payload?: string };
-}
+import { verifyBundle } from "#src/publish/sigstore/verify-bundle";
 
 /** The in-toto statement inside the envelope. */
 interface Statement {
@@ -40,42 +35,42 @@ const refuse = (reason: string): ProvenanceVerdict => ({ ok: false, reason });
  * @param bundle - the `.sigstore` attachment's text, or null when it is missing.
  * @param digests - the tarball's SHA-256 and SHA-512 hex; a subject matches by either (npm writes sha512).
  * @param publisher - the trusted publisher of the token's repository.
+ * @param against - the trust root and the expected OIDC issuer.
  * @example
- * checkProvenance(text, digests, publisher); // { ok: true, predicateType: "https://slsa.dev/provenance/v1" }
+ * await checkProvenance(text, digests, publisher, { trust: SIGSTORE_PUBLIC_GOOD, issuer });
+ * // { ok: true, predicateType: "https://slsa.dev/provenance/v1" }
  */
-export function checkProvenance(
+export async function checkProvenance(
   bundle: string | null,
   digests: Pick<TarballDigests, "sha256" | "sha512">,
   publisher: PublisherRow,
-): ProvenanceVerdict {
+  against: ProvenanceTrust,
+): Promise<ProvenanceVerdict> {
   if (bundle === null) return refuse("provenance bundle is missing");
   let parsed: SigstoreBundle;
   let statement: Statement;
   try {
     parsed = JSON.parse(bundle) as SigstoreBundle;
+    const payload = parsed.dsseEnvelope?.payload;
     statement = JSON.parse(
-      new TextDecoder().decode(fromBase64(parsed.dsseEnvelope?.payload ?? "")),
+      new TextDecoder().decode(fromBase64(typeof payload === "string" ? payload : "")),
     ) as Statement;
   } catch {
     return refuse("provenance bundle is not a Sigstore DSSE bundle");
   }
+  if (parsed.dsseEnvelope?.payloadType !== "application/vnd.in-toto+json")
+    return refuse("provenance bundle is not an in-toto statement");
   const matches = (subject: NonNullable<Statement["subject"]>[number]): boolean =>
     subject.digest?.sha512 === digests.sha512 || subject.digest?.sha256 === digests.sha256;
   if (!(statement.subject ?? []).some(matches))
     return refuse("provenance subject is not this tarball");
   if (typeof statement.predicateType !== "string")
     return refuse("provenance has no predicate type");
-  const material = parsed.verificationMaterial;
-  const raw =
-    material?.certificate?.rawBytes ?? material?.x509CertificateChain?.certificates?.[0]?.rawBytes;
-  if (raw === undefined) return refuse("provenance has no signing certificate");
-  let der: string;
-  try {
-    der = String.fromCodePoint(...fromBase64(raw));
-  } catch {
-    return refuse("provenance certificate is not base64");
-  }
-  const identity = `https://github.com/${publisher.repository}/${publisher.workflow}@${publisher.ref}`;
-  if (!der.includes(identity)) return refuse(`provenance was not signed by ${identity}`);
+  // The statement read above is the one the verification covers: `verifyBundle` checks the same payload bytes.
+  const verdict = await verifyBundle(parsed, against.trust, {
+    identity: `https://github.com/${publisher.repository}/${publisher.workflow}@${publisher.ref}`,
+    issuer: against.issuer,
+  });
+  if (!verdict.ok) return refuse(verdict.reason);
   return { ok: true, predicateType: statement.predicateType };
 }
