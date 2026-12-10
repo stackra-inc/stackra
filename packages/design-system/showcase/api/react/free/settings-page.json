@@ -1,0 +1,343 @@
+{
+  "generatedFrom": {
+    "hash": "56f73a01fa30d8dd",
+    "propsFiles": [
+      "ui/src/react/settings-page/settings-page-nav.props.ts",
+      "ui/src/react/settings-page/settings-page.props.ts"
+    ]
+  },
+  "importLine": "import { SettingsPage } from \"@stackra/ui/react\";",
+  "key": "free/settings-page",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the new section's id once a change is allowed (the guard passed).",
+          "name": "onSectionChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(sectionId: string) => void"
+        },
+        {
+          "description": "Closes the settings page; given, the page draws a close button and Escape presses it (through the guard).",
+          "name": "onClose",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Saves the changes; a returned promise keeps Save busy. Left out, the page draws no save bar (settings that save at once).",
+          "name": "onSave",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void | Promise<void>"
+        },
+        {
+          "description": "Drops the changes: called by Discard and when the person confirms leaving a dirty section.",
+          "name": "onDiscard",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "SettingsPage",
+      "props": [
+        {
+          "description": "The side menu: groups of sections, in order. The last group is usually the `danger` one.",
+          "name": "groups",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly SettingsPageGroup[]"
+        },
+        {
+          "description": "How a section becomes a link: `hash` (the default) makes it `#<id>` and the page follows the fragment, back and\nforward buttons included; `route` follows each section's `href` through the app's router, and the app passes\nthe current section as `sectionId` from its route.",
+          "name": "routing",
+          "required": false,
+          "source": "stackra",
+          "type": "\"hash\" | \"route\""
+        },
+        {
+          "description": "The current section's id, when the app controls it (always in `route` routing).",
+          "name": "sectionId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The first section shown when nothing else picks one (no `sectionId`, no matching fragment). Defaults to the first section.",
+          "name": "defaultSectionId",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The page's `h1`, usually the current section's name (\"General\").",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "One line under the title, for example what the section controls.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The trail slot at the top of the content, usually a `Breadcrumbs` (\"Project / Settings / General\").",
+          "name": "breadcrumbs",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "Actions at the end of the content header, before the close button, for example a \"History\" button.",
+          "name": "actions",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The close button's accessible name. Defaults to the `ui` catalogue's \"Close settings\".",
+          "name": "closeLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The scope or project switcher above the menu, for example a `Select` of the person's projects.",
+          "name": "switcher",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The settings search above the menu, for example a `SearchField`. The app filters `groups` itself.",
+          "name": "search",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The spoken name of the side menu's `nav` landmark. Defaults to the `ui` catalogue's \"Settings sections\".",
+          "name": "navLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The label of the section picker that replaces the menu at narrow widths. Defaults to the `ui` catalogue's \"Section\".",
+          "name": "sectionPickerLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The current section's content.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "A muted note under the content, for example \"Shared with the project's members.\".",
+          "name": "footerNote",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True while the current section holds unsaved changes: the save bar shows and every way out asks first.",
+          "name": "isDirty",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True while a save runs that the bar did not start.",
+          "name": "isSaving",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to refuse Save, for example while the form is invalid.",
+          "name": "isSaveDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The save bar's message. Defaults to the `ui` catalogue's \"Changes wait for Save\".",
+          "name": "saveMessage",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The save button's text. Defaults to the SaveBar's own \"Save\".",
+          "name": "saveLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The discard button's text. Defaults to the SaveBar's own \"Discard\".",
+          "name": "discardLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The app's own leave question, resolving true to drop the changes. Left out, the page asks through its own\n`LeaveConfirmation` with the words below.",
+          "name": "confirmLeave",
+          "required": false,
+          "source": "stackra",
+          "type": "() => boolean | Promise<boolean>"
+        },
+        {
+          "description": "The leave question. Defaults to the `ui` catalogue's \"Discard unsaved changes?\".",
+          "name": "leaveTitle",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "What leaving costs. Defaults to the `ui` catalogue's sentence.",
+          "name": "leaveDescription",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The button that stays. Defaults to the `ui` catalogue's \"Keep editing\".",
+          "name": "stayLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The button that leaves and drops the changes. Defaults to the `ui` catalogue's \"Discard changes\".",
+          "name": "leaveLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Receives the guard as a `LeaveConfirmationHandle`, so the app's router blocker (React Router's `useBlocker`, a\nnative `beforeRemove` listener) asks the same question before a route change the page did not start.",
+          "name": "ref",
+          "required": false,
+          "source": "stackra",
+          "type": "Ref<LeaveConfirmationHandle>"
+        },
+        {
+          "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
+          "name": "collapseBelow",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\" | \"xl\""
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "description": "Sees every click on an entry first (capture phase); it may `preventDefault()` to hold the navigation back.",
+          "name": "onEntryClick",
+          "required": true,
+          "source": "stackra",
+          "type": "(section: SettingsPageSection, event: MouseEvent<HTMLElement, MouseEvent>) => void"
+        },
+        {
+          "description": "Receives each entry's element by section id (null when it unmounts), so the page can follow it later.",
+          "name": "onLinkRef",
+          "required": true,
+          "source": "stackra",
+          "type": "(id: string, element: HTMLAnchorElement | null) => void"
+        }
+      ],
+      "name": "SettingsPage.Nav",
+      "props": [
+        {
+          "description": "The groups to draw.",
+          "name": "groups",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly SettingsPageGroup[]"
+        },
+        {
+          "description": "The id of the current section, drawn selected; undefined when none is.",
+          "name": "currentId",
+          "required": true,
+          "source": "stackra",
+          "type": "string | undefined"
+        },
+        {
+          "description": "How each entry links.",
+          "name": "routing",
+          "required": true,
+          "source": "stackra",
+          "type": "\"hash\" | \"route\""
+        },
+        {
+          "description": "The landmark's spoken name.",
+          "name": "label",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes of the `nav`, from the page's breakpoint table (it hides the menu below the breakpoint).",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

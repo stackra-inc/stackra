@@ -1637,5 +1637,15 @@
       "asc_create_key": "Creamos una clave API en tu equipo, solo para tu cuenta.",
       "check_connection": "Comprueba la conexión. Deben aparecer todas las apps."
     }
+  },
+  "settings_page": {
+    "label": "Secciones de ajustes",
+    "section": "Sección",
+    "close": "Cerrar ajustes",
+    "pending": "Los cambios esperan a Guardar",
+    "leave_title": "¿Descartar los cambios sin guardar?",
+    "leave_description": "Los cambios de esta página no están guardados. Si sales, se perderán.",
+    "keep_editing": "Seguir editando",
+    "discard": "Descartar cambios"
   }
 }
