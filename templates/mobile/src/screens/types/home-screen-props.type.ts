@@ -6,8 +6,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2); ADR 0436 (decision 3: the chrome is the shell's).
  */
-import type { MobileScreen } from "#src/shell/types/mobile-screen.type";
-import type { ShellMessages } from "#src/shell/types/shell-messages.type";
+import type { MobileScreen } from "../../shell/types/mobile-screen.type";
+import type { ShellMessages } from "../../shell/types/shell-messages.type";
 
 /** What the home screen shows. */
 export type HomeScreenProps = {

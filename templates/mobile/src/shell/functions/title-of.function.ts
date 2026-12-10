@@ -6,7 +6,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2).
  */
-import type { MobileScreen } from "#src/shell/types/mobile-screen.type";
+import type { MobileScreen } from "../types/mobile-screen.type";
 
 /**
  * A screen title for `locale`.
