@@ -20,7 +20,9 @@ entry is `src/main.ts`, which writes the assets to `dist/site`. Read `README.md`
 - Never move or delete a `schemas@*` tag: the exact-version paths are immutable because their tags are.
 - Set `Cache-Control` only in `src/site/render-headers.ts`, on the `/` rule and the exact-version rules. Cloudflare
   joins the values of every matching `_headers` rule, so a Cache-Control on `/*` produces a broken header.
-- The HTML page (`src/site/render-page.ts`) stays self-contained: no script, no external request, no schema listing.
+- The HTML page (`src/site/render-page.ts`) stays self-contained: no script, no external request (only its own icons),
+  no schema listing. Its head comes from `@stackra/seo` (`headTags`), never hand-written tags; the share card and
+  icons are drawn at build by `src/site/render-share-images.ts` (STA-3788), and the registry names the card too.
 - A new kind of hosted file gets its own first path segment (like `/schemas/`), not a new member or Worker.
 - `wrangler.jsonc` is hand-written under ADR 0284's carve-out until `stackra gen` emits Workers config (ADR 0168).
 - Keep the `observability` block in `wrangler.jsonc` (Workers Logs, STA-1573): change the sampling there, and the

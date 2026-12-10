@@ -13,9 +13,31 @@
   "actions": [],
   "events": [],
   "permissions": [],
-  "errors": [],
+  "errors": [
+    {
+      "code": "invalid_theme",
+      "kind": "validation",
+      "category": "validation",
+      "module": "tokens",
+      "class": "InvalidThemeError",
+      "from": "@stackra/tokens"
+    }
+  ],
   "models": [],
-  "drivers": [],
+  "drivers": [
+    {
+      "port": "OgRenderer",
+      "key": "seo.OgRenderer",
+      "candidates": ["satori"],
+      "classes": {
+        "satori": {
+          "class": "SatoriOgRendererDriver",
+          "from": "@stackra/seo/worker"
+        }
+      },
+      "from": "@stackra/seo"
+    }
+  ],
   "integrations": [],
   "sequences": [],
   "outcomes": [],

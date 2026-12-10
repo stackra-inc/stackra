@@ -3,11 +3,51 @@
  * Purpose: render the host's one HTML page, served at `/` (index.html) and for every unknown path (404.html): a
  *          Figentra-branded "nothing to see here" note that points people at the docs. The host serves static files
  *          for every Figentra product, so it carries the company's wordmark, not one product's (STA-3774).
- * Boundary: pure; returns text. The page is self-contained: inline CSS and SVG, no script, no external request.
+ *          Its head is built from `@stackra/seo` (STA-3788): title, description, canonical, Open Graph and the X card
+ *          with the Figentra share card, light and dark `theme-color`, and `noindex` (the host has nothing to search),
+ *          plus the Figentra favicon and Apple touch icon the build draws (render-share-images.ts).
+ * Boundary: pure; returns text. The page is self-contained: inline CSS and SVG, no script, no external request but its
+ *           own icons (CSP `img-src 'self'`).
  * Runtime: node
- * Governing contract: ADR 0284 (hosted static files); the stackra theme of @stackra/tokens; STA-3774.
+ * Governing contract: ADR 0284 (hosted static files); the stackra theme of @stackra/tokens; STA-3774; STA-3788.
  */
-import { FIGENTRA_WORDMARK_SVG } from "#src/constants";
+import { headTags, renderHeadTags, resolveSeo } from "@stackra/seo/head";
+import { STACKRA_THEME } from "@stackra/tokens";
+
+import { FIGENTRA_WORDMARK_SVG, SHARE_CARD_PATH, STATIC_HOST } from "#src/constants";
+
+/** The page's one sentence, for link previews. */
+const DESCRIPTION =
+  "The static host of Figentra products: JSON Schemas and files for editors and tools. There is no website to browse.";
+
+/**
+ * The share and search head, from the SEO chain: one page at the host's root, kept out of search, with the Figentra
+ * share card the build draws and the theme's page background as the browser chrome colour.
+ */
+function head(): string {
+  const origin = `https://${STATIC_HOST}`;
+  const seo = resolveSeo(
+    [{ title: "Figentra static files", description: DESCRIPTION, type: "website" }],
+    {
+      name: "Figentra",
+      canonical: `${origin}/`,
+      alternates: {},
+      image: `${origin}${SHARE_CARD_PATH}`,
+      indexable: false,
+    },
+    { titleTemplate: "%s", hreflang: false, jsonLd: false },
+  );
+  return renderHeadTags(
+    headTags(seo, {
+      locale: "en",
+      image: { width: 1200, height: 630, alt: "Figentra", type: "image/png" },
+      themeColor: {
+        light: STACKRA_THEME.colors.background.hexLight,
+        dark: STACKRA_THEME.colors.background.hexDark,
+      },
+    }),
+  );
+}
 
 /** Where people who land on the host by hand should go instead. */
 const DOCS_URL = "https://docs.stackra.figentra.com";
@@ -83,9 +123,11 @@ export function renderPage(): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="robots" content="noindex">
-<title>Figentra static files</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+${head()}
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>${STYLE}</style>
 </head>
 <body>
