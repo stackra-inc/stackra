@@ -6,28 +6,42 @@
  *          @stackra/config: `preview`, `staging`, `production`) refuses a `memory` store, so `buildConfig` (and with
  *          it boot) fails with `ConfigInvalidError` naming the field.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
- *           full defaults; they equal `TenantStoresOptions`' initializers (tested). `environment` is the closed
+ *           full defaults; they equal `TenantStoresOptions`' initializers (tested). Each store field is an open,
+ *           non-empty driver name, not `z.enum` of this package's names: a product may select its own durable driver
+ *           of the port (`tokens: records_scope_tokens`, Figentra OS), which this package cannot list. The name is
+ *           checked where every driver is known, as for `identity.approvalChallenges`: the container refuses a name
+ *           no candidate of the merged driver table has (`UnresolvedPortError` at boot, listing the drivers), and a
+ *           product's own config subclass is typed by `DriverName<Port>` and gets gen's `z.enum` of the names it found
+ *           (ADR 0541, amendment of 2026-12-09). `environment` is the closed
  *           `StackraEnvironment` list and comes only from `STACKRA_ENVIRONMENT` in the runtime (the one reader,
  *           STA-2844): a runway value or a test value cannot set it. The refusal is a refinement of the object, so
- *           `.shape` stays readable. It has no override: a deployment that wants memory is not a deployment.
+ *           `.shape` stays readable. It has no override: a deployment that wants memory is not a deployment. It
+ *           refuses `memory` only, so a product's own driver counts as durable in a deployed environment.
  * Runtime: isomorphic
- * Governing contract: ADR 0541 (decisions 1 and 5, second slice); ADR 0294 (decision 26); ADR 0266 (decision 2);
- *                     ADR 0296 (amendment 2026-11-26); STA-2844; STA-2798 (the same refusal for the action stores).
+ * Governing contract: ADR 0541 (decisions 1 and 5, second slice; amendment of 2026-12-09: product drivers); ADR 0294
+ *                     (decisions 16 and 26); ADR 0266 (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844; STA-2798
+ *                     (the same refusal for the action stores); STA-4009.
  */
 import { refuseDevOnly, RUNNING_ENVIRONMENT_SCHEMA } from "@stackra/config";
 import { z } from "zod";
 
-import { TENANT_STORE_DRIVERS } from "#core/constants/tenant-store-drivers.constant";
+/**
+ * One tenant store's driver name, `memory` by default.
+ *
+ * reason: a product registers its own driver of the port beside `memory` and `postgres` (ADR 0541, amendment of
+ * 2026-12-09), so the name is checked by the container against the merged driver table, not here.
+ */
+const storeDriver = () => z.string().min(1).default("memory");
 
 /** The shipped `TenantStoresConfig$`. */
 export const TENANT_STORES_CONFIG_SCHEMA = z
   .object({
-    directory: z.enum(TENANT_STORE_DRIVERS).default("memory"),
-    members: z.enum(TENANT_STORE_DRIVERS).default("memory"),
-    profile: z.enum(TENANT_STORE_DRIVERS).default("memory"),
-    tokens: z.enum(TENANT_STORE_DRIVERS).default("memory"),
-    placement: z.enum(TENANT_STORE_DRIVERS).default("memory"),
-    shares: z.enum(TENANT_STORE_DRIVERS).default("memory"),
+    directory: storeDriver(),
+    members: storeDriver(),
+    profile: storeDriver(),
+    tokens: storeDriver(),
+    placement: storeDriver(),
+    shares: storeDriver(),
     // the one closed list (@stackra/config): a typo fails config, never runs as dev
     environment: RUNNING_ENVIRONMENT_SCHEMA,
   })

@@ -46,7 +46,7 @@ A tenant is the scope node at the tenant level, and its tenant id is that node's
 | `./contracts` | `TenantDataKeyStore`, `DataKeyWrap`                                              | where each tenant's wrapped data keys and their re-wraps live                                                                                           |
 | `./node`    | `KmsKeyProviderDriver`, `SecretKeyProviderDriver`, `EphemeralKeyProviderDriver`    | `KeyProvider` drivers: AWS KMS (engine), a Secrets Store root key (engine and Cloudflare Workers), in process (dev and tests)                           |
 | `./node`    | `PostgresTenantDataKeyStoreDriver`                                                 | the wrapped keys in `tenancy.tenant_data_keys` and their re-wraps in `tenancy.tenant_data_key_wraps`; runs on Workers too                               |
-| `.`         | `TenantStoresConfig`, `TenantStoresConfig$`, `TenantStoresOptions`                | the tenant store drivers (`tenancy.tenant_stores`); `memory` is refused outside dev and test                                                            |
+| `.`         | `TenantStoresConfig`, `TenantStoresConfig$`, `TenantStoresOptions`                | the tenant store drivers (`tenancy.tenant_stores`), a product's own included; `memory` is refused outside dev and test                                  |
 | `.`         | `TenantMembersConfig`, `TenantMembersConfig$`, `TenantMembersOptions`             | the member rules (`tenancy.tenant_members`): owner role, outside-member roles, invitation days                                                          |
 | `./node`    | `PostgresTenantDirectoryDriver`, `Tenant`, `TenantRegistryService`                 | the `postgres` directory: `tenancy.tenants`, each with its scope node                                                                                   |
 | `./node`    | `PostgresTenantMembersDriver`, `Membership`, `Invitation`, `MembershipService`, `InvitationService` | the server's `postgres` members store: `tenancy.memberships` and `tenancy.invitations`                                                     |
@@ -100,6 +100,19 @@ config:
     placement: postgres
     shares: postgres
 ```
+
+### A product's own store driver
+
+A field may also name a product's own durable driver of the port. Figentra OS keeps tenant tokens in its own table
+with `records-scope-tokens.driver.ts`, so its runway sets `tokens: records_scope_tokens` (ADR 0541, amendment of
+2026-12-09). The rules:
+
+- The schema takes any non-empty name. The container checks it against every driver of the port: this package's and
+  the product's. A name with no driver fails boot with `UnresolvedPortError`, which lists the drivers.
+- Gen writes the product's own driver names under `MemberDriverRegistry` with the same port key. In that product,
+  `DriverName<TenantTokens>` is `"memory" | "postgres" | "records_scope_tokens"`, and a misspelling is a type error.
+- Only `memory` is refused in a deployed environment, so a product's driver counts as durable. Keeping it durable
+  and tenant-isolated is the product's job (skill `security-tenancy-isolation-test`).
 
 `tenancy.tenants` and `tenancy.placed_tenants` are platform tables under row security on `scope_path`: an operator
 granted at the root sees every row, a tenant session its own, and a session with no granted path none. The members,

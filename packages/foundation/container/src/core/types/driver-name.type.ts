@@ -13,6 +13,8 @@
 import type { Port } from "@stackra/contracts";
 
 import type { DriverRegistry } from "#core/types/driver-registry.type";
+import type { MemberDriverRegistry } from "#core/types/member-driver-registry.type";
+import type { PortDriverNames } from "#core/types/port-driver-names.type";
 import type { RegisteredDriverNames } from "#core/types/registered-driver-names.type";
 
 /**
@@ -24,9 +26,9 @@ import type { RegisteredDriverNames } from "#core/types/registered-driver-names.
  * }
  */
 export type DriverName<P extends Port> = P extends { readonly "~key": infer K }
-  ? K extends keyof DriverRegistry
-    ? DriverRegistry[K]
-    : never
+  ? // a branded port: its key's names, the package's and any a member adds (never when neither registry has it)
+    PortDriverNames<K>
   : [RegisteredDriverNames<P>] extends [never]
-    ? DriverRegistry[keyof DriverRegistry]
+    ? // a port in neither registry: every registered name, a member's added names included
+      DriverRegistry[keyof DriverRegistry] | MemberDriverRegistry[keyof MemberDriverRegistry]
     : RegisteredDriverNames<P>;

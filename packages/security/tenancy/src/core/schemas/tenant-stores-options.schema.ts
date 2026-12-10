@@ -8,10 +8,13 @@
  *           module loads. The defaults are `memory` (ADR 0266 decision 2), allowed only in `dev` and `test`: a deployed
  *           environment (`STACKRA_ENVIRONMENT` `preview`, `staging` or `production`, as the one reader
  *           `readEnvironment` of @stackra/config settles it) names `postgres` in runway, or boot fails. Each field is
- *           typed `DriverName<Port>`, which is how gen ties the field to the port's driver table (`selectedBy`).
+ *           typed `DriverName<Port>`, which is how gen ties the field to the port's driver table (`selectedBy`). A
+ *           product may name its own durable driver of a port instead of `postgres` (ADR 0541, amendment of
+ *           2026-12-09): its generated wiring adds the name to the table and to `MemberDriverRegistry`, so the field
+ *           type-checks there, the schema accepts it and the container picks it; a name no candidate has fails boot.
  * Runtime: isomorphic
- * Governing contract: ADR 0541 (decisions 1, 4 and 5, second slice); ADR 0294 (decisions 4, 19 and 26); ADR 0266;
- *                     ADR 0296 (amendment 2026-11-26); STA-2844.
+ * Governing contract: ADR 0541 (decisions 1, 4 and 5, second slice; amendment of 2026-12-09); ADR 0294 (decisions 4,
+ *                     19 and 26); ADR 0266; ADR 0296 (amendment 2026-11-26); STA-2844; STA-4009.
  */
 import "#core/types/tenant-store-driver-names.type";
 
@@ -35,6 +38,8 @@ import type { TenantTokens } from "#core/ports/tenant-tokens.port";
  *   override directory: DriverName<TenantDirectory> = "postgres";
  *   override members: DriverName<TenantMembers> = "postgres";
  *   override shares: DriverName<TenantShares> = "postgres";
+ *   // the product's own `records-scope-tokens.driver.ts` of TenantTokens
+ *   override tokens: DriverName<TenantTokens> = "records_scope_tokens";
  * }
  */
 export class TenantStoresOptions extends Schema {
@@ -54,8 +59,8 @@ export class TenantStoresOptions extends Schema {
   profile: DriverName<TenantProfile> = "memory";
 
   /**
-   * Where the tenant tokens of anonymous links and feeds are kept, by hash: `memory` (dev and tests) or `postgres`
-   * (`tenancy.issued_tokens`).
+   * Where the tenant tokens of anonymous links and feeds are kept, by hash: `memory` (dev and tests), `postgres`
+   * (`tenancy.issued_tokens`) or a product's own durable driver of `TenantTokens`, as for every store here.
    */
   tokens: DriverName<TenantTokens> = "memory";
 
@@ -70,7 +75,8 @@ export class TenantStoresOptions extends Schema {
   /**
    * The running environment, read from `STACKRA_ENVIRONMENT` in the runtime only (never a runway or test value: the
    * values layer refuses it, STA-2844). Only `dev` and `test` may keep a store in `memory`; a deployed one
-   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until each names `postgres`.
+   * (`isDeployedEnvironment`: `preview`, `staging`, `production`) fails boot until each names `postgres` (or a
+   * product's own durable driver).
    */
   environment: StackraEnvironment = StackraEnvironment.Dev;
 }

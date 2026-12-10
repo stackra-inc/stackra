@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitWiring`: the root module, the module graph in dependency order, the platform set, each
  *          binding with its lifetime and constructor tokens (named instances through `named`), the config entry, the
- *          driver table with its selecting field and lazy candidate, the `DriverRegistry` and `PortRegistry` augmentations, replacements,
+ *          driver table with its selecting field and lazy candidate, the `DriverRegistry` and `PortRegistry` augmentations (and
+ *          `MemberDriverRegistry` for a member's own driver of a package port with an authored stand-in, STA-4009), replacements,
  *          partners (never a factory: STA-3765) and dependency modules marked `from`, the bindings gen adds (per-model tokens with their
  *          dependencies, an Integration's runtime, the inbound webhook route, the platform services it injects, the rules node with its revisions repository), a
  *          projection as a binding, the declared packages' driver tables of the ports the bindings reach (with
@@ -22,7 +23,8 @@
  *          tenancy beside the scheduler's memory driver (STA-3671), and the names the container really exports.
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; ADR 0541
+ *                     (amendment of 2026-12-09); STA-1385.
  */
 import { readFileSync } from "node:fs";
 
@@ -958,6 +960,50 @@ describe("emitWiring", () => {
     expect(content).not.toContain('    "commerce.PaymentGateway": "stripe";');
     expect(content).toContain('    "commerce.PaymentGateway": typeof PaymentGateway;');
     expect(content).toContain('      key: "commerce.PaymentGateway",');
+  });
+
+  it("adds a member's own driver of a package port with an authored stand-in to MemberDriverRegistry (STA-4009)", () => {
+    // A product's own `TenantTokens` driver: @stackra/tenancy's stand-in declares `memory | postgres` for the key, so
+    // the product's name goes under the same key in MemberDriverRegistry, never a second DriverRegistry entry (TS2717).
+    const stripe = COMMERCE_IR.classes.find(
+      (declared) => declared.name === "StripePaymentGatewayDriver",
+    );
+    if (stripe === undefined) throw new Error("the fixture has no stripe driver");
+    const records: DeclaredClass = {
+      ...stripe,
+      name: "RecordsScopeTokensDriver",
+      file: "src/modules/orders/drivers/records-scope-tokens.driver.ts",
+      importPath: "#modules/orders/drivers/records-scope-tokens.driver",
+      partner: { name: "TenantTokens", kind: "port", from: "@stackra/tenancy" },
+      deps: [],
+    };
+    const tenancy: MemberIR["dependencies"][number] = {
+      package: "@stackra/tenancy",
+      manifest: { member: "tenancy", package: "@stackra/tenancy", version: "0.1.0", drivers: [] },
+    };
+    const ir: MemberIR = {
+      ...COMMERCE_IR,
+      classes: [...COMMERCE_IR.classes, records],
+      dependencies: [...COMMERCE_IR.dependencies, tenancy],
+    };
+    const authored = emitWiring({ ...ir, authoredDriverKeys: ["tenancy.TenantTokens"] });
+    const member = authored.slice(authored.indexOf("interface MemberDriverRegistry {"));
+    expect(member).toMatch(
+      /^interface MemberDriverRegistry \{\n {4}"tenancy\.TenantTokens": "records_scope_tokens";\n {2}\}/,
+    );
+    expect(authored.slice(0, authored.indexOf("interface MemberDriverRegistry {"))).not.toContain(
+      '"tenancy.TenantTokens": "records_scope_tokens";',
+    );
+    expect(authored).toContain('    "tenancy.TenantTokens": typeof TenantTokens;');
+    expect(authored).toContain('      key: "tenancy.TenantTokens",');
+    expect(authored.match(/declare module /g)).toHaveLength(1);
+    // Without a stand-in the key is the member's to declare in DriverRegistry, and MemberDriverRegistry stays out.
+    const open = emitWiring(ir);
+    expect(open).toContain('    "tenancy.TenantTokens": "records_scope_tokens";');
+    expect(open).not.toContain("MemberDriverRegistry");
+    // The member's own port with an authored stand-in still declares nothing for that key (STA-1605).
+    const own = emitWiring({ ...COMMERCE_IR, authoredDriverKeys: ["commerce.PaymentGateway"] });
+    expect(own).not.toContain("MemberDriverRegistry");
   });
 
   it("keeps the neutral driver over a client entry's variant of the same name, in either order (STA-1605)", () => {

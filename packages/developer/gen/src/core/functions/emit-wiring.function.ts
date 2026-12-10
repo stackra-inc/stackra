@@ -7,7 +7,9 @@
  *          port its bindings reach, from that package's manifest `classes`, with the config row that selects one and
  *          a row per package config class injected, read from that package's manifest `config` section and its
  *          drivers' `config`, never guessed from a name; STA-1297, STA-1308) and the `DriverRegistry` augmentation
- *          keyed by port key for the member's own drivers,
+ *          keyed by port key for the member's own drivers (under `MemberDriverRegistry` instead for another package's
+ *          port whose key that package's authored stand-in already declares, so a product's own driver joins the
+ *          package's closed names without TS2717; ADR 0541 amendment of 2026-12-09, STA-4009),
  *          the `@Replaces` replacements and the partners read from type arguments (never a factory's: a `Factory<M>`
  *          extends `@stackra/database/testing`, which loads Vitest, so a factory pair is registered by the generated
  *          test setup and the seed entry only, `factoryPairsOf`; a runtime wiring that imported one loaded Vitest in
@@ -955,6 +957,8 @@ export function emitWiring(
 
   const driverLines: string[] = [];
   const registry: string[] = [];
+  // The member's own drivers of another package's port whose key an authored stand-in declares (STA-4009).
+  const memberRegistry: string[] = [];
   const portRegistry: string[] = [];
   const authoredKeys = new Set(ir.authoredDriverKeys ?? []);
   for (const { port, key, candidates: listed, own: owned, selectedBy } of ports.values()) {
@@ -1099,14 +1103,17 @@ export function emitWiring(
     );
     // A package's own port names are its `DriverRegistry` augmentation; the member augments only its own drivers, and
     // never a key an authored augmentation in its program already declares: the stand-in names every driver of the
-    // port, and a second declaration with other names is TS2717 (STA-1605).
+    // port, and a second declaration with other names is TS2717 (STA-1605). When that key is another package's port
+    // (`tenancy.TenantTokens`, whose stand-in is `memory | postgres`), the member's own drivers of it
+    // (`records_scope_tokens`) go to `MemberDriverRegistry` under the same key, which `DriverName<Port>` unions in,
+    // so the product's name type-checks and a misspelling still does not (ADR 0541 amendment of 2026-12-09,
+    // STA-4009). The member's own port keeps its stand-in alone: that stand-in already names every driver it ships.
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     const driverNames = [...new Set(owned)].sort();
     if (driverNames.length > 0) {
-      if (!authoredKeys.has(key))
-        registry.push(
-          `    ${JSON.stringify(key)}: ${driverNames.map((name) => JSON.stringify(name)).join(" | ")};`,
-        );
+      const names = `    ${JSON.stringify(key)}: ${driverNames.map((name) => JSON.stringify(name)).join(" | ")};`;
+      if (!authoredKeys.has(key)) registry.push(names);
+      else if (!port.from.startsWith("#")) memberRegistry.push(names);
       portRegistry.push(`    ${JSON.stringify(key)}: typeof ${ref(port)};`);
     }
   }
@@ -1153,6 +1160,14 @@ export function emitWiring(
           "/** The driver names gen found for each port, keyed by port key; `DriverName<Port>` reads them. */",
           'declare module "@stackra/container" {',
           ...(registry.length > 0 ? ["  interface DriverRegistry {", ...registry, "  }"] : []),
+          ...(memberRegistry.length > 0
+            ? [
+                "  /** This member's own drivers of another package's port whose stand-in names that package's. */",
+                "  interface MemberDriverRegistry {",
+                ...memberRegistry,
+                "  }",
+              ]
+            : []),
           "  /** The port class of each key above; `DriverName<Port>` finds its names by the class. */",
           "  interface PortRegistry {",
           ...portRegistry,

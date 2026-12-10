@@ -1,14 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `TenantStoresConfig`, `TenantStoresOptions` and `TENANT_STORES_CONFIG_SCHEMA`: keyed
- *          `tenancy.tenant_stores`, defaults equal to the initializers (`memory` for all six stores, `dev`), the driver
- *          names typed and closed, and the boot refusal of a `memory` store outside `dev` and `test` (ADR 0541
+ *          `tenancy.tenant_stores`, defaults equal to the initializers (`memory` for all six stores, `dev`), this
+ *          package's driver names typed, the store fields open to a product's own driver name but never an empty one
+ *          (ADR 0541, amendment of 2026-12-09; the container test is tenant-stores-product-driver.test.ts), and the
+ *          boot refusal of a `memory` store outside `dev` and `test` (ADR 0541
  *          decision 5), each store on its own, judged on the one environment reader's closed list, from the runtime
  *          only: a value cannot set the environment, and a misspelt one fails (STA-2844).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decisions 1 and 5, second slice); ADR 0294 (decisions 4, 19, 20
- *                     and 26); ADR 0266 (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decisions 1 and 5, second slice; amendment of 2026-12-09); ADR
+ *                     0294 (decisions 4, 19, 20 and 26); ADR 0266 (decision 2); ADR 0296 (amendment 2026-11-26);
+ *                     STA-2844; STA-4009.
  */
 import { buildConfig, ConfigInvalidError, configKey, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
@@ -72,19 +75,39 @@ describe("TenantStoresConfig", () => {
     });
   });
 
-  it("types and closes the driver names", () => {
+  it("types this package's driver names, and opens each store to a product's own driver name", () => {
     expectTypeOf<DriverName<TenantDirectory>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantMembers>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantProfile>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantTokens>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantPlacement>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantShares>>().toEqualTypeOf<"memory" | "postgres">();
+    // A product's own driver name passes the schema; the container checks it against the merged driver table.
+    for (const field of STORES)
+      expect(
+        buildConfig(TenantStoresConfig, {
+          values: { [field]: "records_scope_tokens" } as Partial<
+            Record<(typeof STORES)[number], DriverName<TenantTokens>>
+          >,
+        })[field],
+      ).toBe("records_scope_tokens");
+    // An empty name is never a driver.
     expect(() =>
-      buildConfig(TenantStoresConfig, {
-        values: { directory: "mysql" as DriverName<TenantDirectory> },
-      }),
+      buildConfig(TenantStoresConfig, { values: { directory: "" as DriverName<TenantDirectory> } }),
     ).toThrow(ConfigInvalidError);
   });
+
+  it.each(["preview", "staging", "production"])(
+    "boots %s with a product's own driver of a store, which counts as durable",
+    (environment) => {
+      const config = buildConfig(TenantStoresConfig, {
+        env: { STACKRA_ENVIRONMENT: environment },
+        values: { ...ALL_POSTGRES, tokens: "records_scope_tokens" as DriverName<TenantTokens> },
+      });
+      expect(config.tokens).toBe("records_scope_tokens");
+      expect(config.directory).toBe("postgres");
+    },
+  );
 
   it("reads the running environment from STACKRA_ENVIRONMENT, dev when unset", () => {
     expect(buildConfig(TenantStoresConfig).environment).toBe("dev");

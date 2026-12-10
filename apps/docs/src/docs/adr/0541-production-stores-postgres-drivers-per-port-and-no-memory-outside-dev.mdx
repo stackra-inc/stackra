@@ -3,7 +3,7 @@ title: "0541 — Production stores: a Postgres driver per port, tenant isolation
 description: "Accepted · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares), the identity slice (amendment of 2026-12-06), the tenant stores opened to a product's own driver (amendment of 2026-12-09, STA-4009) and the order of the rest. Boundary: decision text only; the code of the tenancy slices is packages/security/tenancy, of the identity slice packages/security/identity. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
   Proposed on 2026-12-06, before the launch; accepted on 2026-12-06 by the owner's ruling ("Approve,
@@ -146,6 +146,38 @@ driver beside `postgres`, and only `memory` is refused in a deployed environment
 `config` driver (the callers runway renders, STA-3565) as the field's default, so a deployed service keeps the list gen
 bound before this field selected the driver; `postgres` is for a service that keeps its principals in the table.
 
+## Amendment 2026-12-09: a product's own driver of a tenant store
+
+Decision 1 gave each tenant store a closed list: `TenantStoresConfig$` was `z.enum(["memory", "postgres"])` for each of
+`directory`, `members`, `profile`, `tokens`, `placement` and `shares`, and the package's `DriverRegistry` stand-in named
+the same two. A product could register its own driver of the port, but never select it. Figentra OS ships a
+`TenantTokens` driver over its own `tenants.scope_tokens` table (`records-scope-tokens.driver.ts`, so
+`records_scope_tokens`), and config refused that name before the container saw it. The amendment opens the six fields
+to a product's driver name and keeps every guard:
+
+- **The schema.** Each store field is a non-empty string, `memory` by default, as `identity.approvalChallenges`
+  already is. The package cannot list a product's drivers, so the name is checked where every driver is known.
+- **The name check.** The container merges every wiring's row for the port (the package's `memory` and `postgres`,
+  the product's own) and picks the one `config:tenancy.tenant_stores.<field>` names. A name that no candidate has
+  fails boot with `UnresolvedPortError`, which lists the drivers (`its drivers are memory, postgres,
+records_scope_tokens`). Boot loads every driver, so a typo never reaches a request.
+- **The types.** TypeScript merges an interface property only when every declaration gives it the same type (TS2717).
+  A product therefore cannot widen the package's `DriverRegistry` entry. @stackra/container gains
+  `MemberDriverRegistry`. For a port that is not the member's own and whose key an authored stand-in already declares,
+  gen writes the member's own drivers there under the same key (before, it wrote nothing for that key).
+  `DriverName<Port>` reads both registries, so in that product `DriverName<TenantTokens>` is
+  `"memory" | "postgres" | "records_scope_tokens"`. A misspelt name is still a type error. A product's own config
+  subclass still gets gen's `z.enum` of the names it found.
+- **The deployed-environment refusal.** It is unchanged. `refuseDevOnly` refuses `memory` only, so a product's own
+  driver counts as durable in `preview`, `staging` and `production`. Choosing a durable driver is the product's
+  responsibility, and its isolation test is too (skill `security-tenancy-isolation-test`).
+
+Enforcement: `packages/security/tenancy/src/config/__tests__/tenant-stores-product-driver.test.ts` (the product driver is
+picked, a misspelt name fails boot, `memory` is still refused when deployed), `tenant-stores.config.test.ts` (a product
+name passes the schema, an empty one does not), the `MemberDriverRegistry` cases of
+`packages/foundation/container/src/core/types/__tests__/driver-name.type.test.ts`, and the `emitWiring` case of
+`packages/developer/gen/src/core/functions/__tests__/emit-wiring.function.test.ts`.
+
 ## Supersedes and sources
 
 `Supersedes: none`. Applies [0266](/adr/0266-capabilities-phase-in-one-option-one-driver-memory-first) decision 2,
@@ -153,4 +185,5 @@ bound before this field selected the driver; `postgres` is for a service that ke
 [0327](/adr/0327-scope-package-owns-the-scope-tree-tenancy-is-a-consumer) decisions 3 and 9,
 [0495](/adr/0495-every-call-and-background-unit-runs-in-a-transaction-local-isolation-context) and
 [0294](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming) decisions 16, 19 and 26. Sources: the
-launch readiness review of 2026-12-06; STA-2798 (the action stores' refusal).
+launch readiness review of 2026-12-06; STA-2798 (the action stores' refusal); STA-4009 (product drivers of the tenant
+stores).

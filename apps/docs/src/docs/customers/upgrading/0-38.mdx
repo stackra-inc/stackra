@@ -27,6 +27,48 @@ hit needs nothing.
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}
 
+### Tenancy
+
+#### 1. A tenant store accepts a product's own durable driver
+
+**What changes.** On 0.37, each field of `tenancy.tenant_stores` (`directory`, `members`, `profile`,
+`tokens`, `placement`, `shares`) took `memory` or `postgres` only. A product that registers its own
+driver of one of the ports could not select it: config refused the name before the container saw
+it. On 0.38, each field takes any non-empty driver name
+([ADR 0541](/adr/0541-production-stores-postgres-drivers-per-port-and-no-memory-outside-dev),
+amendment of 2026-12-09):
+
+- The container checks the name against every driver of the port: the package's `memory` and
+  `postgres` and your own. A name with no driver fails boot with `UnresolvedPortError`, which lists
+  the drivers. On 0.37 the same typo failed boot with `ConfigInvalidError`. Either way the service
+  does not start.
+- `stackra gen` writes your own driver names under `MemberDriverRegistry` (new in
+  `@stackra/container`) with the port's key. In your service, `DriverName<TenantTokens>` is then
+  `"memory" | "postgres" | "<your driver>"`, and a misspelling is still a type error.
+- A deployed environment still refuses `memory`, and only `memory`. Your own driver counts as
+  durable. Keeping it durable and tenant-isolated is your job (an isolation test, as the package's
+  own `postgres` drivers have).
+
+**Find it.**
+
+```bash
+git grep -lE "extends Driver\((TenantDirectory|TenantMembers|TenantProfile|TenantTokens|TenantPlacement|TenantShares)\)" -- "*.ts"
+```
+
+A hit is a driver you can now select. Its name is its file's prefix in snake case:
+`records-tenant-tokens.driver.ts` is `records`, and a file that does not end in the port's name is
+named as a whole (`records-scope-tokens.driver.ts` is `records_scope_tokens`).
+
+**Edit.** Optional. To use your driver, name it in runway for each environment that should run it:
+
+```yaml
+config:
+  tenancy.tenant_stores:
+    tokens: records_scope_tokens
+```
+
+Then run `stackra gen`, so the wiring lists your driver and `MemberDriverRegistry` names it.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
