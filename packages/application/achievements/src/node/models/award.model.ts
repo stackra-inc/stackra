@@ -10,13 +10,14 @@
  *           `AwardRevoked`; the ORM loads rows without the constructor.
  * Runtime: node
  * Governing contract: ADR 0368 (decisions 2 to 5); ADR 0327 (decisions 3 and 9); ADR 0294 (decisions 4, 11, 20 and
- *                     27); ADR 0135 (public ids); ADR 0432 (decisions 2 and 3: the code, one live award per period).
+ *                     27); ADR 0135 (public ids); ADR 0432 (decisions 2 and 3: the code, one live award per period); ADR 0147
+ *                     (amendment 2026-12-09, STA-3957: the public verify token is opted out with its reason).
  */
 import type { PublicId } from "@stackra/contracts";
 import type { OptionalProps } from "@stackra/database";
 import { HasPublicId, Model, MovesWithScope, Timestamps } from "@stackra/model";
 import { BelongsToTenant } from "@stackra/tenancy/node";
-import { Int } from "@stackra/validation";
+import { Int, Unclassified } from "@stackra/validation";
 
 /** An award. Traits add `id` and the timestamps; the indexes are the migration's. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- reason: merged with the [OptionalProps] augmentation below
@@ -29,6 +30,12 @@ export class Award extends Model.with(
   /** The criteria revision that matched; null for a grant by hand. */
   @Int
   ruleRevision!: number | null;
+
+  /** The opaque verify token printed on its certificate and QR code. */
+  @Unclassified(
+    "a public token printed on the certificate and its QR code: it only opens the award's public verify page",
+  )
+  verifyToken!: string;
 
   /** The kind of the award. */
   kindId!: PublicId<"awk">;
@@ -56,9 +63,6 @@ export class Award extends Model.with(
 
   /** The principal who granted it; null when its kind's criteria did. */
   grantedBy!: string | null;
-
-  /** The opaque verify token printed on its certificate and QR code. */
-  verifyToken!: string;
 
   /** The short verify code printed beside the QR code (`7K3Q-9XPM-0ABZ`); null for an award granted before codes. */
   verifyCode!: string | null;

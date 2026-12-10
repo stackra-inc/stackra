@@ -14,11 +14,13 @@
  * Runtime: node
  * Governing contract: ADR 0454 (decision 5: consent evidence records); ADR 0298 (decision 3); ADR 0212 (decision 3:
  *                     append-only, a hash chain); ADR 0294 (decisions 4, 20 and 27); ADR 0321 and 0323 d1
- *                     (`BelongsToTenant` is tenancy's); ADR 0239; ADR 0134; STA-2818.
+ *                     (`BelongsToTenant` is tenancy's); ADR 0239; ADR 0134; STA-2818; ADR 0147 (amendment 2026-12-09,
+ *                     STA-3957: the subject, giver and verifier reference are classified pseudonymous).
  */
+import { DataClassification } from "@stackra/contracts";
 import { AppendOnly, HasPublicId, Index, Model } from "@stackra/model";
 import { BelongsToTenant } from "@stackra/tenancy/node";
-import { Int } from "@stackra/validation";
+import { Classified, Int } from "@stackra/validation";
 
 import type { ConsentVerificationMethod } from "#contracts/enums/consent-verification-method.enum";
 
@@ -31,10 +33,16 @@ export class ConsentProofEntry extends Model.with(HasPublicId("cpf"), BelongsToT
   sequence!: number;
 
   /** The public id of the person the consent is about. */
+  @Classified(DataClassification.Pseudonymous)
   subject!: string;
 
   /** The public id of who gave it: the subject, or the person acting for them. */
+  @Classified(DataClassification.Pseudonymous)
   givenBy!: string;
+
+  /** The verifier's id of that check (it leads to the person's verified identity); null when it gave none. */
+  @Classified(DataClassification.Pseudonymous)
+  verificationReference!: string | null;
 
   /** How the giver stands to the subject when it is someone else; null when the subject answered. */
   relationship!: string | null;
@@ -59,9 +67,6 @@ export class ConsentProofEntry extends Model.with(HasPublicId("cpf"), BelongsToT
 
   /** The verification method the consent passed; null when none was required. */
   verificationMethod!: ConsentVerificationMethod | null;
-
-  /** The verifier's id of that check; null when it gave none. */
-  verificationReference!: string | null;
 
   /** The hash of the proof before it in the chain. */
   previousHash!: string;

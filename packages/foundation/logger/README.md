@@ -42,7 +42,9 @@ Before any reporter sees a line, `redact`:
 - masks a field whose name, lower-cased with punctuation removed, ends with a built-in credential or personal-data name
   (`password`, `token`, `apikey`, `email`, `phone`, ...) or with one of `redaction.extraFields`;
 - masks the `@Classified` fields of a shape instance;
-- masks bearer tokens, JWTs, well-known API keys and URL credentials inside any string;
+- masks a `Secret` value (`@stackra/contracts`) wherever it sits, whatever its field is called;
+- masks bearer tokens, JWTs, well-known API keys (Stripe, GitHub, Slack bot, user, app-level and refresh tokens,
+  AWS), Telegram bot tokens (inside a Bot API URL too) and URL credentials inside any string;
 - turns errors into `{ name, message, stack, cause, ...own fields }`, dates into ISO strings and bigints into strings;
   cycles become `"[circular]"` and nesting past eight levels `"[truncated]"`.
 
@@ -75,6 +77,15 @@ stay here.
 
 Migrating: move a `logger.telemetry.dsn` value to the secret `SentryConfig.dsnSecret` names and
 `errors.sampleRate` to `errors.sentry.sampleRate`; a leftover value is dropped by the schema.
+
+## Metric labels
+
+`OtlpMetricsDriver` bounds every attribute set before it records (`boundMetricAttributes` from `@stackra/contracts`,
+ADR 0147 amendment of 9 Dec 2026): a key named like an id, a person or a secret (`scopeId`, `tenant.id`, `userEmail`), a
+per-request OpenTelemetry key (`url.full`, `client.address`), a UUID or public-id value and a string over 128 characters
+are dropped and counted in `droppedAttributes`. Past `METRIC_ATTRIBUTE_LIMITS.maxSeriesPerMetric` (1000) attribute sets,
+a metric records into its `{ "otel.metric.overflow": true }` set, counted in `overflowed`, so nothing is lost and no
+label grows without bound.
 
 ## OTLP
 

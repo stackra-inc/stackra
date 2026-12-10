@@ -30,11 +30,14 @@
  *           destination is granted. Only the `default` destination uses the offline queue. While the phone saves
  *           (Low Power Mode or an expensive connection, `SystemSettings`), a buffer waits `SAVING_STRETCH` times the
  *           flush window instead of leaving at `flushAt`, and leaves at once only when it reaches `bufferLimit`.
+ *           Every delivery lost to a full queue or buffer, or spent at a destination with no offline queue, is counted
+ *           in `dropped` (STA-3957), so a host can report the loss.
  * Runtime: isomorphic
  * Governing contract: ADR 0298 (decisions 1, 2 and 5); ADR 0071 (no identifier before consent); ADR 0305 (rule 20);
  *                     ADR 0294 (decisions 16, 17 and 26); analytics gaps 5 and 6 (identity stitching, stackra-405; the
  *                     delivery engine, stackra-406); analytics gap 7 (destinations, stackra-407);
- *                     owner D10 2026-10-28 (one backoff formula).
+ *                     owner D10 2026-10-28 (one backoff formula); ADR 0147 (amendment 2026-12-09, STA-3957: dropped
+ *                     deliveries are counted).
  */
 import type { ConsentCategory, ConsentLedger } from "@stackra/consent";
 import { ConsentStatus } from "@stackra/consent";
@@ -55,6 +58,7 @@ import type { AnalyticsContext } from "#contracts/types/analytics-context.type";
 import type { AnalyticsDelivery } from "#contracts/types/analytics-delivery.type";
 import { ANALYTICS_DEFAULT_DESTINATION } from "#core/constants/analytics-default-destination.constant";
 import { AnalyticsState } from "#core/enums/analytics-state.enum";
+import type { AnalyticsDrops } from "#core/types/analytics-drops.type";
 import { MemoryAnalyticsIdentityDriver } from "#core/drivers/memory-analytics-identity.driver";
 import { NoneAnalyticsDriverLookupDriver } from "#core/drivers/none-analytics-driver-lookup.driver";
 import { NoneAnalyticsOfflineQueueDriver } from "#core/drivers/none-analytics-offline-queue.driver";
@@ -108,6 +112,9 @@ export class AnalyticsClient extends Service {
 
   private hooked = false;
 
+  /** The deliveries lost so far, by reason. */
+  private readonly drops = { queueFull: 0, bufferFull: 0, undelivered: 0 };
+
   /**
    * @param config - the destinations, the gating categories, the queue bound and the deny list.
    * @param driver - the selected driver that sends: the `default` destination.
@@ -159,6 +166,11 @@ export class AnalyticsClient extends Service {
         failures: 0,
       };
     });
+  }
+
+  /** The deliveries lost so far, by reason: a full pre-consent queue, a full buffer, a spent batch with nowhere to go. */
+  get dropped(): AnalyticsDrops {
+    return Object.freeze({ ...this.drops });
   }
 
   /** Where delivery stands: the consent status of `AnalyticsConfig.consentCategory`, read now. */
@@ -250,6 +262,7 @@ export class AnalyticsClient extends Service {
         continue;
       }
       if (lane.queue.length < this.config.queueLimit) lane.queue.push(delivery);
+      else this.drops.queueFull += 1;
       lane.stopWatching ??= this.ledger.subscribe(() => this.settle(lane, []));
     }
   }
@@ -282,6 +295,7 @@ export class AnalyticsClient extends Service {
     if (lane.primary) this.restore(lane);
     for (const delivery of deliveries)
       if (lane.buffer.length < this.config.bufferLimit) lane.buffer.push(delivery);
+      else this.drops.bufferFull += 1;
     this.schedule(lane);
   }
 
@@ -339,7 +353,7 @@ export class AnalyticsClient extends Service {
       return;
     }
     lane.buffer.unshift(...batch);
-    lane.buffer.length = Math.min(lane.buffer.length, this.config.bufferLimit);
+    this.trim(lane);
     this.clearTimer(lane);
     const wait = backoffDelay(
       {
@@ -359,6 +373,15 @@ export class AnalyticsClient extends Service {
    */
   private keep(lane: AnalyticsLane, batch: readonly AnalyticsDelivery[]): void {
     if (lane.primary) this.offline.save([...this.offline.load(), ...batch]);
+    else this.drops.undelivered += batch.length;
+  }
+
+  /** Cuts `lane`'s buffer to `bufferLimit`, counting what falls off the end. */
+  private trim(lane: AnalyticsLane): void {
+    const over = lane.buffer.length - this.config.bufferLimit;
+    if (over <= 0) return;
+    lane.buffer.length = this.config.bufferLimit;
+    this.drops.bufferFull += over;
   }
 
   /** Once per launch, after consent: what an earlier launch could not deliver goes to the front of the buffer. */
@@ -369,7 +392,7 @@ export class AnalyticsClient extends Service {
     if (saved.length === 0) return;
     this.offline.clear();
     lane.buffer.unshift(...saved);
-    lane.buffer.length = Math.min(lane.buffer.length, this.config.bufferLimit);
+    this.trim(lane);
   }
 
   /** When the page hides or closes, every buffer leaves at once: by beacon when the driver can, else by `send`. */

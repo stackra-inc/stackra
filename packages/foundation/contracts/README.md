@@ -79,6 +79,15 @@ Each code is a built-in data class: `DATA_CLASSIFICATION_EFFECTS[code]` holds it
 of each. Both answer at the moment of use, so no caller stores them.
 The canonical JSON of a value and its hash are `canonicalJson` and `canonicalHash` of `@stackra/support`, not here.
 
+`Secret` holds a secret value that never prints itself: `String(secret)`, a template literal, `JSON.stringify` and
+Node's `util.inspect` all give `[redacted]`, and `reveal()` is the one way to the value, written where the value goes to
+its client (`SecretStore.secret(name)` of `@stackra/config` answers one; ADR 0147 amendment of 9 Dec 2026).
+
+`boundMetricAttributes(attributes)` is the label bound every `Metrics` driver applies: it drops a key named like an id,
+a person or a secret, a per-request OpenTelemetry key, an identifier value and a string over 128 characters, and says
+how many it dropped. `METRIC_ATTRIBUTE_LIMITS` holds the lists, the value length and the per-metric attribute-set limit
+(1000) past which a driver records into `otel.metric.overflow`.
+
 ## Enums
 
 ```ts

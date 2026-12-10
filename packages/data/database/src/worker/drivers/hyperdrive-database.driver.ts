@@ -177,7 +177,9 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
         : { compiledFunctions: options.compiledFunctions }),
       allowGlobalContext: false,
       debug: options.debug ?? false,
-      loggerFactory: (loggerSettings) => observedLogger(loggerSettings, options.observers ?? []),
+      // MikroORM's output goes through the Logger port (redacted), never its console writer (STA-3957).
+      loggerFactory: (loggerSettings) =>
+        observedLogger(loggerSettings, options.observers ?? [], options.logger),
     });
     holder.orm = orm;
     CONNECTION_GATES.set(

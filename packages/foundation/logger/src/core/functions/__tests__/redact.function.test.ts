@@ -1,14 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `redact`: built-in and extra field names in any casing, `@Classified` fields of a shape
- *          instance, secret shapes inside strings, errors with cause and code, dates, bigints, cycles and depth, and
+ *          instance, `Secret` values, secret shapes inside strings (Telegram and Slack app-level tokens too), errors with cause and code, dates, bigints, cycles and depth, and
  *          that the input is never mutated.
  * Boundary: test only; every secret below is a made-up canary.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0147 (decision 1);
  *                     ADR 0134 (classification).
  */
-import { DataClassification } from "@stackra/contracts";
+import { DataClassification, Secret } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { Classified, Schema } from "@stackra/validation";
 
@@ -89,6 +89,38 @@ describe("redact", () => {
       slack: MASK,
       aws: MASK,
       url: `https://${MASK}@db.example/app`,
+    });
+  });
+
+  it("masks Telegram bot tokens, also inside a Bot API URL, and Slack app-level tokens (STA-3957)", () => {
+    // Assembled at run time so the repository's secret scan does not flag the canaries.
+    const telegram = ["123456789", "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsawQ"].join(":");
+    const appToken = ["xapp", "1", "A0123456789", "1234567890123", "abcdef0123456789"].join("-");
+    const refresh = ["xoxe.xoxp", "1", "Mi0yLTEyMzQ1Njc4"].join("-");
+    expect(
+      redact({
+        note: `token ${telegram} here`,
+        url: `https://api.telegram.org/bot${telegram}/sendMessage`,
+        app: appToken,
+        refresh,
+        // A count with a colon is not a token: the part after it is too short.
+        ratio: "12345678:90",
+      }),
+    ).toEqual({
+      note: `token ${MASK} here`,
+      url: `https://api.telegram.org/bot${MASK}/sendMessage`,
+      app: MASK,
+      refresh: MASK,
+      ratio: "12345678:90",
+    });
+  });
+
+  it("masks a Secret value wherever it sits, and a token hash by name (STA-3957)", () => {
+    const key = Secret.of("canary-secret-value");
+    expect(redact({ config: { key }, list: [key], tokenHash: "ab12" })).toEqual({
+      config: { key: MASK },
+      list: [MASK],
+      tokenHash: MASK,
     });
   });
 

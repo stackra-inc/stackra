@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `SHAPE_DECORATORS`, the field decorators the shape compiler reads itself (constraints, the zod hatch,
- *          renames and deprecations, classification, secret references, serializers and relations), so discovery never
+ *          renames and deprecations, classification and its opt-out, secret references, serializers and relations), so discovery never
  *          lists them as facets.
  * Boundary: a frozen list of decorator names; every other decorator made by `createDecorator` is a facet.
  * Runtime: node
@@ -28,5 +28,6 @@ export const SHAPE_DECORATORS: readonly string[] = Object.freeze([
   "ShownOnce",
   "Str",
   "Trim",
+  "Unclassified",
   "Visible",
 ]);

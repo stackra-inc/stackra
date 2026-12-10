@@ -959,6 +959,10 @@ statement to its shape (`statementShape`: literals and bound values become `?`, 
   duration, rows, failed, replica). `LoggerQueryObserverDriver` (`./node`) logs `database.slow_query` for a statement at
   or above `DatabaseConfig.queries.slow` (half a second by default), tagged with the running call's key and scope id. An
   observer that throws is ignored.
+- **The ORM's own output.** Under `debug`, each statement is logged as `database.query` (its shape, never its values),
+  and MikroORM's messages as `database.orm_message`, through the `Logger` passed as `DatabaseOptions.logger` (or
+  `HyperdriveDatabaseOptions.logger`). MikroORM's console writer is never used; without a `logger` nothing is printed
+  (ADR 0147 amendment of 9 Dec 2026).
 - **The query budget.** `DatabaseQueryBudgetDriver` (`./node`) is `@stackra/actions`' `QueryBudget`: the pipeline runs
   each call's `handle` inside it. A call that ran more statements than its `queryBudget` (`Action`/`Query` option), or
   one shape more than `queries.repeats` times (ten by default, an N+1 loop), logs `database.query_budget_exceeded` with

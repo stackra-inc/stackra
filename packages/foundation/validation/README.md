@@ -27,6 +27,7 @@ Depends on `@stackra/contracts`, `@stackra/container` and `zod`; one-time codes 
 | `Hidden`, `Visible({ audience })`, `OutputAudience`                 | serializers: `@Hidden` keeps a field out of `X$`; `@Visible` records audiences     |
 | `ShownOnce`                                                         | serializer: an output field the caller sees once; never kept for an idempotent replay |
 | `Renamed`, `Classified`                                             | rename marker (class or field) and the privacy class of a field                    |
+| `Unclassified("reason")`                                            | the opt-out of gen's `field_unclassified` for a personal- or secret-looking field that holds neither (a hash, a public code, a ciphertext); the reason is required |
 | `validate`, `schemaOf`, `registerSchemas`                           | check input; read a class's schema; the registry generated schemas fill            |
 | `publicId`, `isoDateTime`, `json`, `url`, `duration`, `tableInput`  | the runtime helpers generated schemas and clients import                           |
 | `Assert`, `Fields`, `Same`                                          | the types of each generated `X$Check`                                              |

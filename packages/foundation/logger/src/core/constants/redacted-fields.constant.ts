@@ -16,6 +16,7 @@ export const REDACTED_FIELDS: readonly string[] = Object.freeze([
   "passphrase",
   "secret",
   "token",
+  "tokenhash",
   "apikey",
   "privatekey",
   "authorization",

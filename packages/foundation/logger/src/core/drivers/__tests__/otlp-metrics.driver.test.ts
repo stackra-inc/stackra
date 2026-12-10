@@ -3,14 +3,16 @@
  * Purpose: unit tests of `OtlpMetricsDriver`: it is the `Metrics` port; counters, gauges and histograms are POSTed to
  *          `<endpoint>/v1/metrics` as OTLP/JSON (cumulative monotonic sums, gauges, cumulative explicit-bucket
  *          histograms) with one data point per attribute set; values stay cumulative across exports; the interval
- *          exports on its own; bad values and a failing collector never reach the caller.
+ *          exports on its own; bad values and a failing collector never reach the caller; and the label conformance of
+ *          the `Metrics` port (STA-3957): an id, personal or per-request attribute or an identifier value never becomes a
+ *          label and is counted, and a metric past its attribute-set limit records into its overflow set.
  * Boundary: test only; `fetch` is stubbed and timers are faked, so nothing leaves the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1); ADR 0147 (amendment 2026-12-09, STA-3957).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import { HTTP_SERVER_DURATION, Metrics } from "@stackra/contracts";
+import { HTTP_SERVER_DURATION, METRIC_ATTRIBUTE_LIMITS, Metrics } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -84,9 +86,9 @@ describe(OtlpMetricsDriver, () => {
 
   it("exports cumulative sums per attribute set, gauges and explicit-bucket histograms", async () => {
     const meter = driver();
-    meter.counter("orders.created", 1, { scopeId: "s1" });
-    meter.counter("orders.created", 2, { scopeId: "s1" });
-    meter.counter("orders.created", 5, { scopeId: "s2" });
+    meter.counter("orders.created", 1, { channel: "web" });
+    meter.counter("orders.created", 2, { channel: "web" });
+    meter.counter("orders.created", 5, { channel: "app" });
     meter.gauge("outbox.depth", 7);
     meter.gauge("outbox.depth", 3);
     meter.histogram("orders.create.duration_ms", 4);
@@ -99,8 +101,8 @@ describe(OtlpMetricsDriver, () => {
     expect(sum?.name).toBe("orders.created");
     expect(sum?.sum).toMatchObject({ aggregationTemporality: 2, isMonotonic: true });
     expect(sum?.sum?.dataPoints.map((point) => [point.attributes, point.asDouble])).toEqual([
-      [[{ key: "scopeId", value: { stringValue: "s1" } }], 3],
-      [[{ key: "scopeId", value: { stringValue: "s2" } }], 5],
+      [[{ key: "channel", value: { stringValue: "web" } }], 3],
+      [[{ key: "channel", value: { stringValue: "app" } }], 5],
     ]);
     expect(gauge).toMatchObject({ name: "outbox.depth", gauge: { dataPoints: [{ asDouble: 3 }] } });
     const point = histogram?.histogram?.dataPoints[0];
@@ -185,5 +187,46 @@ describe(OtlpMetricsDriver, () => {
     meter.counter("a", 1);
     await meter.flush();
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Metrics label conformance (OtlpMetricsDriver)", () => {
+  it("never turns an id, a person's data or a per-request value into a label, and counts each drop", async () => {
+    const meter = driver();
+    meter.counter("orders.created", 1, {
+      channel: "web",
+      scopeId: "scp_01J8ZK3V6Q9X2B7N4M5P0R1T2W",
+      "tenant.id": "ten_1",
+      customerEmail: "a@example.test",
+      "url.full": "https://x.example/a?token=1",
+      order: "ord_01J8ZK3V6Q9X2B7N4M5P0R1T2W",
+    });
+    await meter.flush();
+    const [sum] = metrics(fetch, 0);
+    expect(sum?.sum?.dataPoints.map((point) => point.attributes)).toEqual([
+      [{ key: "channel", value: { stringValue: "web" } }],
+    ]);
+    expect(meter.droppedAttributes).toBe(5);
+  });
+
+  it("folds attribute sets past a metric's limit into its overflow set, losing no recording", async () => {
+    const meter = driver({ maxQueue: METRIC_ATTRIBUTE_LIMITS.maxSeriesPerMetric + 10 });
+    const limit = METRIC_ATTRIBUTE_LIMITS.maxSeriesPerMetric;
+    for (let index = 0; index < limit + 3; index += 1)
+      meter.counter("jobs.run", 1, { step: `step-${index}` });
+    // Another metric keeps its own budget.
+    meter.counter("jobs.failed", 1, { step: "step-0" });
+    await meter.flush();
+    const sent = metrics(fetch, 0);
+    const run = sent.find((metric) => metric.name === "jobs.run")?.sum?.dataPoints ?? [];
+    expect(run).toHaveLength(limit + 1);
+    const overflow = run.find((point) =>
+      point.attributes.some(
+        (attribute) => attribute.key === METRIC_ATTRIBUTE_LIMITS.overflowAttribute,
+      ),
+    );
+    expect(overflow?.asDouble).toBe(3);
+    expect(meter.overflowed).toBe(3);
+    expect(sent.find((metric) => metric.name === "jobs.failed")?.sum?.dataPoints).toHaveLength(1);
   });
 });

@@ -44,6 +44,12 @@ export interface FieldIR {
   readonly classified?: string;
 
   /**
+   * The reason `@Unclassified("...")` gives for a personal- or secret-looking field that needs no class, when the
+   * field carries one (STA-3957); `checkUnclassifiedFields` refuses such a field with neither.
+   */
+  readonly unclassified?: string;
+
+  /**
    * `@Secret("NAME", { refuse, environments })`: the secret's name, the value prefixes refused per environment and the
    * environments that need it, as constants (ADR 0173 amendment 2026-11-04, STA-2104).
    */

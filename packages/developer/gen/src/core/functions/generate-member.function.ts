@@ -33,6 +33,8 @@
  *           encrypted field (`checkSearchableEncrypted`, `searchable_field_encrypted`, STA-2241), an encryption mismatch or a write past the unit of work on an encrypted
  *           model (`checkEncryptedFields`, stackra-262), a field or model that breaks its data class (`checkDataClasses`,
  *           ADR 0540), a `PersonalData` declaration that breaks its model's classes (`checkPersonalData`, ADR 0540), a
+ *           personal- or secret-looking model field with no class and no opt-out (`checkUnclassifiedFields`,
+ *           `field_unclassified`, STA-3957), a
  *           service model neither owned nor global (`checkModelScope`,
  *           `model_tenancy_missing`, stackra-258, packages too) or a service that owns tenant rows with no CallIsolation driver to
  *           bind (`checkCallIsolation`, `call_isolation_missing`, STA-2807, staged) or a site-cached query that reads its caller
@@ -76,6 +78,7 @@ import { checkDataClasses } from "#core/functions/check-data-classes.function";
 import { checkEncryptedFields } from "#core/functions/check-encrypted-fields.function";
 import { checkCallIsolation } from "#core/functions/check-call-isolation.function";
 import { checkPersonalData } from "#core/functions/check-personal-data.function";
+import { checkUnclassifiedFields } from "#core/functions/check-unclassified-fields.function";
 import { checkHatchColumns } from "#core/functions/check-hatch-columns.function";
 import { checkModelScope } from "#core/functions/check-model-scope.function";
 import { checkApproval } from "#core/functions/check-approval.function";
@@ -256,6 +259,8 @@ export function generateMember(
     ...checkEncryptedFields(ir),
     ...checkDataClasses(ir),
     ...checkPersonalData(ir),
+    // A personal- or secret-looking model field with no class and no opt-out reason (STA-3957, ADR 0147).
+    ...checkUnclassifiedFields(ir),
     ...checkBlindIndexes(ir),
     ...checkModelScope(ir),
     // A service that owns tenant rows needs a CallIsolation driver to bind (STA-2807; staged).

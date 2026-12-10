@@ -2098,6 +2098,13 @@ export function createSourceReader(
         : typeof classifiedValue === "string"
           ? classifiedValue
           : snakeCase(host.text(classifiedArg).split(".").pop() ?? "");
+    // `@Unclassified("reason")`: the opt-out of `field_unclassified`, read only as a non-blank string literal (STA-3957).
+    const unclassifiedArg = decorators.find((use) => use.name === "Unclassified")?.args[0];
+    const unclassifiedValue = unclassifiedArg === undefined ? undefined : constant(unclassifiedArg);
+    const unclassified =
+      typeof unclassifiedValue === "string" && unclassifiedValue.trim() !== ""
+        ? unclassifiedValue.trim()
+        : undefined;
     const initial =
       value.initializer === undefined
         ? undefined
@@ -2112,6 +2119,7 @@ export function createSourceReader(
       ...(typeof renamedTo === "string" ? { renamed: renamedTo } : {}),
       ...(deprecated === undefined ? {} : { deprecated }),
       ...(classified === undefined ? {} : { classified }),
+      ...(unclassified === undefined ? {} : { unclassified }),
       ...(typeof secretName === "string" && SECRET_NAME.test(secretName)
         ? { secret: { name: secretName, ...secretOptionsOf(secret?.args[1]) } }
         : {}),

@@ -36,6 +36,7 @@ export { Num } from "#core/decorators/num.decorator";
 export { Renamed } from "#core/decorators/renamed.decorator";
 export { Str } from "#core/decorators/str.decorator";
 export { Trim } from "#core/decorators/trim.decorator";
+export { Unclassified } from "#core/decorators/unclassified.decorator";
 export { Visible } from "#core/decorators/visible.decorator";
 export { address } from "#core/functions/address.function";
 export { checkIdentifier } from "#core/functions/check-identifier.function";

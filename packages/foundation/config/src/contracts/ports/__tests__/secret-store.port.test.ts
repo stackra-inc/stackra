@@ -1,14 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: unit and type tests of the `SecretStore` port: an abstract class that extends `Port`, is its own DI token,
- *          is implemented with `Driver(SecretStore)`, and resolves one name at a time.
+ *          is implemented with `Driver(SecretStore)`, and resolves one name at a time, as a plain string (`get`) or as a
+ *          `Secret` that redacts itself (`secret`, STA-3957).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decisions 16 and
- *                     17); ADR 0173.
+ *                     17); ADR 0173; ADR 0147 (amendment 2026-12-09, STA-3957).
  */
 import { Container, Driver } from "@stackra/container";
-import { Port } from "@stackra/contracts";
+import { Port, Secret } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 
 import { SecretStore } from "#contracts/ports/secret-store.port";
@@ -32,6 +33,15 @@ describe("SecretStore", () => {
     expect(container.get(SecretStore)).toBe(driver);
     expect(container.get(SecretStore).get("RESEND_API_KEY")).toBe("re_test");
     expect(container.get(SecretStore).get("UNKNOWN")).toBeUndefined();
+  });
+
+  it("answers a Secret that never prints its value", () => {
+    const secret = new RecordSecretStoreDriver().secret("RESEND_API_KEY");
+    expect(Secret.is(secret)).toBe(true);
+    expect(secret?.reveal()).toBe("re_test");
+    expect(JSON.stringify({ secret })).toBe('{"secret":"[redacted]"}');
+    expect(`${secret}`).toBe("[redacted]");
+    expect(new RecordSecretStoreDriver().secret("UNKNOWN")).toBeUndefined();
   });
 
   it("cannot be constructed itself", () => {

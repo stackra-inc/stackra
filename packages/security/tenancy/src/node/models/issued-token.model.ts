@@ -9,9 +9,11 @@
  *           leaked row opens nothing. A hash is unique.
  * Runtime: node
  * Governing contract: ADR 0541 (decision 6, second slice); ADR 0239 (decision 1; amendment, gap A); ADR 0098 (the
- *                     tenant from the verified credential); ADR 0294 (decisions 4 and 20).
+ *                     tenant from the verified credential); ADR 0294 (decisions 4 and 20); ADR 0147 (amendment
+ *                     2026-12-09, STA-3957: the hash is opted out of classification with its reason).
  */
 import { HasPublicId, Index, Model, Timestamps } from "@stackra/model";
+import { Unclassified } from "@stackra/validation";
 
 import { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
 
@@ -19,6 +21,9 @@ import { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
 @Index(["tokenHash"], { unique: true })
 export class IssuedToken extends Model.with(HasPublicId("ttn"), BelongsToTenant, Timestamps) {
   /** The SHA-256 of the token, lowercase hex; the token itself is never stored. */
+  @Unclassified(
+    "the SHA-256 of a 256-bit random token: it cannot be replayed or reversed, and the token is never stored",
+  )
   tokenHash!: string;
 
   /** What the token opens, a caller's code (`calendar.feed`); it resolves for this purpose only. */

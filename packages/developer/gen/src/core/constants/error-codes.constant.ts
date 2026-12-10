@@ -1347,6 +1347,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Tighten the class to at least that level, or classify the field with one decorator.",
   },
   {
+    code: "field_unclassified",
+    tool: "gen",
+    group: "Data, migrations and search",
+    anchor: "data-migrations-and-search",
+    cause:
+      "A model field whose name looks personal or secret carries no `@Classified` class and no `@Unclassified` reason, so logs, exports and erasure treat it as plain data.",
+    fix: 'Add `@Classified(DataClassification.<Class>)`, or `@Unclassified("<why it holds no personal data or usable secret>")`.',
+  },
+  {
     code: "personal_data_field_unknown",
     tool: "gen",
     group: "Data, migrations and search",

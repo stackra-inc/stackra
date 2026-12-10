@@ -11,7 +11,8 @@
  *          never stops writing and comes back in `warnings`, beside a refusal too (STA-340). The committed manifest's
  *          migration lock is carried into the manifest it writes, in the manifest-only pass too (STA-2160). The five
  *          checks staged in 0.19 (write floor, query above L1, step-up, idempotency, tenancy migration) refuse with no
- *          switch; only `call_isolation_missing` is still staged, a warning unless strict (STA-2807, STA-2808). A
+ *          switch; `call_isolation_missing` and `field_unclassified` are staged, warnings unless strict (STA-2807,
+ *          STA-2808, STA-3957). A
  *          service that declares Vitest gets the Encore wiring suite and its config after its Encore files (STA-2838).
  * Boundary: test only; runs on the IR fixtures.
  * The root `vitest.config.ts` shim is listed with the tool configs (STA-1296).
@@ -123,8 +124,8 @@ describe("generateMember", () => {
     expect(files).toEqual([]);
   });
 
-  it("keeps only call_isolation_missing staged: a warning that writes, a refusal when run strict (STA-2807)", () => {
-    expect([...STAGED_REFUSAL_CODES]).toEqual(["call_isolation_missing"]);
+  it("keeps call_isolation_missing and field_unclassified staged: a warning that writes, a refusal when strict", () => {
+    expect([...STAGED_REFUSAL_CODES]).toEqual(["call_isolation_missing", "field_unclassified"]);
     // Order owns tenant rows, and no declared package ships a CallIsolation driver. Without @stackra/tenancy the
     // model checks do not run, so the isolation check is the one finding.
     const ir = withClass("Order", (declared) => ({

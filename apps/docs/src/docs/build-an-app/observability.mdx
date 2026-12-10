@@ -142,6 +142,24 @@ expect(JSON.stringify(collector.logs())).not.toContain("ada@example.com");
 
 Add your own field names to `logger.logging.redaction.extraFields` when a module holds other personal fields.
 
+The framework closes the paths around the logger, so redaction does not depend on each call site
+([ADR 0147, amendment of 9 Dec 2026](/adr/0147-logger-and-runtime-telemetry-defaults)):
+
+- **Classify model fields.** `stackra gen` flags (`field_unclassified`) a model field whose name looks
+  personal or secret (`email`, `phoneNumber`, `token`, `tokenHash`, `apiKey`, ...) until it carries
+  `@Classified(DataClassification.X)`, or `@Unclassified("why")` for a one-way hash, a public code or a
+  ciphertext.
+- **Hold secrets as `Secret`.** `secrets.secret("RESEND_API_KEY")` answers a `Secret`, which prints
+  `[redacted]` in a log line, JSON, a template literal or `console.log`; call `reveal()` only where the
+  value goes to its client.
+- **Label metrics by codes.** A metric attribute named like an id or a person (`scopeId`, `userEmail`), a
+  per-request key (`url.full`) or an id-shaped value is dropped before export, and a metric keeps at most
+  1000 attribute sets before it records into `otel.metric.overflow`. Put ids on spans and log lines.
+- **Pass the logger to the database.** `debug: true` logs `database.query` (the statement's shape, never
+  its values) through the `logger` you give `connect`, never the console.
+- **Keep analytics properties flat.** An event's fields are scalars or short scalar lists; a nested object
+  is refused at ingest, and `AnalyticsClient.dropped` counts what the client lost.
+
 ## 4. Tell the platform when you are ready
 
 A dependency your app cannot work without gets a health check. It is a `HealthIndicator` driver, which `/readyz`

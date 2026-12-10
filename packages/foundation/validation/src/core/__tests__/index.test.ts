@@ -81,6 +81,7 @@ describe("@stackra/validation", () => {
       "Str",
       "TableInput",
       "Trim",
+      "Unclassified",
       "Visible",
       "address",
       "checkIdentifier",

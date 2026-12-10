@@ -38,3 +38,4 @@ export { AnalyticsClient } from "#core/services/analytics-client.service";
 export type { AnalyticsConversion } from "#core/types/analytics-conversion.type";
 export type { AnalyticsDestination } from "#core/types/analytics-destination.type";
 export type { AnalyticsDriverName } from "#core/types/analytics-driver-name.type";
+export type { AnalyticsDrops } from "#core/types/analytics-drops.type";

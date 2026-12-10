@@ -3,13 +3,13 @@
  * Purpose: proves `createProcess` runs children in the run's working directory, throws a `CommandError` with the
  *          output as its detail on a non-zero exit (not with `check: false`), refuses an interactive child without a
  *          terminal before starting it, echoes output only under `--verbose`, redacts secret values (in the output
- *          listener too), hands an `inherit` child the streams (stderr only under `--json`), refuses an `inherit` or
+ *          listener too, line by line, so a secret split across two chunks is still redacted), hands an `inherit` child the streams (stderr only under `--json`), refuses an `inherit` or
  *          interactive child while the run holds a secret, and refuses every run when no runner is bound; and that a
  *          failed task shows the tail of its step's output.
  * Boundary: unit test with the memory runner.
  * Runtime: node
  * Governing contract: STA-1966 spec FR-007, FR-028, FR-029 and AC-007; ADR 0506 (amendment 2026-11-03); ADR 0022
- *                     (test placement).
+ *                     (test placement); ADR 0147 (amendment 2026-12-09, STA-3957: line-buffered redaction).
  */
 // @covers sta-1966:FR-007 sta-1966:FR-028 sta-1966:FR-029 sta-1966:AC-007
 import { Command } from "#core/bases/command.base";
@@ -17,6 +17,8 @@ import { CommandError } from "#core/errors/command-error.error";
 import { createProcess } from "#core/functions/create-process.function";
 import type { CommandIo } from "#core/types/command-io.type";
 import type { ConsoleMode } from "#core/types/console-mode.type";
+import type { ProcessResult } from "#contracts/types/process-result.type";
+import type { ProcessRunOptions } from "#contracts/types/process-run-options.type";
 import { MemoryProcessRunnerDriver } from "#testing/drivers/memory-process-runner.driver";
 import { runCommandForTest } from "#testing/functions/run-command-for-test.function";
 
@@ -44,6 +46,25 @@ const make = (runner: MemoryProcessRunnerDriver | undefined, mode: Partial<Conso
   });
   return { children, echoed };
 };
+
+/** A runner that streams its scripted output in the chunks given, as a real child's pipe may split it. */
+class ChunkedRunner extends MemoryProcessRunnerDriver {
+  private readonly chunks: readonly string[];
+
+  constructor(chunks: readonly string[]) {
+    super();
+    this.chunks = chunks;
+  }
+
+  override async run(
+    _command: string,
+    _args: readonly string[],
+    options: ProcessRunOptions & { readonly cwd: string },
+  ): Promise<ProcessResult> {
+    for (const chunk of this.chunks) options.onOutput?.(chunk);
+    return { code: 0, output: this.chunks.join("") };
+  }
+}
 
 describe("createProcess", () => {
   it("runs in the run's working directory unless the call names another", async () => {
@@ -126,6 +147,17 @@ describe("createProcess", () => {
     const chunks: string[] = [];
     await make(runner).children.run("deploy", [], { onOutput: (chunk) => chunks.push(chunk) });
     expect(chunks).toEqual(["token [redacted]\n"]);
+  });
+
+  it("redacts a secret split across two chunks, holding output until its line ends (STA-3957)", async () => {
+    const runner = new ChunkedRunner(["first line\ntoken s3", "cret here\nlast ", "s3cret"]);
+    const chunks: string[] = [];
+    const { children, echoed } = make(runner, { verbose: true });
+    const result = await children.run("deploy", [], { onOutput: (chunk) => chunks.push(chunk) });
+    expect(chunks).toEqual(["first line\n", "token [redacted] here\n", "last [redacted]"]);
+    expect(echoed).toEqual(chunks);
+    expect(chunks.join("")).not.toContain("s3cret");
+    expect(result.output).toBe("first line\ntoken [redacted] here\nlast [redacted]");
   });
 
   it("refuses every run when no runner is bound", async () => {

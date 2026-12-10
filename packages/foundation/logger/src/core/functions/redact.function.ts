@@ -1,16 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `redact`, the one redaction every log line passes before any reporter sees it: masks fields by name (the
- *          built-in list plus a host's extra fields), fields a shape class marks `@Classified`, and secret shapes
- *          inside any string; turns errors, dates and bigints into JSON-safe values.
+ *          built-in list plus a host's extra fields), fields a shape class marks `@Classified`, any `Secret` value, and
+ *          secret shapes inside any string; turns errors, dates and bigints into JSON-safe values.
  * Boundary: returns a new value and never mutates its input. Cycles become `"[circular]"` and nesting deeper than
  *           eight levels `"[truncated]"`, so a log call can never hang or overflow. An error keeps its name, message,
  *           stack, cause and own enumerable fields, each redacted like any other value.
  * Runtime: isomorphic
  * Governing contract: ADR 0147 (decision 1: redaction by classification, with secret detection); ADR 0134
- *                     (classification); ADR 0071; ADR 0184 (decision 5: logs carry no personal data).
+ *                     (classification); ADR 0071; ADR 0184 (decision 5: logs carry no personal data); ADR 0147
+ *                     (amendment 2026-12-09, STA-3957: a `Secret` is masked wherever it sits).
  */
 import type { AnyClass } from "@stackra/container";
+import { Secret } from "@stackra/contracts";
 import { Classified } from "@stackra/validation";
 
 import { REDACTED_FIELDS } from "#core/constants/redacted-fields.constant";
@@ -64,6 +66,8 @@ export function redact(value: unknown, extraFields: readonly string[] = []): unk
     if (typeof current === "string") return scrub(current);
     if (typeof current === "bigint") return current.toString();
     if (current === null || typeof current !== "object") return current;
+    // A `Secret` has no enumerable fields to walk; it is masked as a whole, whatever its field is called.
+    if (Secret.is(current)) return MASK;
     if (current instanceof Date)
       return Number.isNaN(current.getTime()) ? null : current.toISOString();
     if (path.has(current)) return "[circular]";

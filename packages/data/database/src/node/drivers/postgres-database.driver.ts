@@ -150,7 +150,9 @@ export class PostgresDatabaseDriver extends Driver(Database) {
       discovery: { inferDefaultValues: false, warnWhenNoEntities: false },
       allowGlobalContext: false,
       debug: options.debug ?? false,
-      loggerFactory: (settings) => observedLogger(settings, options.observers ?? []),
+      // MikroORM's output goes through the Logger port (redacted), never its console writer (STA-3957).
+      loggerFactory: (settings) =>
+        observedLogger(settings, options.observers ?? [], options.logger),
     });
     CONNECTION_GATES.set(orm.em.getDriver(), gate);
     const driver = new PostgresDatabaseDriver(orm);

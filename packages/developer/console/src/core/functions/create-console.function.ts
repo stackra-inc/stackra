@@ -43,6 +43,9 @@ const operatorOf = (env: ConsolePorts["env"]) =>
     (name) => name !== undefined && name !== "",
   ) ?? "unknown";
 
+/** Text as it is: what hides a run's secrets before the command's values are known. */
+const UNREDACTED = (text: string): string => text;
+
 /** The exit code of a failure. */
 const codeOf = (error: unknown) =>
   error instanceof PromptCancelledError
@@ -104,16 +107,18 @@ export function createConsole(config: ConsoleConfig): ConsoleApp {
       },
     });
     const painter = createPainter(mode.depth, theme.accent);
+    // Hides the run's secret values; set once the command's values are known, used by every problem below.
+    let hide = UNREDACTED;
     const finish = (code: number, error?: unknown, commandDocs?: string): number => {
       // The error's own link wins (problemOf), then the command's, then the console's.
       const docs = commandDocs ?? config.docs;
       if (bare) {
         // An explicit `null` is data; only a run that gave none falls back to the rows.
         const value = data === undefined ? rows : data;
-        if (error !== undefined) renderer.problem(problemOf(error, docs), mode.verbose);
+        if (error !== undefined) renderer.problem(problemOf(error, docs, hide), mode.verbose);
         else if (value !== undefined) ports.stdout.write(`${JSON.stringify(value)}\n`);
       } else if (mode.json) {
-        const problem = error === undefined ? undefined : problemOf(error, docs);
+        const problem = error === undefined ? undefined : problemOf(error, docs, hide);
         // A non-zero code without an error still carries the data (a failed checklist, a returned code).
         const document =
           problem === undefined
@@ -129,7 +134,7 @@ export function createConsole(config: ConsoleConfig): ConsoleApp {
                 },
               };
         ports.stdout.write(`${JSON.stringify(document)}\n`);
-      } else if (error !== undefined) renderer.problem(problemOf(error, docs), mode.verbose);
+      } else if (error !== undefined) renderer.problem(problemOf(error, docs, hide), mode.verbose);
       return code;
     };
 
@@ -207,6 +212,7 @@ export function createConsole(config: ConsoleConfig): ConsoleApp {
       .flatMap((field) => [values[field.property]].flat())
       .map((value) => (typeof value === "number" ? String(value) : value))
       .filter((value): value is string => typeof value === "string" && value !== "");
+    hide = (text) => secrets.reduce((kept, secret) => kept.replaceAll(secret, "[redacted]"), text);
     const children = createProcess({
       ...(ports.process === undefined ? {} : { runner: ports.process() }),
       mode,
@@ -216,8 +222,7 @@ export function createConsole(config: ConsoleConfig): ConsoleApp {
         // Bare JSON keeps stderr for people, so --verbose still shows the child there.
         if (!mode.json || bare) ports.stderr.write(painter.dim(chunk));
       },
-      redact: (text) =>
-        secrets.reduce((kept, secret) => kept.replaceAll(secret, "[redacted]"), text),
+      redact: hide,
     });
     const outcome = await runCommand(
       entry,

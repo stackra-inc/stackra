@@ -2,13 +2,17 @@
  * Stackra file contract:
  * Purpose: `createProcess(setup)`, the `ConsoleProcess` of one run: it runs each child in the run's working directory
  *          through the `ProcessRunner`, echoes its output dimmed to standard error only under `--verbose`, redacts
- *          the run's secret values from what it keeps, throws a `CommandError` (the output as its detail) on a
+ *          the run's secret values from what it keeps (line by line, so a secret split across two output chunks is
+ *          still redacted), throws a `CommandError` (the output as its detail) on a
  *          non-zero exit, and refuses an interactive child, naming it, when the run is not interactive. An `inherit`
  *          child shares the streams (stderr only under `--json`); an `inherit` or interactive child is refused while
  *          the run holds a secret value, since its output is not redacted.
- * Boundary: no terminal or environment test of its own: interactivity comes from the decided mode.
+ * Boundary: no terminal or environment test of its own: interactivity comes from the decided mode. Live output is
+ *           held until its line ends (a newline), then redacted and passed on; the last unfinished line is passed on
+ *           when the child exits. The kept output is redacted whole.
  * Runtime: isomorphic
- * Governing contract: STA-1966 spec FR-007, FR-028 and FR-029; ADR 0506 (amendment 2026-11-03).
+ * Governing contract: STA-1966 spec FR-007, FR-028 and FR-029; ADR 0506 (amendment 2026-11-03); ADR 0147 (amendment
+ *                     2026-12-09, STA-3957: line-buffered redaction).
  */
 import type { ProcessRunner } from "#contracts/ports/process-runner.port";
 import { CommandError } from "#core/errors/command-error.error";
@@ -53,17 +57,28 @@ export function createProcess(setup: {
         throw new CommandError(`"${line}" cannot run: no process runner is bound`, {
           fix: "pass nodePorts() from @stackra/console/node, or a ProcessRunner in the ports",
         });
+      // Output waits for its line to end, so a secret split across two chunks is redacted whole.
+      let pending = "";
+      const pass = (text: string): void => {
+        if (text === "") return;
+        const kept = setup.redact(text);
+        if (setup.mode.verbose) setup.echo(kept);
+        options.onOutput?.(kept);
+      };
       const result = await setup.runner.run(command, args, {
         ...options,
         ...(inherit === undefined ? {} : { inherit }),
         cwd: options.cwd ?? setup.cwd,
         onOutput: (chunk) => {
-          // shortcut: redacts per chunk, so a secret split across two chunks escapes; buffer lines if that bites.
-          const kept = setup.redact(chunk);
-          if (setup.mode.verbose) setup.echo(kept);
-          options.onOutput?.(kept);
+          pending += chunk;
+          const end = pending.lastIndexOf("\n");
+          if (end === -1) return;
+          pass(pending.slice(0, end + 1));
+          pending = pending.slice(end + 1);
         },
       });
+      // The last line, which ended without a newline.
+      pass(pending);
       const output = setup.redact(result.output);
       if (result.code !== 0 && options.check !== false)
         throw new CommandError(`"${line}" failed with exit code ${result.code}`, {

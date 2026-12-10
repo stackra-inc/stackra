@@ -75,6 +75,10 @@ A `@Secret` field is resolved by name through `SecretStore` and held in a non-en
 `JSON.stringify`, `Object.keys`, a spread, `console.log` or an error. Setting one through `env` or a values layer
 throws. A schema with a secret never reaches a wire surface (gen's `secret_on_wire`).
 
+Code that reads a secret itself reads it as a `Secret` (`@stackra/contracts`): `secrets.secret("RESEND_API_KEY")`
+prints `[redacted]` in a log line, an error, JSON or a template literal, and `reveal()` gives the value where it goes to
+its client. `get(name)` still answers the plain string every driver implements (ADR 0147 amendment of 9 Dec 2026).
+
 ## Secret store drivers
 
 A deployed runtime reads its secrets from the platform's own store (`envSecrets` in `@stackra/app`), where runway's

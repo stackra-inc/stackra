@@ -47,3 +47,45 @@ planned — the boundaries rule bans vendor logging SDKs in packages, and the pi
 Supersedes: [0085](/adr/0085-logger-reporters). Amends: [0042](/adr/0042-di-first-with-one-container-per-service); [0073](/adr/0073-observability-better-stack-sentry-encore)
 (final pass). Sources: owner logger answer LG1 (`stackra-decisions-2026-10-19.md` L871, 2026-10-20); intent-map item P12
 (accepted); contradiction C-11.
+
+## Amendment, 9 Dec 2026 (STA-3957): redaction you cannot bypass
+
+The logger redacted what it was shown; several paths went around it. This amendment makes redaction a property of the
+framework, so a caller cannot leave it out.
+
+1. **Classification coverage is enforced by gen.** The gen rule `field_unclassified` refuses a model field whose name
+   looks personal or secret (it ends with `email`, `phoneNumber`, `dateOfBirth`, `token`, `tokenHash`, `secret`,
+   `password`, `apiKey`, `wrapped` and the other endings of `UNCLASSIFIED_FIELD_NAMES`) when it carries neither
+   `@Classified` (or a `@Classify` class) nor `@Unclassified("reason")`, the explicit opt-out for a one-way hash, a public
+   code or a ciphertext. The opt-out needs a non-blank reason, read by gen as a literal. The rule is staged for one release
+   (`STAGED_REFUSAL_CODES`): a product sees a warning until it refuses; the framework's own gen runs strict, so it
+   refuses here now. The consent proof's subject, giver and verifier reference are classified `pseudonymous`; tenancy's
+   token hash and wrapped data keys and the achievements verify token and its hash carry `@Unclassified` with reasons.
+2. **A `Secret` value type.** `Secret` (`@stackra/contracts`) prints `[redacted]` in `toString`, a template literal,
+   `toJSON` and Node's `util.inspect`; `reveal()` is the one way to the value. `SecretStore.secret(name)` answers one; the
+   logger's `redact` masks a `Secret` wherever it sits. `SecretStore.get` keeps answering a string while its callers move
+   (STA-3996), after which it is the driver-facing read only.
+3. **The ORM's output goes through the logger.** `observedLogger` routes MikroORM's `debug` statements (as
+   `database.query`, the normalised shape only) and its own messages (`database.orm_message`) to the `Logger` port the
+   connection is given (`DatabaseOptions.logger`, `HyperdriveDatabaseOptions.logger`); MikroORM's console writer is
+   never used.
+4. **The CLI redacts by line.** `createProcess` holds a child's output until its line ends before it redacts and passes
+   it on, so a secret split across two chunks is still masked; `problemOf` redacts the problem's title, every text
+   field and, under `--verbose`, the error chain.
+5. **Analytics properties are typed.** A delivery's `properties` hold at most 64 scalars or short scalar lists, named like
+   schema fields (never a vendor's reserved `$set`), so a relayed batch cannot carry a nested object or a raw body to a
+   vendor. `AnalyticsClient.dropped` counts the deliveries lost to a full queue or buffer or spent with nowhere to go.
+6. **Secret patterns.** `SECRET_PATTERNS` also masks Telegram bot tokens (inside a Bot API URL too) and Slack app-level
+   and refresh tokens; `REDACTED_FIELDS` masks `tokenHash`.
+7. **Metric labels are bounded.** Every `Metrics` driver passes attributes through `boundMetricAttributes`: an id-,
+   personal- or secret-named key (`scopeId`, `tenant.id`, `email`), a per-request OpenTelemetry key (`url.full`,
+   `client.address`), a UUID or public-id value and a value over 128 characters are dropped and counted; past
+   `METRIC_ATTRIBUTE_LIMITS.maxSeriesPerMetric` (1000) attribute sets, a metric records into its
+   `otel.metric.overflow` set. The OTLP driver exposes `droppedAttributes` and `overflowed`.
+
+Refusal `details` redaction is STA-3953's (ADR 0232), not this amendment's.
+
+**Enforcement.** The gen rule `field_unclassified` and its unit test; `redact` tests for `Secret`, the Telegram and Slack
+patterns; the split-chunk test of `createProcess` and the `problemOf` tests; the `observedLogger` tests (no console write,
+shape only); the analytics delivery-schema and drop-count tests; and the metrics label conformance test of
+`OtlpMetricsDriver` with the `boundMetricAttributes` unit tests.

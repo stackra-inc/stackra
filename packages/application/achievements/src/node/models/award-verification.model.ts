@@ -8,16 +8,20 @@
  *           token resolves nothing. Rows are written only by `AwardService`.
  * Runtime: node
  * Governing contract: ADR 0368 (decision 5); ADR 0432 (decision 2); `.agents/rules/tenancy.md` (point 5: the cross-tenant read an ADR names);
- *                     ADR 0294 (decisions 4, 11, 20 and 27).
+ *                     ADR 0294 (decisions 4, 11, 20 and 27); ADR 0147 (amendment 2026-12-09, STA-3957).
  */
 import type { PublicId } from "@stackra/contracts";
 import type { OptionalProps } from "@stackra/database";
 import { HasPublicId, Model, MovesWithScope, Timestamps } from "@stackra/model";
+import { Unclassified } from "@stackra/validation";
 
 /** A verify token's index row. Traits add `id` and the timestamps; the indexes are the migration's. */
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- reason: merged with the [OptionalProps] augmentation below
 export class AwardVerification extends Model.with(HasPublicId("awv"), Timestamps, MovesWithScope) {
   /** The SHA-256 of the verify token, lowercase hex. */
+  @Unclassified(
+    "the SHA-256 of a verify token that is printed on a public certificate; it opens no account",
+  )
   tokenHash!: string;
 
   /** The SHA-256 of the canonical short code, lowercase hex; null for an award granted before codes. */

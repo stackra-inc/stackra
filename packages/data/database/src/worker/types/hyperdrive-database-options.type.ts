@@ -18,7 +18,7 @@
  * Governing contract: ADR 0542 (decision 3); ADR 0327; ADR 0473 (decision 2: the connection gate); STA-3793.
  */
 import type { CompiledFunctions, EntitySchema, EventSubscriber } from "@mikro-orm/core";
-import type { Duration } from "@stackra/contracts";
+import type { Duration, Logger } from "@stackra/contracts";
 
 import type { QueryObserver } from "#contracts/ports/query-observer.port";
 import type { SessionTimeouts } from "#core/types/session-timeouts.type";
@@ -65,8 +65,14 @@ export interface HyperdriveDatabaseOptions {
   /** The query observers (slow query, N+1). */
   readonly observers?: readonly QueryObserver[];
 
-  /** Logs every statement (never its bound values). */
+  /** Logs every statement (never its bound values), as `database.query` through `logger`. */
   readonly debug?: boolean;
+
+  /**
+   * Where MikroORM's own output goes (its `debug` statement log and its messages), through the logger's redaction;
+   * never the console. The output is dropped when absent (STA-3957).
+   */
+  readonly logger?: Logger;
   /**
    * The database serves one Postgres session (PGlite through `pglite-server`, the default dev database of a local
    * `stackra dev` run; STA-3793): each invocation opens one connection (`connections` and `nesting` become 1) and a

@@ -23,6 +23,82 @@ hit needs nothing.
 
 {/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
 
+#### Personal- or secret-looking model fields must be classified (STA-3957)
+
+**What changes.** `stackra gen` warns `field_unclassified` for a model field whose name ends like
+personal data or a secret (`email`, `phoneNumber`, `dateOfBirth`, `token`, `tokenHash`, `secret`,
+`password`, `apiKey`, `wrapped`, ...) and carries neither `@Classified` nor `@Unclassified`. It is a
+warning for one release and refuses after it (and now under `STACKRA_GEN_STRICT=1`). Without a class,
+the logs, exports and erasure treat the value as plain data
+([ADR 0147, amendment of 9 Dec 2026](/adr/0147-logger-and-runtime-telemetry-defaults)).
+
+**Find it.** Run `stackra gen`; each warning names `Model.field`.
+
+**Edit.** Classify the field, or say why it needs no class:
+
+```ts
+import { DataClassification } from "@stackra/contracts";
+import { Classified, Unclassified } from "@stackra/validation";
+
+@Classified(DataClassification.Personal)
+contactEmail!: string;
+
+@Unclassified("the SHA-256 of a random token; the token is never stored")
+tokenHash!: string;
+```
+
+#### Metric labels drop ids and per-request values (STA-3957)
+
+**What changes.** Every `Metrics` driver bounds attributes: a key that names an id or a person
+(`scopeId`, `tenant.id`, `userEmail`), a per-request key (`url.full`, `client.address`), a UUID or
+public-id value and a value over 128 characters are dropped (the OTLP driver counts them in
+`droppedAttributes`). Past 1000 attribute sets, a metric records into its `otel.metric.overflow`
+set. A dashboard grouped by such a label shows the metric without it.
+
+**Find it.**
+
+```bash
+git grep -nE "\.(counter|histogram|gauge)\(" -- '*.ts' | grep -iE "id[\"' ,}:]|email|url"
+```
+
+**Edit.** Label by a bounded code (`plan`, `channel`, `outcome`, `http.route`); put the id on the
+span or the log line instead.
+
+#### Analytics properties are scalars only (STA-3957)
+
+**What changes.** A delivery's `properties` hold strings (at most 1024 characters), numbers,
+booleans, null, or lists of at most 50 of them, at most 64 properties, named with letters, digits
+and `_`. The ingest action refuses a batch that breaks this, and the offline queue skips such an
+item, so no nested object or `$`-prefixed vendor property reaches PostHog.
+
+**Find it.** `git grep -n "extends AnalyticsEvent(" -- '*.ts'`, then look for fields that are
+objects or long text.
+
+**Edit.** Flatten an object field into scalar fields (`planName`, `planSeats`).
+
+#### MikroORM debug output goes to your `Logger` (STA-3957)
+
+**What changes.** A database connected with `debug: true` no longer prints SQL to the console. It
+logs `database.query` (the statement's shape, never its values) and `database.orm_message` through
+the `Logger` passed as `logger`; with no `logger`, nothing is printed. The generated boot is not
+affected.
+
+**Find it.** `git grep -n "debug: true" -- '*.ts' | grep -i connect`
+
+**Edit.** Pass the logger: `PostgresDatabaseDriver.connect({ url, debug: true, logger })`.
+
+#### Read secrets as `Secret` (STA-3957, optional now)
+
+**What changes.** `SecretStore.secret(name)` answers a `Secret` (`@stackra/contracts`), which prints
+`[redacted]` in a log line, JSON, a template literal or `console.log`; `reveal()` gives the value.
+`SecretStore.get(name)` still answers a string in 0.38; a later release makes the public read a
+`Secret` (STA-3996), so moving now saves that edit.
+
+**Find it.** `git grep -nE "\.get\(\"[A-Z][A-Z0-9_]+\"\)" -- '*.ts'`
+
+**Edit.** `secrets.get("RESEND_API_KEY")` becomes `secrets.secret("RESEND_API_KEY")`, with
+`?.reveal()` where the value goes to its client.
+
 ### Errors
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}

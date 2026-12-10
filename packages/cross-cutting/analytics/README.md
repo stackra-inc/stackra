@@ -112,6 +112,12 @@ Sampling is per visitor: `sampleRate` (0 to 1) keeps the same share of anonymous
 whole, and `sampleRates` gives one event its own rate (`{ "page.scrolled": 0.1 }`). `identify` and `group` are never
 sampled. A refusal drops the buffer and the offline queue.
 
+`client.dropped` counts the deliveries lost so far, by reason: `queueFull` (captured while the visitor had not answered,
+with the queue at `queueLimit`), `bufferFull` (past `bufferLimit`) and `undelivered` (spent retries at a destination
+with no offline queue). A refusal is not a loss and is not counted. A delivery's `properties` are typed: at most 64
+scalars or lists of at most 50 scalars, named with letters, digits and `_`, so the ingest action and the offline queue
+refuse a nested object, a long body or a vendor's `$`-prefixed property (ADR 0147 amendment of 9 Dec 2026).
+
 ## Destinations
 
 By default everything goes to one destination: the `driver` instance, gated by `consentCategory`. To send to several,

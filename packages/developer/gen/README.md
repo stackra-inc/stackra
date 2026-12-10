@@ -188,7 +188,11 @@ bounded retention without `Retention` (`classified_model_without_retention`). `c
 the model does not seal under the declaration's subject (`personal_data_shred_unsealed`) and an anonymise on a field
 that cannot hold null (`personal_data_anonymise_not_nullable`); a declaration without `fields` is checked on the
 fields its model's classes derive, and one left with no field at all (none listed, or an empty list, and none
-derived) is refused (`personal_data_no_fields`), since erasure would touch nothing while the receipt says erased. A
+derived) is refused (`personal_data_no_fields`), since erasure would touch nothing while the receipt says erased.
+`checkUnclassifiedFields` refuses a model field whose name ends like personal data or a secret (`email`, `phoneNumber`,
+`token`, `tokenHash`, `apiKey`, `wrapped`, ... in `UNCLASSIFIED_FIELD_NAMES`) with neither `@Classified` (or a
+`@Classify` class) nor `@Unclassified("reason")` (`field_unclassified`, staged: a warning unless strict; ADR 0147
+amendment of 9 Dec 2026). A
 `@Classify` argument that resolves to a built-in class of `@stackra/model` (`CredentialDataClass`,
 `PrivilegedDataClass`) is recognised by package and takes its effects from `BUILT_IN_DATA_CLASSES` of
 `@stackra/contracts`, since a published `.d.ts` does not carry its `DataClass({...})` call (ADR 0540 decision 7).

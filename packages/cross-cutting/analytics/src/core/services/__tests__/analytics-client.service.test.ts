@@ -11,10 +11,11 @@
  *          window, the longer window while the phone saves, `flush()`, retry with backoff holding later events, the offline queue after spent retries, sampling
  *          per visitor and per event, the beacon on page hide, and the refusal dropping both), and the destinations
  *          (each gated by its own category, include and exclude routing, shared ids, the identity kept only under
- *          `consentCategory`, an unknown instance refused).
+ *          `consentCategory`, an unknown instance refused); and every lost delivery is counted in `dropped` (STA-3957).
  * Boundary: test only; registers each event's zod schema the way gen does; the memory driver records what left.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0298 (decisions 1, 2 and 5); ADR 0305 (rule 20).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0298 (decisions 1, 2 and 5); ADR 0305 (rule 20); ADR 0147 (amendment
+ *                     2026-12-09, STA-3957).
  */
 import { buildConfig } from "@stackra/config";
 import type { ConfigValues } from "@stackra/config";
@@ -155,6 +156,16 @@ describe("AnalyticsClient", () => {
       "first",
       "second",
     ]);
+  });
+
+  it("counts the events a full queue drops, never a refusal (STA-3957)", () => {
+    const { client, ledger } = setUp({ queueLimit: 2 });
+    for (const plan of ["first", "second", "third", "fourth"])
+      client.track(LeadSubmitted.create({ plan }));
+    expect(client.dropped).toEqual({ queueFull: 2, bufferFull: 0, undelivered: 0 });
+    ledger.set(ConsentCategory.Analytics, false);
+    client.track(LeadSubmitted.create({ plan: "refused" }));
+    expect(client.dropped.queueFull).toBe(2);
   });
 
   it("queues nothing with a bound of zero", () => {
@@ -491,6 +502,17 @@ describe("AnalyticsClient delivery engine (stackra-406)", () => {
     expect(driver.batches).toEqual([]);
     trackPlans(client, "c");
     expect(driver.batches).toEqual([["a", "b", "c"]]);
+  });
+
+  it("counts the deliveries a full buffer drops (STA-3957)", () => {
+    const driver = new BatchRecordingDriver();
+    const { client } = engineWith(driver, {
+      flushAt: 100,
+      flushIntervalMs: 10_000,
+      bufferLimit: 2,
+    });
+    trackPlans(client, "a", "b", "c");
+    expect(client.dropped).toEqual({ queueFull: 0, bufferFull: 1, undelivered: 0 });
   });
 
   it("sends what waits once the flush window passes", async () => {

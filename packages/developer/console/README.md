@@ -117,7 +117,9 @@ under `--verbose`, and a non-zero exit throws a `CommandError`. `{ interactive: 
 refused without one. `{ inherit: true }` shares the standard streams without a terminal: the output is live, not captured
 and not redacted. Under `--json` it writes to standard error and ignores standard input. An inherited or interactive
 child is refused while a secret option or argument of the run holds a value, because its output cannot be redacted.
-`onOutput` receives redacted chunks.
+`onOutput` receives redacted text a line at a time: output is held until its line ends, so a secret split across two
+chunks of the child's pipe is still redacted. The error box redacts its title, its other fields and, under
+`--verbose`, the error chain too.
 
 `migrationRelease(option, io, env)` is the release a migrate command names to the database runner: the `--release`
 option, else `STACKRA_RELEASE`, else the commit of the checkout at `io.cwd` (`git rev-parse HEAD`, run through

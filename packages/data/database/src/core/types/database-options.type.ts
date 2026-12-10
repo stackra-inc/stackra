@@ -11,7 +11,7 @@
  *                     ADR 0057 (decision 6: read replica); ADR 0473 (decision 2: the pool).
  */
 import type { EntitySchema, EventSubscriber } from "@mikro-orm/core";
-import type { Duration } from "@stackra/contracts";
+import type { Duration, Logger } from "@stackra/contracts";
 
 import type { QueryObserver } from "#contracts/ports/query-observer.port";
 import type { DatabasePool } from "#core/types/database-pool.type";
@@ -55,6 +55,12 @@ export interface DatabaseOptions {
    */
   readonly observers?: readonly QueryObserver[];
 
-  /** Log every query (development only). */
+  /** Log every query (development only), as `database.query` through `logger`: its normalised shape, never its values. */
   readonly debug?: boolean;
+
+  /**
+   * Where MikroORM's own output goes (its `debug` statement log, discovery, deprecations, warnings and errors), through
+   * the logger's redaction; never the console. The output is dropped when absent (STA-3957).
+   */
+  readonly logger?: Logger;
 }
