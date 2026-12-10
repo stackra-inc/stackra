@@ -410,6 +410,14 @@ overrides:
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
   # 7.1.1: GHSA-w3gc-668g-rf8f (high, Windows command injection), published 2026-12-05.
   "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  # A major on purpose (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff, medium, 2026-12-10): css-what 2 to
+  # 7 are all affected and the fix ships only in 8.1.0, so there is no same-major release to lift to. The one parent is
+  # css-select 5.2.2, pulled in by react-native-svg's SvgCss (it matches `<style>` rules against the SVG tree). It calls
+  # css-what only through css-select's `parse` and selector types, which 8.x keeps; css-what 8 is ESM-only, and Node 20.19
+  # and later (and Metro, which transforms dependencies) load it from CommonJS. Checked: css-select 5.2.2 on css-what 8.1.0
+  # selects by class, id, child, :not and attribute. Drop this once react-native-svg depends on a css-select that asks for
+  # css-what >= 8.1.0 itself (STA-4030).
+  "css-what@<8.1.0": "8.1.0"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
   "fast-xml-parser@>=5.0.0 <5.12.1": "5.12.1"
   "fflate@>=0.7.0 <0.7.5": "0.7.5"
