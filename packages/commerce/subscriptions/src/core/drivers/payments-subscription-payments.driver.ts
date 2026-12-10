@@ -7,7 +7,9 @@
  * Boundary: maps the payment's state onto `RenewalOutcome`: captured or authorised is paid; failed or voided is
  *           failed, as is a decline or a token the customer never agreed to have charged by the merchant; pending,
  *           unknown or a lost answer is pending, so the next sweep charges the same reference and `PaymentService`
- *           looks it up instead of charging twice.
+ *           looks it up instead of charging twice. A decline keeps its code on the answer (`declineCode`: the
+ *           provider's reason code, else the refusal's own code), so the subscription records why it failed; a code
+ *           only, never card data.
  * Runtime: isomorphic
  * Governing contract: STA-3541; ADR 0357 (decisions 1 and 2); ADR 0356 (decision 2); ADR 0266.
  */
@@ -87,11 +89,10 @@ export class PaymentsSubscriptionPaymentsDriver extends Driver(SubscriptionPayme
       return { outcome, ...(record.method === undefined ? {} : { method: record.method }) };
     } catch (error) {
       if (error instanceof PaymentUnknownError) return { outcome: RenewalOutcome.Pending };
-      if (
-        error instanceof PaymentDeclinedError ||
-        error instanceof MerchantInitiatedNotAllowedError
-      )
-        return { outcome: RenewalOutcome.Failed };
+      if (error instanceof PaymentDeclinedError)
+        return { outcome: RenewalOutcome.Failed, declineCode: error.providerCode ?? error.code };
+      if (error instanceof MerchantInitiatedNotAllowedError)
+        return { outcome: RenewalOutcome.Failed, declineCode: error.code };
       throw error;
     }
   }
