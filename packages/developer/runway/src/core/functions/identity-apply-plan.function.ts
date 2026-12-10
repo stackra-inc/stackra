@@ -1,27 +1,27 @@
 /**
  * Stackra file contract:
  * Purpose: `identityApplyPlan(root, environment)`, what `runway identity apply <env>` makes (STA-3856): the ZITADEL
- *          instance serving the environment (from `providers.zitadel.instances`), and from `providers.zitadel.bootstrap`
- *          the organisation, the project and the vault names of its id, each app with the callbacks of every
- *          environment the instance serves, the admin machine user, the auth-events target with the instance's
- *          endpoint, and the vault locations of every environment the instance serves: this product's own `/runtime`
- *          (the root runway's `vault` section, taking every name) and each folder `bootstrap.vault` adds, narrowed to
- *          the names it takes. Each runway environment's vault environment is `vaultLayoutOf`'s (`production` is
- *          `prod`, `preview` shares `staging`, STA-3858). Every name left out takes `IDENTITY_BOOTSTRAP_SETTINGS`'s
- *          default.
+ *          instance serving the environment (from `providers.zitadel.instances`), and from
+ *          `providers.zitadel.bootstrap` the organisation, the project and the vault names of its id, each app with the
+ *          callbacks of every environment the instance serves, the admin machine user, the auth-events target and the
+ *          claims target (STA-4010), each with the instance's endpoint, and the vault locations of every environment
+ *          the instance serves: this product's own `/runtime` (the root runway's `vault` section, taking every name)
+ *          and each folder `bootstrap.vault` adds, narrowed to the names it takes. Each runway environment's vault
+ *          environment is `vaultLayoutOf`'s (`production` is `prod`, `preview` shares `staging`, STA-3858). Every name
+ *          left out takes `IDENTITY_BOOTSTRAP_SETTINGS`'s default.
  * Boundary: pure: a parsed root runway in, a plan out; reads no file and calls nothing. Reports every failure at once
  *           (`RunwayInvalidError`, paths prefixed `providers.zitadel`): the block is missing or invalid, no instance or
  *           two serve the environment, no `bootstrap` block, a callback the instance may not hold (a pattern such as
  *           `${pr}`, a relative or fragment URI, a BFF callback that is not `http(s)://`, an `http://` BFF callback on
  *           an instance that serves production, a native `http://` callback off loopback), a native app with a secret
- *           name, one name given to two values, a location narrowed to a name no value has, the events block without an
- *           endpoint for the instance, a folder with no project when the root runway has no `vault` section, or no
- *           vault location for any environment the instance serves. An app with no
- *           callback on the instance (and no device code) is left off it, as `@stackra/infra-identity`'s plan does.
+ *           name, one name given to two values, a location narrowed to a name no value has, the events or claims block
+ *           without an endpoint for the instance, a folder with no project when the root runway has no `vault` section,
+ *           or no vault location for any environment the instance serves. An app with no callback on the instance (and
+ *           no device code) is left off it, as `@stackra/infra-identity`'s plan does.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0277 (decisions 1 and 2); ADR 0290 (decision 8); ADR 0296
- *                     (decision 2); ADR 0173; ADR 0525 (amendment of 2026-12-09: the `vault` section); STA-3856;
- *                     STA-3858.
+ *                     (decision 2); ADR 0173; ADR 0525 (amendment of 2026-12-09: the `vault` section); ADR 0206
+ *                     (amendment of 2026-12-09: the claims target); STA-3856; STA-3858; STA-4010.
  */
 import { Enum } from "@stackra/contracts";
 
@@ -220,6 +220,28 @@ export function identityApplyPlan(root: RootRunway, environment: string): Identi
       };
   }
 
+  // The claims target: its signing key is claimed like every other value, so the events key and the claims key can
+  // never share a name (each is checked against a different HMAC); its functions are the runtime install's.
+  let claims: IdentityApplyPlan["claims"] = null;
+  if (bootstrap.claims !== undefined) {
+    const endpoint = bootstrap.claims.endpoint[instance];
+    const secret = namesOf(bootstrap.claims.secret, [settings.names.claimsKey]);
+    claim(secret, "the claims signing key", "providers.zitadel.bootstrap.claims.secret");
+    if (endpoint === undefined)
+      issues.push({
+        path: `providers.zitadel.bootstrap.claims.endpoint.${instance}`,
+        message: `The claims target needs the endpoint of the ${instance} instance`,
+      });
+    else
+      claims = {
+        target: bootstrap.claims.target ?? settings.claimsTarget,
+        endpoint,
+        timeoutSeconds: bootstrap.claims.timeoutSeconds ?? settings.claimsTimeoutSeconds,
+        functions: [...settings.claimsFunctions],
+        secret,
+      };
+  }
+
   // The locations of every environment the instance serves, merged by path: a location listed twice takes the union
   // of its names, and one listed without names takes every name. The vault environment is the layout's, so production
   // writes to `prod` and preview to `staging`, exactly where `runway vault ensure` made the folders.
@@ -271,6 +293,7 @@ export function identityApplyPlan(root: RootRunway, environment: string): Identi
     apps,
     admin,
     events,
+    claims,
     vault: [...vault].map(([path, names]) => ({
       path,
       names: names === null ? null : [...names],

@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: `ApplyIdentityOptions`, how `applyIdentity` runs (STA-3856): the ports it acts through (by default the ZITADEL
- *          driver for the plan's issuer and the self-hosted vault's `infisical` driver), whether it applies or only
- *          prints, whether it issues every secret again, the admin token's life, where its lines go, the CI proof's
- *          answer, the clock and the job's environment.
+ * Purpose: `ApplyIdentityOptions`, how `applyIdentity` runs (STA-3856): the ports it acts through (by default the
+ *          ZITADEL driver for the plan's issuer and the self-hosted vault's `infisical` driver), whether it applies or
+ *          only prints, whether it issues every secret again, the admin token's life, where its lines go, the CI
+ *          proof's answer, the clock and the job's environment.
  * Boundary: a type only. Every field is optional, so `applyIdentity(plan)` is a dry run with the default ports, and
  *           `stackra runway up` (G7) passes `{ apply: true }`.
  * Runtime: node
@@ -21,7 +21,7 @@ export type ApplyIdentityOptions = {
   readonly vault?: VaultWriter | undefined;
   /** False (the default) prints the plan and calls nothing. */
   readonly apply?: boolean | undefined;
-  /** Issue every secret again: each BFF's client secret, the admin token and the events signing key. */
+  /** Issue every secret again: each BFF's client secret, the admin token, and the events and claims signing keys. */
   readonly rotate?: boolean | undefined;
   /** The admin token's life in days, over the plan's. */
   readonly tokenDays?: number | undefined;

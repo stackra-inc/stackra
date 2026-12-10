@@ -4,7 +4,7 @@ description: "How a Runway run bootstraps a self-hosted ZITADEL instance, where 
 icon: "key-round"
 ---
 
-{/* Stackra file contract. Purpose: the runbook of the identity stage of a Runway run (STA-3856, gap G2): preconditions, the run, where values land, re-runs, rotation and recovery. Boundary: docs only; no step here needs a person beyond the approvals Runway already asks for; the code is @stackra/runway's applyIdentity. Runtime: docs. Governing contract: ADR 0206, ADR 0173, ADR 0544 (decision 7), STA-3856. */}
+{/* Stackra file contract. Purpose: the runbook of the identity stage of a Runway run (STA-3856, gap G2): preconditions, the run, where values land, re-runs, rotation and recovery. Boundary: docs only; no step here needs a person beyond the approvals Runway already asks for; the code is @stackra/runway's applyIdentity. Runtime: docs. Governing contract: ADR 0206 (amendment of 2026-12-09: the claims target), ADR 0173, ADR 0544 (decision 7), STA-3856, STA-4010. */}
 
 The identity stage turns a freshly deployed ZITADEL instance into one the platform can use. It runs inside
 `stackra runway up` after the host deploy, or alone as `stackra runway identity apply <env>`. The command reference is
@@ -32,8 +32,8 @@ stackra runway identity plan staging
 stackra runway identity apply staging --write
 ```
 
-It makes, in order: the organisation, the project, the apps, the admin user and its token, and the events target with
-its event executions. Every line names what it made or kept, with ids only.
+It makes, in order: the organisation, the project, the apps, the admin user and its token, the events target with
+its event executions, and the claims target with its `preuserinfo` and `preaccesstoken` function executions. Every line names what it made or kept, with ids only.
 
 ## Where the values land
 
@@ -43,6 +43,7 @@ its event executions. Every line names what it made or kept, with ids only.
 | Each BFF's client secret | `IDENTITY_BFF_CLIENT_SECRET`      | yes    |                                                           |
 | The admin token          | `IDENTITY_IDP_ADMIN_TOKEN`        | yes    |                                                           |
 | The events signing key   | `IDENTITY_IDP_EVENTS_SIGNING_KEY` | yes    |                                                           |
+| The claims signing key   | `ZITADEL_CLAIMS_SIGNING_KEY`      | yes    | ZITADEL issues it only here; no vault generator can       |
 
 Each value goes to this product's own `/runtime` in every vault environment the instance serves (`production` is
 `prod`, `preview` shares `staging`, as `runway vault ensure` lays them out). A consumer product, such as a billing
@@ -52,7 +53,7 @@ product, is listed in `bootstrap.vault` with the names it needs, so it gets its 
 ## Running it again
 
 A second run issues nothing. It writes the project id and client ids again, which mends a lost write. It also brings
-drifted callbacks and the events endpoint back in line. An admin token that expires within 30 days is renewed, so a
+drifted callbacks and the events and claims endpoints back in line. An admin token that expires within 30 days is renewed, so a
 scheduled run keeps it alive.
 
 ## Rotation
@@ -61,8 +62,8 @@ scheduled run keeps it alive.
 stackra runway identity apply staging --rotate
 ```
 
-This issues a new client secret for each BFF, a new admin token and a new events signing key, and writes them all.
-The old client secret and events key stop working at once, so run `runway secrets sync` and redeploy the readers
+This issues a new client secret for each BFF, a new admin token, and new events and claims signing keys, and writes
+them all. The old client secret and signing keys stop working at once, so run `runway secrets sync` and redeploy the readers
 straight after. Old admin tokens stay valid until they expire. Remove them in ZITADEL once the new one is live.
 
 ## When a run stops
@@ -73,4 +74,5 @@ straight after. Old admin tokens stay valid until they expire. Remove them in ZI
 | `STACKRA_ZITADEL_BOOTSTRAP_TOKEN is not set` | The host deploy did not hand the token to the job; run that step again.                |
 | `ZITADEL: … HTTP 401` or `403`               | The bootstrap token has expired or lacks instance owner rights.                        |
 | `ZITADEL: 2 … are named …; keep one`         | Two objects share a name; remove the stray one in the ZITADEL console, then run again. |
+| `target stackra-claims exists`, no key       | An earlier `installClaimsAction` made it; run `apply` once with `--rotate`.            |
 | `runs only in a CI job of the repository`    | Run it from the proved runner (GitHub job or the build box, G6), not a laptop.         |

@@ -3,23 +3,23 @@ title: "runway identity"
 description: "Bootstraps the identity provider (self-hosted ZITADEL) from runway.yaml and writes every value it issues into the vault by name."
 ---
 
-{/* Stackra file contract. Purpose: the reference page of `stackra runway identity` (STA-3856): the providers.zitadel bootstrap block, what plan and apply do, the job variables, the vault writes, --write and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayIdentityCommand, identityApplyPlan and applyIdentity. Runtime: docs. Governing contract: ADR 0206, ADR 0173, ADR 0544 (decision 7). */}
+{/* Stackra file contract. Purpose: the reference page of `stackra runway identity` (STA-3856): the providers.zitadel bootstrap block (the claims target of STA-4010 included), what plan and apply do, the job variables, the vault writes, --write and the exit codes. Boundary: docs only; the code is @stackra/runway's RunwayIdentityCommand, identityApplyPlan and applyIdentity. Runtime: docs. Governing contract: ADR 0206 (amendment of 2026-12-09), ADR 0173, ADR 0544 (decision 7). */}
 
 Bootstraps the identity provider of one environment from the root `runway.yaml`: the organisation, the project, the
-OIDC apps, the admin token and the auth-events target. Every value the provider issues goes into the vault by name, and
+OIDC apps, the admin token, the auth-events target and the claims target. Every value the provider issues goes into the vault by name, and
 never into a log.
 
 ```bash
 stackra runway identity <plan|apply> <environment> [--rotate] [--token-days N] [--write]
 ```
 
-| Argument or option | Kind     | Meaning                                                                                       |
-| ------------------ | -------- | --------------------------------------------------------------------------------------------- |
-| `plan` or `apply`  | argument | `plan` prints what it would make and calls nothing. `apply` makes it. A proved CI job only.   |
-| `environment`      | argument | dev, preview, staging or production. The instance that serves it is bootstrapped.             |
-| `--rotate`         | option   | With `apply`: issue a new client secret for each BFF, a new admin token and a new events key. |
-| `--token-days`     | option   | With `apply`: how long an issued admin token lives, in days (1 to 3650, default 365).         |
-| `--write`          | option   | With `apply`: replace `ref:identity.projectId.<instance>` in `runway.yaml` with the id.       |
+| Argument or option | Kind     | Meaning                                                                                     |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------- |
+| `plan` or `apply`  | argument | `plan` prints what it would make and calls nothing. `apply` makes it. A proved CI job only. |
+| `environment`      | argument | dev, preview, staging or production. The instance that serves it is bootstrapped.           |
+| `--rotate`         | option   | With `apply`: a new client secret per BFF, a new admin token, new events and claims keys.   |
+| `--token-days`     | option   | With `apply`: how long an issued admin token lives, in days (1 to 3650, default 365).       |
+| `--write`          | option   | With `apply`: replace `ref:identity.projectId.<instance>` in `runway.yaml` with the id.     |
 
 ## Declare the bootstrap
 
@@ -60,6 +60,12 @@ providers:
         endpoint:
           nonprod: https://identity.staging.acme.example/idp/events
         secret: IDENTITY_IDP_EVENTS_SIGNING_KEY # default
+      claims:
+        target: stackra-claims # default, the name installClaimsAction uses
+        endpoint:
+          nonprod: https://api.staging.acme.example/identity/identity/claims
+        secret: ZITADEL_CLAIMS_SIGNING_KEY # default
+        timeoutSeconds: 10 # default
       vault:
         staging:
           - project: acme-billing # a consumer takes only what it needs
@@ -79,12 +85,18 @@ providers:
   and optionally the `names` it takes. It never names a vault environment. Without a root `vault` section, each entry
   names its `project`.
 - Any secret field takes one name or a list. Each name in the list gets the same value.
-- `admin: false` skips the admin user. Leaving out `events` skips the target.
+- `admin: false` skips the admin user. Leaving out `events` or `claims` skips that target.
+- `claims` is the target ZITADEL calls before it answers userinfo and issues an access token; the identity service's
+  claims route answers the Stackra claims. It is a call, not a webhook: when the endpoint fails, ZITADEL fails the
+  token. Its name, body and function executions (`preuserinfo`, `preaccesstoken`) are those of `@stackra/identity`'s
+  `installClaimsAction`, so either one may install it. Its signing key is the HMAC key of the call's
+  `ZITADEL-Signature`; ZITADEL answers it only when it makes the target, so `runway identity apply` is the one place
+  that can put it in the vault.
 - An app with no callback on the instance (and no device code) is left off it.
 
 ## What it does
 
-`plan` prints the instance, the organisation and the project, each app, the admin user, the target and the vault
+`plan` prints the instance, the organisation and the project, each app, the admin user, the targets and the vault
 locations. It calls nothing.
 
 `apply`, in a proved CI job only:
@@ -97,10 +109,15 @@ locations. It calls nothing.
    token, or has one that expires within 30 days (or within half of `--token-days`, if that is shorter).
 4. Finds or creates the auth-events target and writes its signing key. It brings the endpoint in line, and sends it the
    auth event types that `@stackra/identity` records.
+5. Finds or creates the claims target and writes its signing key under `ZITADEL_CLAIMS_SIGNING_KEY`. It brings the
+   endpoint in line, and sets the `preuserinfo` and `preaccesstoken` function executions to call it.
 
 Running it again issues nothing. An existing app, token or target keeps its secret unless you pass `--rotate`. ZITADEL
 answers a secret only when it makes one. So if a secret was issued but could not be written, the run stops and names
 `--rotate`: fix the cause, then run it again with `--rotate`.
+
+A claims target that exists before the first run (one `installClaimsAction` made) is pointed at the endpoint, but its
+key never reached the vault. Run `apply --rotate` once: ZITADEL replaces the key and the run writes it.
 
 `stackra runway up` (G7) runs the same stage: `applyIdentity(plan, { apply: true })` from `@stackra/runway/node`.
 

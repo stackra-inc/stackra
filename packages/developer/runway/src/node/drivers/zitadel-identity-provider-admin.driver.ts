@@ -4,9 +4,10 @@
  *          bootstraps a self-hosted ZITADEL instance (v4 APIs) for `runway identity apply`. Organisations through the
  *          v2 organisation service; projects, OIDC apps, personal access tokens through the management API
  *          (`/management/v1`, with `x-zitadel-orgid`); instance members through the admin API (`/admin/v1/members`);
- *          Actions v2 targets and event executions through `/v2/actions`. Machine users are found and created by
- *          `ZitadelServiceAccountsDriver` (the `runway principals` driver), given this instance, token and organisation,
- *          so the two commands make machine users the same way.
+ *          Actions v2 targets (a `restWebhook` for auth events, a `restCall` for the claims action, STA-4010) and their
+ *          event and function executions through `/v2/actions`. Machine users are found and created by
+ *          `ZitadelServiceAccountsDriver` (the `runway principals` driver), given this instance, token and
+ *          organisation, so the two commands make machine users the same way.
  * Boundary: `fetch` only, through `requestJson`, against `issuer` (the plan's `https://<domain>`), with the token the
  *           job variable `tokenVariable` holds (`STACKRA_ZITADEL_BOOTSTRAP_TOKEN`), read per request by `secretOf`.
  *           A client secret, a token or a signing key ZITADEL answers is passed back once and never put in an error, a
@@ -14,7 +15,9 @@
  *           refused naming the name, so a re-run never makes a third. An instance member that exists already (409) has
  *           its roles set instead, so the roles are exactly the plan's.
  * Runtime: node
- * Governing contract: ADR 0206 (ZITADEL); ADR 0209 (decision 3); ADR 0173; ADR 0212 (decision 3); STA-1579; STA-3856.
+ * Governing contract: ADR 0206 (ZITADEL); ADR 0209 (decision 3); ADR 0173; ADR 0212 (decision 3); ADR 0206
+ *                     (amendment of 2026-12-09: the claims target, the body `@stackra/identity`'s `installClaimsAction`
+ *                     sends); STA-1579; STA-3856; STA-4010.
  */
 import { Driver } from "@stackra/container";
 
@@ -23,7 +26,8 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { IdentityProviderAdmin } from "#core/ports/identity-provider-admin.port";
 import type { IdentityAppLive } from "#core/types/identity-app-live.type";
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
-import type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
+import { IdentityTargetKind } from "#core/enums/identity-target-kind.enum";
+import type { IdentityTargetSpec } from "#core/types/identity-target-spec.type";
 import { ZitadelServiceAccountsDriver } from "#node/drivers/zitadel-service-accounts.driver";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
@@ -296,9 +300,9 @@ export class ZitadelIdentityProviderAdminDriver extends Driver(IdentityProviderA
     };
   }
 
-  /** Creates the target as a webhook that does not hold up the event on an error. */
+  /** Creates the target: a webhook that does not hold up the event on an error, or a call that fails the flow. */
   override async createTarget(
-    spec: IdentityEventsSpec,
+    spec: IdentityTargetSpec,
   ): Promise<{ readonly id: string; readonly signingKey: string }> {
     const { body } = await this.call("create target", "POST", "/v2/actions/targets", {
       body: this.targetBody(spec),
@@ -312,7 +316,7 @@ export class ZitadelIdentityProviderAdminDriver extends Driver(IdentityProviderA
   /** Updates the target; `expirationSigningKey: 0s` makes ZITADEL replace the key at once and answer it. */
   override async updateTarget(
     id: string,
-    spec: IdentityEventsSpec,
+    spec: IdentityTargetSpec,
     rotateKey: boolean,
   ): Promise<string | undefined> {
     const { body } = await this.call(
@@ -335,6 +339,21 @@ export class ZitadelIdentityProviderAdminDriver extends Driver(IdentityProviderA
       });
   }
 
+  /**
+   * One function execution per name, each calling the target: the condition `{ function: { name } }`, as
+   * `@stackra/identity`'s `installClaimsAction` sets it. A PUT sets the execution, so a re-run changes nothing.
+   */
+  override async setFunctionExecutions(
+    targetId: string,
+    functions: readonly string[],
+  ): Promise<void> {
+    for (const name of functions)
+      // oxlint-disable-next-line no-await-in-loop -- reason: one execution at a time, so a failure names its function
+      await this.call(`call on ${name}`, "PUT", "/v2/actions/executions", {
+        body: { condition: { function: { name } }, targets: [targetId] },
+      });
+  }
+
   /** The OIDC settings of an app, ZITADEL's field names. */
   private oidcConfig(spec: IdentityAppSpec): Record<string, unknown> {
     const bff = spec.kind === "bff";
@@ -354,13 +373,19 @@ export class ZitadelIdentityProviderAdminDriver extends Driver(IdentityProviderA
     };
   }
 
-  /** The body of a target, ZITADEL's field names. */
-  private targetBody(spec: IdentityEventsSpec): Record<string, unknown> {
+  /**
+   * The body of a target, ZITADEL's field names. A webhook is told and cannot hold up the flow
+   * (`interruptOnError: false`); a call answers the flow and fails it on an error (`interruptOnError: true`), which
+   * is exactly the body `@stackra/identity`'s `installClaimsAction` sends for the claims target.
+   */
+  private targetBody(spec: IdentityTargetSpec): Record<string, unknown> {
     return {
       name: spec.target,
       endpoint: spec.endpoint,
       timeout: `${spec.timeoutSeconds}s`,
-      restWebhook: { interruptOnError: false },
+      ...(spec.kind === IdentityTargetKind.Call
+        ? { restCall: { interruptOnError: true } }
+        : { restWebhook: { interruptOnError: false } }),
     };
   }
 

@@ -6,11 +6,16 @@
  *          narrowed names), never printing a value; a second run issues nothing and changes nothing; drifted callbacks
  *          and endpoint are brought in line; `rotate` issues every secret again; a token running out is renewed; a
  *          failed write of an issued secret is refused naming `--rotate`; an applied run outside a proved CI job, or
- *          with a token life out of range, is refused before any call.
+ *          with a token life out of range, is refused before any call. The claims target (STA-4010): a dry run prints
+ *          it; an applied run makes it as a call, writes its signing key (`ZITADEL_CLAIMS_SIGNING_KEY`) where it
+ *          belongs and sets its `preuserinfo` and `preaccesstoken` function executions; a second run issues nothing;
+ *          an existing target (one the runtime install made) is repointed without a key, and `--rotate` gives it a
+ *          new one.
  * Boundary: test only; the memory driver stands in for ZITADEL and a recording vault for the vault, so nothing leaves
  *           the process.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0173; ADR 0482 (decision 7); STA-3856.
+ * Governing contract: ADR 0022 (test placement); ADR 0173; ADR 0482 (decision 7); ADR 0206 (amendment of
+ *                     2026-12-09); STA-3856; STA-4010.
  */
 import { Driver } from "@stackra/container";
 import { describe, expect, it } from "@stackra/testing";
@@ -81,6 +86,7 @@ const PLAN: IdentityApplyPlan = {
     types: ["user.locked", "session.terminated"],
     secret: ["IDENTITY_IDP_EVENTS_SIGNING_KEY"],
   },
+  claims: null,
   vault: [
     { path: "acme-platform/staging:/runtime", names: null },
     {
@@ -139,7 +145,7 @@ describe(applyIdentity, () => {
       "createMachineUser org-1 identity-admin",
       "grantInstanceRoles user-8 IAM_ORG_MANAGER",
       "issueToken user-8 2027-12-09T00:00:00.000Z",
-      "createTarget auth-events",
+      "createTarget auth-events webhook",
       "setEventExecutions target-11 2",
     ]);
     expect(outcome).toEqual({
@@ -257,5 +263,95 @@ describe(applyIdentity, () => {
     await expect(run({ ci: false }, idp)).rejects.toThrow("runs only in a CI job");
     await expect(run({ tokenDays: 0 }, idp)).rejects.toThrow("--token-days must be a whole number");
     expect(idp.calls).toEqual([]);
+  });
+});
+
+describe("applyIdentity: the claims target (STA-4010)", () => {
+  /** The staging plan with the claims target, and without the events target, so the ids below are the claims'. */
+  const CLAIMS_PLAN: IdentityApplyPlan = {
+    ...PLAN,
+    apps: [],
+    admin: null,
+    events: null,
+    claims: {
+      target: "stackra-claims",
+      endpoint: "https://api.staging.acme.example/identity/identity/claims",
+      timeoutSeconds: 10,
+      functions: ["preuserinfo", "preaccesstoken"],
+      secret: ["ZITADEL_CLAIMS_SIGNING_KEY"],
+    },
+    vault: [
+      { path: "acme-platform/staging:/runtime", names: null },
+      { path: "acme-billing/staging:/runtime", names: ["STACKRA_BEARER_AUDIENCE"] },
+    ],
+  };
+
+  it("prints the claims target on a dry run and calls nothing", async () => {
+    const { idp, lines } = await run({ apply: false }, undefined, undefined, CLAIMS_PLAN);
+
+    expect(idp.calls).toEqual([]);
+    expect(lines).toContain(
+      "target stackra-claims → https://api.staging.acme.example/identity/identity/claims (a call on preuserinfo, preaccesstoken): signing key under ZITADEL_CLAIMS_SIGNING_KEY",
+    );
+  });
+
+  it("makes the target as a call, writes its signing key where it belongs and sets its functions", async () => {
+    const { outcome, idp, vault, lines } = await run({}, undefined, undefined, CLAIMS_PLAN);
+
+    expect(idp.calls).toEqual([
+      "createOrganization Acme",
+      "createProject org-1 acme-platform",
+      "createTarget stackra-claims call",
+      "setFunctionExecutions target-3 preuserinfo,preaccesstoken",
+    ]);
+    expect(idp.targets.get("stackra-claims")?.kind).toBe("call");
+    expect(outcome).toMatchObject({ applied: true, claimsTargetId: "target-3" });
+    expect(outcome).not.toHaveProperty("targetId");
+    // The billing product does not take the claims key: only this product's identity service checks the call.
+    expect(Object.fromEntries(vault.values)).toEqual({
+      "acme-platform/staging:/runtime/STACKRA_BEARER_AUDIENCE": "project-2",
+      "acme-billing/staging:/runtime/STACKRA_BEARER_AUDIENCE": "project-2",
+      "acme-platform/staging:/runtime/ZITADEL_CLAIMS_SIGNING_KEY": "memory-signing-key-4",
+    });
+    expect(lines.join("\n")).not.toMatch(/memory-signing-key/);
+  });
+
+  it("issues and changes nothing on a second run", async () => {
+    const first = await run({}, undefined, undefined, CLAIMS_PLAN);
+    const before = first.idp.calls.length;
+    const second = await run({}, first.idp, undefined, CLAIMS_PLAN);
+
+    expect(first.idp.calls.slice(before)).toEqual([]);
+    expect(second.outcome.written).not.toContain(
+      "acme-platform/staging:/runtime/ZITADEL_CLAIMS_SIGNING_KEY",
+    );
+    expect(second.lines).toContain("target stackra-claims exists (target-3)");
+  });
+
+  it("repoints a target made elsewhere without a key, and gives it a new key with --rotate", async () => {
+    // The runtime install (`installClaimsAction`) made the target earlier: its key never reached the vault.
+    const idp = new MemoryIdentityProviderAdminDriver();
+    idp.targets.set("stackra-claims", { id: "target-0", endpoint: "https://old.example/claims" });
+
+    const repointed = await run({}, idp, undefined, CLAIMS_PLAN);
+    expect(idp.calls.slice(-2)).toEqual([
+      "updateTarget stackra-claims",
+      "setFunctionExecutions target-0 preuserinfo,preaccesstoken",
+    ]);
+    expect(idp.targets.get("stackra-claims")).toEqual({
+      id: "target-0",
+      endpoint: CLAIMS_PLAN.claims?.endpoint,
+      kind: "call",
+    });
+    expect(
+      repointed.vault.values.has("acme-platform/staging:/runtime/ZITADEL_CLAIMS_SIGNING_KEY"),
+    ).toBe(false);
+
+    const before = idp.calls.length;
+    const rotated = await run({ rotate: true }, idp, undefined, CLAIMS_PLAN);
+    expect(idp.calls.slice(before)).toEqual(["updateTarget stackra-claims rotate"]);
+    expect(
+      rotated.vault.values.get("acme-platform/staging:/runtime/ZITADEL_CLAIMS_SIGNING_KEY"),
+    ).toMatch(/^memory-signing-key-/);
   });
 });

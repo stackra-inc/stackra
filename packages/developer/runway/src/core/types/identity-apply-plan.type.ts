@@ -1,16 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `IdentityApplyPlan`, what `runway identity apply <env>` makes on one ZITADEL instance (STA-3856): the
- *          environment asked and the instance serving it, its issuer, the environments it serves, the bootstrap
- *          token's variable, the organisation, the project with the vault names of its id, each OIDC app, the admin
- *          machine user, the auth-events target, and the vault locations every value is copied into.
+ *          environment asked and the instance serving it, its issuer, the environments it serves, the bootstrap token's
+ *          variable, the organisation, the project with the vault names of its id, each OIDC app, the admin machine
+ *          user, the auth-events target, the claims target (STA-4010), and the vault locations every value is copied
+ *          into.
  * Boundary: a type only; `identityApplyPlan` builds it from the root runway, `applyIdentity` carries it out, and
  *           `stackra runway up` (G7) passes it on. Names, URIs and ids only: no field holds a secret value.
  * Runtime: isomorphic
- * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0290 (decision 8); ADR 0173; STA-3856.
+ * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0290 (decision 8); ADR 0173; STA-3856; STA-4010.
  */
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
+import type { IdentityClaimsSpec } from "#core/types/identity-claims-spec.type";
 import type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
 
 /** One instance's bootstrap. */
@@ -46,6 +48,8 @@ export type IdentityApplyPlan = {
   } | null;
   /** The auth-events target, or `null` when the block declares none. */
   readonly events: IdentityEventsSpec | null;
+  /** The claims target, or `null` when the block declares none. */
+  readonly claims: IdentityClaimsSpec | null;
   /** The vault locations, de-duplicated, each with the names it takes (`null`: every name). */
   readonly vault: readonly { readonly path: string; readonly names: readonly string[] | null }[];
 };

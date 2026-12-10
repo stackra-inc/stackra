@@ -7,10 +7,12 @@
  *          mode; and every refusal names its path (no block, no bootstrap, no instance or two, a native app with a
  *          secret, one name for two values, a narrowed name no value has, no events endpoint for the instance, a folder
  *          with no project and no vault section, no vault location, a production `http://` callback, an unknown
- *          environment).
+ *          environment). The claims target (STA-4010): planned with the runtime install's name, timeout and functions
+ *          and the default key name, renamed and narrowed by the block, and refused without the instance's endpoint or
+ *          when its key shares a name with another value.
  * Boundary: test only; the root runway is checked by `parseRunway`, as `readRunway` would.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0206 (decision 8); ADR 0290 (decision 8); STA-3856.
+ * Governing contract: ADR 0022 (test placement); ADR 0206 (decision 8); ADR 0290 (decision 8); STA-3856; STA-4010.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -132,6 +134,7 @@ describe(identityApplyPlan, () => {
         timeoutSeconds: 10,
         secret: ["IDENTITY_IDP_EVENTS_SIGNING_KEY"],
       }),
+      claims: null,
       vault: [
         { path: "acme-platform/dev:/runtime", names: null },
         { path: "acme-platform/staging:/runtime", names: null },
@@ -246,5 +249,69 @@ describe(identityApplyPlan, () => {
       "providers.zitadel.bootstrap.apps.desk.redirectUris.production.0",
       "providers.zitadel.bootstrap.vault",
     ]);
+  });
+
+  it("plans the claims target with the runtime install's name, timeout and functions", () => {
+    const plan = identityApplyPlan(
+      withBootstrap({
+        claims: {
+          endpoint: { nonprod: "https://api.staging.acme.example/identity/identity/claims" },
+        },
+        vault: {
+          staging: [{ project: "acme-billing", names: ["ZITADEL_CLAIMS_SIGNING_KEY"] }],
+        },
+      }),
+      "staging",
+    );
+
+    expect(plan.claims).toEqual({
+      target: "stackra-claims",
+      endpoint: "https://api.staging.acme.example/identity/identity/claims",
+      timeoutSeconds: 10,
+      functions: ["preuserinfo", "preaccesstoken"],
+      secret: ["ZITADEL_CLAIMS_SIGNING_KEY"],
+    });
+  });
+
+  it("takes the claims block's own target name, timeout and key names", () => {
+    const plan = identityApplyPlan(
+      withBootstrap({
+        // one BFF app on production, as the production plan above: two would share the default client secret name
+        apps: { desk: BOOTSTRAP.apps.desk },
+        claims: {
+          target: "os-claims",
+          endpoint: { prod: "https://api.acme.example/identity/identity/claims" },
+          timeoutSeconds: 5,
+          secret: ["ZITADEL_CLAIMS_SIGNING_KEY", "OS_CLAIMS_KEY"],
+        },
+      }),
+      "production",
+    );
+
+    expect(plan.claims).toMatchObject({
+      target: "os-claims",
+      endpoint: "https://api.acme.example/identity/identity/claims",
+      timeoutSeconds: 5,
+      secret: ["ZITADEL_CLAIMS_SIGNING_KEY", "OS_CLAIMS_KEY"],
+    });
+  });
+
+  it("refuses a claims block without the instance's endpoint, or whose key shares a name", () => {
+    expect(
+      pathsOf(
+        withBootstrap({
+          claims: {
+            endpoint: { prod: "https://api.acme.example/identity/identity/claims" },
+            secret: "IDENTITY_IDP_EVENTS_SIGNING_KEY",
+          },
+        }),
+      ),
+    ).toEqual([
+      "providers.zitadel.bootstrap.claims.secret",
+      "providers.zitadel.bootstrap.claims.endpoint.nonprod",
+    ]);
+    expect(
+      pathsOf(withBootstrap({ claims: { endpoint: { nonprod: "http://plain.example/claims" } } })),
+    ).toEqual(["providers.zitadel.bootstrap.claims.endpoint.nonprod"]);
   });
 });

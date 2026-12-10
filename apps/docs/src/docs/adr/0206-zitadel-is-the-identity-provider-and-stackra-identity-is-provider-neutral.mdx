@@ -1,6 +1,6 @@
 ---
 title: "0206 — ZITADEL is the identity provider; @stackra/identity is provider-neutral"
-description: "Accepted, amended by 0268, 0353, 0361, 0493, OS 0002, OS 0007 · 2026-10-20"
+description: "Accepted, amended by 0268, 0353, 0361, 0493, OS 0002, OS 0007, and on 2026-12-09 (Runway installs the claims target) · 2026-10-20"
 ---
 
 <Note>
@@ -132,3 +132,43 @@ production platform with no variable); `@stackra/cli` tests: `stackra dev token`
 `devSignInUser` and `devIssuerSet` (refused in every deployed environment), `@stackra/iam` `seedDevOwner` (owner at
 the root through the production decision point, no one else), `@stackra/gen` `emitBoot` (the seed only after the
 database and only through `devSignInUser`).
+
+## Amendment 2026-12-09: Runway installs the claims target and keeps its key
+
+**Context.** Decisions 2 and 3 make the identity service the claims answer: ZITADEL calls it through an Actions v2
+target (`stackra-claims`, a `restCall` on the `preuserinfo` and `preaccesstoken` functions) and signs each call with an
+HMAC-SHA-256 key the service checks (`ZITADEL-Signature`; a product reads it as `ZITADEL_CLAIMS_SIGNING_KEY`). ZITADEL
+issues that key once, when the target is made, so the vault cannot generate it, and `@stackra/identity`'s
+`installClaimsAction` answers it to whoever calls it at run time. `runway identity apply` (STA-3856) already installed
+the auth-events target and wrote its key into the vault, but not the claims target, so a product's staging needed a
+person to install it and carry the key by hand (STA-4010). The owner's rule of 2026-12-09: Runway does it all, end to
+end, with no runbook for the owner.
+
+**Decision.**
+
+1. **Runway installs it.** The root runway's optional `providers.zitadel.bootstrap.claims` block (an `endpoint` per
+   instance; `target`, default `stackra-claims`; `timeoutSeconds`, default 10; `secret`, default
+   `ZITADEL_CLAIMS_SIGNING_KEY`) makes `runway identity apply` find or create the claims target, point it at the
+   endpoint and set its function executions. A new target's signing key goes from ZITADEL's answer straight into every
+   vault location that takes the name, never into a line or a return value. An existing target keeps its key unless
+   `--rotate` asks ZITADEL for a new one (`expirationSigningKey: 0s`), as the events target does.
+2. **One target, two installers.** The claims target has one shape: `@stackra/identity`'s `ZITADEL_CLAIMS_ACTION`
+   (name, default timeout, `restCall` with `interruptOnError: true`, functions `preuserinfo` and `preaccesstoken`),
+   which `installClaimsAction` sends. `@stackra/runway` does not depend on `@stackra/identity`, so
+   `IDENTITY_BOOTSTRAP_SETTINGS` mirrors it and a test loads the identity constant and pins the two equal, so the
+   runtime install and Runway never fight over one target.
+3. **Target kinds on the port.** The `IdentityProviderAdmin` port of `@stackra/runway` makes a target of a kind
+   (`IdentityTargetKind`: a `webhook` that cannot hold up the flow, for auth events; a `call` whose failure fails the
+   flow, for claims) and sets function executions (`setFunctionExecutions`) beside event executions. A claims key is
+   claimed like every other issued value, so it can never share a vault name with the events key.
+
+**Consequences.** A product's identity service gets `ZITADEL_CLAIMS_SIGNING_KEY` in the same Runway run as the rest of
+the IdP's values. A target an earlier `installClaimsAction` made is adopted (repointed) but its key is unknown to the
+vault: one `apply --rotate` replaces it. A custom driver of the port implements the target kind and
+`setFunctionExecutions` (the 0.38 upgrade note).
+
+**Enforcement.** `@stackra/runway` tests: `identityApplyPlan` (the claims part, its defaults, a block's names, no
+endpoint for the instance and a shared key name refused), `applyIdentity` with the memory driver (create writes the
+key where it belongs, a second run issues nothing, an existing target is repointed without a key, `--rotate` writes a
+new one), `ZitadelIdentityProviderAdminDriver` (the `restCall` body and the function executions) and
+`IDENTITY_BOOTSTRAP_SETTINGS` (pinned equal to `ZITADEL_CLAIMS_ACTION`). Source: STA-4010 (parent STA-3929).

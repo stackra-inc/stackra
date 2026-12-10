@@ -5,8 +5,9 @@
  *          and the `bootstrap` block: the organisation and project names, the vault name of the project id, one OIDC
  *          app per member key with its kind and its redirect URIs per environment (and, for a BFF, the vault names of
  *          its client secret), the admin machine user, the auth-events Actions v2 target with its endpoint per
- *          instance, and the other products' vault folders per environment each value is also copied into, optionally
- *          narrowed to the names a consumer needs (a billing product takes four).
+ *          instance, the claims Actions v2 target with its endpoint per instance (STA-4010), and the other products'
+ *          vault folders per environment each value is also copied into, optionally narrowed to the names a consumer
+ *          needs (a billing product takes four).
  * Boundary: internal; `identityApplyPlan` checks `providers.zitadel` with it, because the root runway schema keeps
  *           every provider block open for its owner. Strict, so a misspelt key fails; the cross-field rules (a vault
  *           name used for two values, a native app with a secret) are `identityApplyPlan`'s. Names only: a vault
@@ -15,7 +16,8 @@
  *           secret field holds a SCREAMING_SNAKE name, never a value.
  * Runtime: isomorphic
  * Governing contract: ADR 0206 (decisions 4, 5 and 8); ADR 0290 (decision 8); ADR 0296 (decision 2: vendors are root
- *                     facts); ADR 0173; ADR 0544 (decision 7: the vault path); STA-3856.
+ *                     facts); ADR 0173; ADR 0544 (decision 7: the vault path); ADR 0206 (amendment of 2026-12-09: the
+ *                     claims target); STA-3856; STA-4010.
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -124,6 +126,21 @@ export const IDENTITY_BOOTSTRAP_SCHEMA = z.strictObject({
             .array(z.string().regex(/^[a-z][a-z0-9_.]*$/))
             .min(1)
             .optional(),
+          timeoutSeconds: z.number().int().min(1).max(60).optional(),
+        })
+        .optional(),
+      /**
+       * The claims Actions v2 target (STA-4010): ZITADEL calls it before it answers userinfo and issues an access
+       * token, and it answers the Stackra claims; absent skips it. Its signing key goes under `secret` (default
+       * `ZITADEL_CLAIMS_SIGNING_KEY`). The function executions are fixed (`preuserinfo`, `preaccesstoken`), as
+       * `@stackra/identity`'s `installClaimsAction` sets them, so the two installs never disagree.
+       */
+      claims: z
+        .strictObject({
+          target: DISPLAY.optional(),
+          /** The endpoint per instance name (`nonprod`), an https URL: the identity service's claims route. */
+          endpoint: z.record(KEY, z.url({ protocol: /^https$/ })),
+          secret: NAMES.optional(),
           timeoutSeconds: z.number().int().min(1).max(60).optional(),
         })
         .optional(),

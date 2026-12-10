@@ -4,16 +4,17 @@
  *          bootstrap token and, for the management API, the organisation header; a BFF is a confidential web app whose
  *          client secret is answered, a native app a PKCE app with none; finds answer `null` for none and refuse two;
  *          an existing instance member has its roles set; a token list with an unparsable date is refused; a target's
- *          key is replaced only when asked; machine users go through `ZitadelServiceAccountsDriver`; a missing token
+ *          key is replaced only when asked; the claims target is a `restCall` that fails the token, with the body
+ *          `@stackra/identity`'s `installClaimsAction` sends, and its function executions call it (STA-4010); machine users go through `ZitadelServiceAccountsDriver`; a missing token
  *          or issuer and a failed call are refused without quoting the token.
  * Boundary: test only; `fetch` and the job's environment are replaced on the driver, so nothing reaches ZITADEL.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0206; ADR 0173; STA-3856.
+ * Governing contract: ADR 0022 (test placement); ADR 0206; ADR 0173; STA-3856; STA-4010.
  */
 import { describe, expect, it } from "@stackra/testing";
 
 import type { IdentityAppSpec } from "#core/types/identity-app-spec.type";
-import type { IdentityEventsSpec } from "#core/types/identity-events-spec.type";
+import type { IdentityTargetSpec } from "#core/types/identity-target-spec.type";
 import { ZitadelIdentityProviderAdminDriver } from "#node/drivers/zitadel-identity-provider-admin.driver";
 
 /** The bootstrap token; it must never reach an error. */
@@ -56,13 +57,21 @@ const BFF: IdentityAppSpec = {
   clientId: [],
 };
 
-/** The events target. */
-const EVENTS: IdentityEventsSpec = {
+/** The events target, a webhook, and the event types sent to it. */
+const EVENTS: IdentityTargetSpec & { readonly types: readonly string[] } = {
   target: "auth-events",
   endpoint: "https://identity.staging.acme.example/idp/events",
   timeoutSeconds: 10,
+  kind: "webhook",
   types: ["user.locked", "session.terminated"],
-  secret: ["IDENTITY_IDP_EVENTS_SIGNING_KEY"],
+};
+
+/** The claims target, a call (STA-4010). */
+const CLAIMS: IdentityTargetSpec = {
+  target: "stackra-claims",
+  endpoint: "https://api.staging.acme.example/identity/identity/claims",
+  timeoutSeconds: 10,
+  kind: "call",
 };
 
 describe(ZitadelIdentityProviderAdminDriver, () => {
@@ -198,6 +207,46 @@ describe(ZitadelIdentityProviderAdminDriver, () => {
     expect(sent.slice(3).map(({ method, body }) => [method, body])).toEqual([
       ["PUT", { condition: { event: { event: "user.locked" } }, targets: ["target-1"] }],
       ["PUT", { condition: { event: { event: "session.terminated" } }, targets: ["target-1"] }],
+    ]);
+  });
+
+  it("creates the claims target as a call, as installClaimsAction does, and sets its function executions", async () => {
+    const { idp, sent } = driver([
+      { body: { id: "target-2", signingKey: "claims-key-1" } },
+      { body: { signingKey: "claims-key-2" } },
+    ]);
+
+    expect(await idp.createTarget(CLAIMS)).toEqual({ id: "target-2", signingKey: "claims-key-1" });
+    expect(await idp.updateTarget("target-2", CLAIMS, true)).toBe("claims-key-2");
+    await idp.setFunctionExecutions("target-2", ["preuserinfo", "preaccesstoken"]);
+
+    // The exact body `@stackra/identity`'s `installClaimsAction` sends: a restCall that fails the token on an error.
+    expect(sent[0]).toMatchObject({
+      method: "POST",
+      url: "https://id.staging.acme.example/v2/actions/targets",
+      body: {
+        name: "stackra-claims",
+        endpoint: CLAIMS.endpoint,
+        timeout: "10s",
+        restCall: { interruptOnError: true },
+      },
+    });
+    expect(sent[0]?.body).not.toHaveProperty("restWebhook");
+    expect(sent[1]).toMatchObject({
+      url: "https://id.staging.acme.example/v2/actions/targets/target-2",
+      body: { restCall: { interruptOnError: true }, expirationSigningKey: "0s" },
+    });
+    expect(sent.slice(2).map(({ method, url, body }) => [method, url, body])).toEqual([
+      [
+        "PUT",
+        "https://id.staging.acme.example/v2/actions/executions",
+        { condition: { function: { name: "preuserinfo" } }, targets: ["target-2"] },
+      ],
+      [
+        "PUT",
+        "https://id.staging.acme.example/v2/actions/executions",
+        { condition: { function: { name: "preaccesstoken" } }, targets: ["target-2"] },
+      ],
     ]);
   });
 

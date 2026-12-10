@@ -1,17 +1,20 @@
 /**
  * Stackra file contract:
- * Purpose: `applyIdentity(plan, options)`, the identity stage of a Runway run (STA-3856, gap G2): bootstraps the ZITADEL
- *          instance `identityApplyPlan` names, idempotently, and writes every value it issues into the vault by name.
- *          A dry run (the default) prints what it would make and calls nothing. An applied run, only in a proved CI
- *          job: finds or creates the organisation and the project and writes the project id under the audience names
+ * Purpose: `applyIdentity(plan, options)`, the identity stage of a Runway run (STA-3856, gap G2): bootstraps the
+ *          ZITADEL instance `identityApplyPlan` names, idempotently, and writes every value it issues into the vault by
+ *          name. A dry run (the default) prints what it would make and calls nothing. An applied run, only in a proved
+ *          CI job: finds or creates the organisation and the project and writes the project id under the audience names
  *          (`STACKRA_BEARER_AUDIENCE`); finds each app, creating a missing one (a BFF's client secret written under its
  *          names) or bringing an existing one's URIs in line, and writes its client id under the names the plan gives;
  *          finds or creates the admin machine user, sets its instance roles, and issues a token when it is new, has
  *          none, has one running out (`IDENTITY_BOOTSTRAP_SETTINGS.renewWithinDays`, at most half the token life) or
  *          `rotate` is set; finds or creates the auth-events target (its signing key written), brings its endpoint in
- *          line, and subscribes it to the event types. Each value goes to every vault location of the environments the
- *          instance serves that takes its name, so the consumer products (a billing product) get their copies in the same run.
- *          `stackra runway up` (G7) calls it with `{ apply: true }`.
+ *          line, and subscribes it to the event types; finds or creates the claims target (STA-4010: a call ZITADEL
+ *          makes before it answers userinfo and issues an access token; its signing key, `ZITADEL_CLAIMS_SIGNING_KEY`,
+ *          written), points it at the endpoint, and sets the `preuserinfo` and `preaccesstoken` function executions to
+ *          it. Each value goes to every vault location of the environments the instance serves that takes its name, so
+ *          the consumer products (a billing product) get their copies in the same run. `stackra runway up` (G7) calls
+ *          it with `{ apply: true }`.
  * Boundary: names and ids in every line, never a value: a secret goes from the port's answer straight into
  *           `VaultWriter.write` and is dropped. An existing app, token or target keeps its secret unless `rotate` is
  *           set, so a re-run issues nothing; since the IdP answers a secret only when it makes one, a secret issued
@@ -22,9 +25,11 @@
  *           from the job's environment.
  * Runtime: node
  * Governing contract: ADR 0206 (ZITADEL); ADR 0173; ADR 0482 (decision 7: issued secrets written blind); ADR 0544
- *                     (decision 7: the vault); ADR 0212 (decision 3); STA-2100 (proved CI jobs); STA-3856.
+ *                     (decision 7: the vault); ADR 0212 (decision 3); ADR 0206 (amendment of 2026-12-09: the claims
+ *                     target); STA-2100 (proved CI jobs); STA-3856; STA-4010.
  */
 import { IDENTITY_BOOTSTRAP_SETTINGS } from "#core/constants/identity-bootstrap-settings.constant";
+import { IdentityTargetKind } from "#core/enums/identity-target-kind.enum";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { IdentityApplyPlan } from "#core/types/identity-apply-plan.type";
 import { InfisicalVaultWriterDriver } from "#node/drivers/infisical-vault-writer.driver";
@@ -80,6 +85,10 @@ export async function applyIdentity(
   if (plan.events !== null)
     log(
       `target ${plan.events.target} → ${plan.events.endpoint} (${plan.events.types.length} event types): signing key under ${plan.events.secret.join(", ")}`,
+    );
+  if (plan.claims !== null)
+    log(
+      `target ${plan.claims.target} → ${plan.claims.endpoint} (a call on ${plan.claims.functions.join(", ")}): signing key under ${plan.claims.secret.join(", ")}`,
     );
   for (const location of plan.vault)
     log(
@@ -227,25 +236,50 @@ export async function applyIdentity(
     }
   }
 
+  /**
+   * Finds or creates one target and keeps its signing key in the vault: a new target's key is written; an existing
+   * one is brought in line (endpoint, timeout, kind) when its endpoint moved or `rotate` asks for a new key, which is
+   * then written. Answers the target id. Names only in every line.
+   */
+  const ensureTarget = async (
+    spec: { readonly target: string; readonly endpoint: string; readonly timeoutSeconds: number },
+    kind: IdentityTargetKind,
+    secret: readonly string[],
+  ): Promise<string> => {
+    const target = {
+      target: spec.target,
+      endpoint: spec.endpoint,
+      timeoutSeconds: spec.timeoutSeconds,
+      kind,
+    };
+    const live = await idp.findTarget(target.target);
+    if (live === null) {
+      const made = await idp.createTarget(target);
+      log(`created target ${target.target} (${made.id})`);
+      await store(secret, made.signingKey, `the signing key of target ${target.target}`);
+      return made.id;
+    }
+    if (live.endpoint !== target.endpoint || rotate) {
+      const key = await idp.updateTarget(live.id, target, rotate);
+      log(`updated target ${target.target}${rotate ? " with a new signing key" : ""}`);
+      if (key !== undefined)
+        await store(secret, key, `a new signing key of target ${target.target}`);
+    } else log(`target ${target.target} exists (${live.id})`);
+    return live.id;
+  };
+
   let targetId: string | undefined;
   if (plan.events !== null) {
-    const events = plan.events;
-    const live = await idp.findTarget(events.target);
-    if (live === null) {
-      const made = await idp.createTarget(events);
-      targetId = made.id;
-      log(`created target ${events.target} (${made.id})`);
-      await store(events.secret, made.signingKey, `the signing key of target ${events.target}`);
-    } else {
-      targetId = live.id;
-      if (live.endpoint !== events.endpoint || rotate) {
-        const key = await idp.updateTarget(live.id, events, rotate);
-        log(`updated target ${events.target}${rotate ? " with a new signing key" : ""}`);
-        if (key !== undefined)
-          await store(events.secret, key, `a new signing key of target ${events.target}`);
-      } else log(`target ${events.target} exists (${live.id})`);
-    }
-    await idp.setEventExecutions(targetId, events.types);
+    targetId = await ensureTarget(plan.events, IdentityTargetKind.Webhook, plan.events.secret);
+    await idp.setEventExecutions(targetId, plan.events.types);
+  }
+
+  // The claims target is a call: ZITADEL fails the token when it fails. An existing one (made earlier, perhaps by
+  // `@stackra/identity`'s `installClaimsAction`) keeps its key, which the vault may not hold: `--rotate` issues one.
+  let claimsTargetId: string | undefined;
+  if (plan.claims !== null) {
+    claimsTargetId = await ensureTarget(plan.claims, IdentityTargetKind.Call, plan.claims.secret);
+    await idp.setFunctionExecutions(claimsTargetId, plan.claims.functions);
   }
 
   return {
@@ -255,6 +289,7 @@ export async function applyIdentity(
     clientIds,
     ...(adminUserId === undefined ? {} : { adminUserId }),
     ...(targetId === undefined ? {} : { targetId }),
+    ...(claimsTargetId === undefined ? {} : { claimsTargetId }),
     written,
   };
 }
