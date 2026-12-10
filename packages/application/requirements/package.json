@@ -1,6 +1,6 @@
 {
   "name": "@stackra/requirements",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": false,
   "description": "The Requirements Center: a requirement catalogue kept as data (a base pack, market overlays and dashboard settings), each scope's progress through it with an append-only audit trail, the start, attest, mark-waiting, complete, check and support actions, the scope checklist, history and staff stuck-queue queries, automatic checks behind store connection and listing ports, a support-desk port, the Notify reminder event, the publishing gate the mobile job calls, and the console page (a ./console entry) that wires @stackra/ui's Requirements Center parts to its endpoints",
   "keywords": [

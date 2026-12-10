@@ -1,6 +1,6 @@
 {
   "name": "@stackra/stackra-console",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": false,
   "description": "The Stackra console shell line stackra/console@0: the web console every app's services and console packages load into through its import map, with no console source in the app",
   "keywords": [

@@ -1,5 +1,35 @@
 # @stackra/panel
 
+## 0.37.1
+
+### Patch Changes
+
+- @stackra/actions@0.37.1
+  - @stackra/clients@0.37.1
+  - @stackra/money@0.37.1
+  - @stackra/pricing@0.37.1
+  - @stackra/data-transfer@0.37.1
+  - @stackra/database@0.37.1
+  - @stackra/documents@0.37.1
+  - @stackra/filesystem@0.37.1
+  - @stackra/model@0.37.1
+  - @stackra/icons@0.37.1
+  - @stackra/ui@0.37.1
+  - @stackra/experience@0.37.1
+  - @stackra/navigation@0.37.1
+  - @stackra/config@0.37.1
+  - @stackra/container@0.37.1
+  - @stackra/contracts@0.37.1
+  - @stackra/errors@0.37.1
+  - @stackra/i18n@0.37.1
+  - @stackra/support@0.37.1
+  - @stackra/validation@0.37.1
+  - @stackra/access-log@0.37.1
+  - @stackra/entitlements@0.37.1
+  - @stackra/iam@0.37.1
+  - @stackra/tenancy@0.37.1
+  - @stackra/query@0.37.1
+
 ## 0.37.0
 
 ### Patch Changes

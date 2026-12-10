@@ -1,6 +1,6 @@
 {
   "name": "@stackra/agents",
-  "version": "0.37.0",
+  "version": "0.37.1",
   "private": false,
   "description": "Stackra agent setup: one source (.agents/) written to every AI tool (Claude Code, OpenCode, Cursor, Codex)",
   "keywords": [
