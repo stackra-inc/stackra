@@ -7,7 +7,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2).
  */
-import type { MobileScreen } from "./mobile-screen.type";
+import type { MobileScreen } from "#src/shell/types/mobile-screen.type";
 
 /** The outcome of registering every product module. */
 export type RegisteredScreens<C = unknown> = {

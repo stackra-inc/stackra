@@ -14,11 +14,11 @@ import { getLocales } from "expo-localization";
 import { type ComponentType, useEffect, useMemo, useState } from "react";
 import { I18nManager } from "react-native";
 
-import { PRODUCT_MODULES } from "../../products/product-modules";
-import { collectScreens } from "../functions/collect-screens.function";
-import { messagesOf } from "../functions/messages-of.function";
-import type { RegisteredScreens } from "../types/registered-screens.type";
-import type { ShellMessages } from "../types/shell-messages.type";
+import { PRODUCT_MODULES } from "#src/products/product-modules";
+import { collectScreens } from "#src/shell/functions/collect-screens.function";
+import { messagesOf } from "#src/shell/functions/messages-of.function";
+import type { RegisteredScreens } from "#src/shell/types/registered-screens.type";
+import type { ShellMessages } from "#src/shell/types/shell-messages.type";
 
 /** The capability flags this build kept, from the Expo config Runway wrote. */
 function capabilitiesOf(): readonly string[] {

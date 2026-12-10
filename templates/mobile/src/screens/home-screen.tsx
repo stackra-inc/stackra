@@ -10,8 +10,8 @@ import { Button, Card } from "heroui-native";
 import type { ReactElement } from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { titleOf } from "../shell/functions/title-of.function";
-import type { HomeScreenProps } from "./types/home-screen-props.type";
+import { titleOf } from "#src/shell/functions/title-of.function";
+import type { HomeScreenProps } from "#src/screens/types/home-screen-props.type";
 
 /** The shell's home list. */
 export function HomeScreen({

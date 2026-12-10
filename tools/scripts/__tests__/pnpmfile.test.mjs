@@ -7,7 +7,9 @@
  *          `files` list gets the test exclusions, a tarball made by `pnpm pack` through this hook holds no test, and a
  *          file the tarball would hold that is a test or has a secret-shaped string fails the pack (STA-2917). A
  *          copy of the pnpmfile alone (the testbed's `pnpm fetch` copies no `tools/`) still loads, and its pack fails
- *          closed rather than packing unscanned.
+ *          closed rather than packing unscanned. A member that ships its source (an `exports` target or `main` in
+ *          `src/`) keeps its `#` imports, each fallback array made exact from the files on disk, tests left out
+ *          (STA-4057); a built member whose only `src` target is the `@stackra/source` condition still loses the map.
  * Boundary: writes throwaway member folders and one throwaway workspace under the OS temp directory and removes them.
  *           The secret-shaped samples are joined at run time, so this file holds none.
  * Runtime: node
@@ -101,6 +103,101 @@ test("beforePacking drops the @stackra/source condition at any depth and keeps t
     },
   });
   assert.equal(sourced.exports["."]["@stackra/source"], "./src/index.ts"); // not mutated
+});
+
+/** A throwaway source-shipping member: each `files` key is a path under the folder, written with its value. */
+function sourceMember(files) {
+  const dir = mkdtempSync(join(tmpdir(), "pnpmfile-src-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+/** The `#src/*` fallback map a shell line declares (ADR 0233): as written, `.ts`, `.tsx`, then a folder's index. */
+const SOURCE_IMPORTS = {
+  "#src/*": ["./src/*", "./src/*.ts", "./src/*.tsx", "./src/*/index.ts"],
+};
+
+test("beforePacking keeps a source-shipping member's # imports, every fallback array made exact (STA-4057)", () => {
+  const dir = sourceMember({
+    "src/main.ts": 'import { App } from "#src/app";\n',
+    "src/app.tsx": "export const App = 1;\n",
+    "src/shell/index.ts": 'export type { S } from "#src/shell/s.type";\n',
+    "src/shell/s.type.ts": "export type S = 1;\n",
+    "src/both.ts": "export const both = 1;\n",
+    "src/both/index.ts": "export const folder = 1;\n",
+    "src/__tests__/main.test.ts": "test;\n",
+    "src/shell/s.spec.ts": "test;\n",
+  });
+  try {
+    const source = {
+      name: "@stackra/line",
+      files: ["src"],
+      main: "src/main.ts",
+      imports: SOURCE_IMPORTS,
+      exports: { ".": "./src/main.ts", "./shell": "./src/shell/index.ts" },
+    };
+    const packed = hooks.beforePacking(source, dir);
+    assert.deepEqual(packed.exports, source.exports);
+    assert.deepEqual(packed.imports, {
+      "#src/app": "./src/app.tsx",
+      "#src/app.tsx": "./src/app.tsx",
+      // `./src/*.ts` comes before `./src/*/index.ts`, so the file wins over the folder, as the fallback would pick.
+      "#src/both": "./src/both.ts",
+      "#src/both.ts": "./src/both.ts",
+      "#src/both/index": "./src/both/index.ts",
+      "#src/both/index.ts": "./src/both/index.ts",
+      "#src/main": "./src/main.ts",
+      "#src/main.ts": "./src/main.ts",
+      "#src/shell": "./src/shell/index.ts",
+      "#src/shell/index": "./src/shell/index.ts",
+      "#src/shell/index.ts": "./src/shell/index.ts",
+      "#src/shell/s.type": "./src/shell/s.type.ts",
+      "#src/shell/s.type.ts": "./src/shell/s.type.ts",
+    });
+    assert.ok(Object.values(packed.imports).every((target) => typeof target === "string")); // publint: no arrays
+    assert.equal(source.imports["#src/*"].length, 4); // the manifest passed in is not mutated
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("beforePacking keeps a source member's single targets and resolves an exact key's array to its first file", () => {
+  const dir = sourceMember({ "src/b.ts": "export {};\n" });
+  try {
+    const source = {
+      name: "@stackra/line",
+      files: ["src"],
+      exports: "./src/b.ts",
+      imports: {
+        "#one": "./src/one.ts",
+        "#b": ["./src/b.js", "./src/b.ts"],
+        "#gone": ["./src/gone.ts"],
+      },
+    };
+    assert.deepEqual(hooks.beforePacking(source, dir).imports, {
+      "#b": "./src/b.ts",
+      "#one": "./src/one.ts",
+    });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("beforePacking still drops the imports map of a built member whose src target is only @stackra/source", () => {
+  const dir = member('import { a } from "./a.mjs";\nexport { a };\n');
+  try {
+    const built = {
+      name: "@stackra/built",
+      imports: SOURCE_IMPORTS,
+      exports: { ".": { "@stackra/source": "./src/index.ts", default: "./dist/index.mjs" } },
+    };
+    assert.equal(hooks.beforePacking(built, dir).imports, undefined);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });
 
 test("beforePacking drops both the imports map and the source condition in one pass", () => {
