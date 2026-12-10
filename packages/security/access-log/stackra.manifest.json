@@ -84,6 +84,57 @@
       }
     },
     {
+      "key": "access_log.audit_log_entry.purge@1",
+      "kind": "action",
+      "module": "access_log",
+      "class": "PurgeAuditLogAction",
+      "file": "src/node/actions/purge-audit-log.action.ts",
+      "permission": "access_log.audit_log_entry.purge",
+      "risk": "L4",
+      "actors": ["system"],
+      "area": "app",
+      "job": {
+        "unique": true,
+        "timeout": "5m",
+        "cron": {
+          "schedule": "45 3 * * *",
+          "perScope": true
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/access_log.PurgeAuditLogInput"
+      },
+      "output": {
+        "$ref": "#/schemas/access_log.PurgeAuditLogOutput"
+      }
+    },
+    {
+      "key": "access_log.audit_log_entry.verify@1",
+      "kind": "action",
+      "module": "access_log",
+      "class": "VerifyAuditChainsAction",
+      "file": "src/node/actions/verify-audit-chains.action.ts",
+      "permission": "access_log.audit_log_entry.verify",
+      "risk": "L4",
+      "actors": ["system"],
+      "area": "app",
+      "job": {
+        "unique": true,
+        "timeout": "30m",
+        "cron": {
+          "schedule": "15 4 * * *",
+          "perScope": true
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/access_log.VerifyAuditChainsInput"
+      },
+      "output": {
+        "$ref": "#/schemas/access_log.VerifyAuditChainsOutput"
+      },
+      "refusals": ["audit_chain_broken"]
+    },
+    {
       "key": "access_log.audit_log_entry.search@1",
       "kind": "query",
       "module": "access_log",
@@ -154,6 +205,24 @@
       "module": "access_log",
       "member": "export",
       "file": "src/node/access/audit-log-entry.permissions.ts"
+    },
+    {
+      "key": "access_log.audit_log_entry.purge",
+      "risk": "L4",
+      "class": "AuditLogEntryPermissions",
+      "module": "access_log",
+      "member": "purge",
+      "file": "src/node/access/audit-log-entry.permissions.ts",
+      "system": true
+    },
+    {
+      "key": "access_log.audit_log_entry.verify",
+      "risk": "L4",
+      "class": "AuditLogEntryPermissions",
+      "module": "access_log",
+      "member": "verify",
+      "file": "src/node/access/audit-log-entry.permissions.ts",
+      "system": true
     }
   ],
   "errors": [
@@ -163,6 +232,13 @@
       "category": "unavailable",
       "module": "access_log",
       "class": "AccessLogWriteFailedError"
+    },
+    {
+      "code": "audit_chain_broken",
+      "kind": "internal",
+      "category": "internal",
+      "module": "access_log",
+      "class": "AuditChainBrokenError"
     },
     {
       "code": "audit_export_failed",
@@ -184,6 +260,13 @@
       "category": "precondition_failed",
       "module": "access_log",
       "class": "CommandAuditScopeMissingError"
+    },
+    {
+      "code": "platform_audit_scope_missing",
+      "kind": "failed_precondition",
+      "category": "precondition_failed",
+      "module": "access_log",
+      "class": "PlatformAuditScopeMissingError"
     }
   ],
   "models": [
@@ -234,6 +317,14 @@
             "name": "hash",
             "optional": false,
             "nullable": false,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "keyId",
+            "optional": false,
+            "nullable": true,
             "type": {
               "kind": "string"
             }
@@ -418,6 +509,14 @@
             }
           },
           {
+            "name": "keyId",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
             "name": "effects",
             "optional": false,
             "nullable": false,
@@ -537,6 +636,12 @@
                 "name": "TenantIsolationService",
                 "from": "@stackra/tenancy/node"
               }
+            },
+            {
+              "class": {
+                "name": "AccessLogConfig",
+                "from": "@stackra/access-log"
+              }
             }
           ]
         }
@@ -628,6 +733,18 @@
                 "name": "Logger",
                 "from": "@stackra/contracts"
               }
+            },
+            {
+              "class": {
+                "name": "AccessLogConfig",
+                "from": "@stackra/access-log"
+              }
+            },
+            {
+              "class": {
+                "name": "Container",
+                "from": "@stackra/container"
+              }
             }
           ]
         }
@@ -669,6 +786,24 @@
       "field": "sink"
     },
     {
+      "name": "STACKRA_AUDIT_CHAIN_KEY",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "access_log",
+      "class": "AccessLogConfig",
+      "field": "chainKey"
+    },
+    {
+      "name": "STACKRA_AUDIT_CHAIN_KEY_PREVIOUS",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "access_log",
+      "class": "AccessLogConfig",
+      "field": "previousChainKeys"
+    },
+    {
       "name": "STACKRA_COMMAND_AUDIT_SCOPE",
       "kind": "config",
       "type": "string",
@@ -676,6 +811,16 @@
       "config": "access_log",
       "class": "AccessLogConfig",
       "field": "commandAuditScope"
+    },
+    {
+      "name": "STACKRA_ENVIRONMENT",
+      "kind": "config",
+      "type": "enum",
+      "values": ["dev", "test", "preview", "staging", "production"],
+      "required": false,
+      "config": "access_log",
+      "class": "AccessLogConfig",
+      "field": "environment"
     }
   ],
   "services": [
@@ -737,7 +882,53 @@
       "deps": [
         {
           "class": {
+            "name": "Database",
+            "from": "@stackra/database"
+          }
+        },
+        {
+          "class": {
+            "name": "AccessLogConfig",
+            "from": "@stackra/access-log"
+          }
+        }
+      ]
+    },
+    {
+      "class": "PurgeAuditLogAction",
+      "from": "@stackra/access-log/node",
+      "deps": [
+        {
+          "class": {
+            "name": "Database",
+            "from": "@stackra/database"
+          }
+        },
+        {
+          "class": {
+            "name": "AccessLogConfig",
+            "from": "@stackra/access-log"
+          }
+        }
+      ]
+    },
+    {
+      "class": "VerifyAuditChainsAction",
+      "from": "@stackra/access-log/node",
+      "deps": [
+        {
+          "class": {
             "name": "AccessLogEntry",
+            "from": "@stackra/access-log/node"
+          },
+          "of": {
+            "name": "repositoryOf",
+            "from": "@stackra/database"
+          }
+        },
+        {
+          "class": {
+            "name": "AuditLogEntry",
             "from": "@stackra/access-log/node"
           },
           "of": {
@@ -749,6 +940,12 @@
           "class": {
             "name": "AccessLogConfig",
             "from": "@stackra/access-log"
+          }
+        },
+        {
+          "class": {
+            "name": "Logger",
+            "from": "@stackra/contracts"
           }
         }
       ]
@@ -814,6 +1011,7 @@
         "sequence",
         "previousHash",
         "hash",
+        "keyId",
         "classification",
         "actor",
         "subjects",
@@ -843,6 +1041,10 @@
           "type": "string",
           "minLength": 64,
           "maxLength": 64
+        },
+        "keyId": {
+          "type": ["string", "null"],
+          "maxLength": 32
         },
         "classification": {
           "type": "string",
@@ -886,6 +1088,7 @@
         "sequence",
         "previousHash",
         "hash",
+        "keyId",
         "effects",
         "actor",
         "scopePath",
@@ -943,6 +1146,10 @@
           "type": "string",
           "minLength": 64,
           "maxLength": 64
+        },
+        "keyId": {
+          "type": ["string", "null"],
+          "maxLength": 32
         },
         "effects": {
           "type": "array",
@@ -1145,6 +1352,38 @@
       "required": ["deleted"],
       "properties": {
         "deleted": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "access_log.PurgeAuditLogInput": {
+      "type": "object",
+      "properties": {}
+    },
+    "access_log.PurgeAuditLogOutput": {
+      "type": "object",
+      "required": ["deleted"],
+      "properties": {
+        "deleted": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "access_log.VerifyAuditChainsInput": {
+      "type": "object",
+      "properties": {}
+    },
+    "access_log.VerifyAuditChainsOutput": {
+      "type": "object",
+      "required": ["accessLinks", "auditLinks"],
+      "properties": {
+        "accessLinks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "auditLinks": {
           "type": "integer",
           "minimum": 0
         }

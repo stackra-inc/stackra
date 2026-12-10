@@ -81,6 +81,10 @@ export class AuditLogEntry extends Model.with(HasPublicId("aud"), BelongsToTenan
   })
   hash!: string;
 
+  /** The id of the chain key that signed the record, or null for a plain SHA-256 link. */
+  @Str({ max: 32 })
+  keyId!: string | null;
+
   /** The permission's effect tags. */
   effects!: string[];
 
@@ -102,5 +106,5 @@ export class AuditLogEntry extends Model.with(HasPublicId("aud"), BelongsToTenan
 // trait fills; remove it once gen writes the entity files (STA-339).
 export interface AuditLogEntry {
   /** The fields an insert may leave out: minted ids, trait-filled columns and defaulted fields. */
-  [OptionalProps]?: "tenantId";
+  [OptionalProps]?: "tenantId" | "keyId";
 }

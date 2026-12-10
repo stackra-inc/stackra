@@ -182,6 +182,8 @@ describe("deployVault", () => {
     ]);
     expect(vault.rolesOf("os", "tanel-build-runway")).toEqual(["member"]);
     expect(vault.secretKeys("os")).toEqual([
+      // the audit chain key every vault layout declares (STA-3977)
+      "staging:/runtime/STACKRA_AUDIT_CHAIN_KEY",
       "staging:/runtime/platform/IDENTITY_LOGIN_DIRECTORY_KEY",
       "staging:/runtime/platform/STACKRA_EDGE_SIGNING_KEYS",
       "staging:/runtime/zitadel/ZITADEL_MASTERKEY",

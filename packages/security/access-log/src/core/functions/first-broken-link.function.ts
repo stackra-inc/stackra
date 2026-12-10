@@ -6,9 +6,15 @@
  *           chain verify the same way over their own fields. The first link given is the anchor: its `previousHash` is
  *           trusted. Links are read in the order given, which is sequence order from a store.
  * Runtime: isomorphic
- * Governing contract: ADR 0212 (decision 3: a broken chain fails verification); ADR 0465 (decision 4).
+ * Governing contract: ADR 0212 (decision 3: a broken chain fails verification; amendment of 2026-12-09: keyed
+ *                     chains); ADR 0465 (decision 4); STA-3977.
  */
 import type { AccessLink } from "#contracts/types/access-link.type";
+
+/** True when `link` was signed with a chain key. */
+function isKeyed(link: { readonly keyId?: string | null }): boolean {
+  return typeof link.keyId === "string" && link.keyId !== "";
+}
 
 /**
  * Checks `links`, oldest first.
@@ -20,7 +26,7 @@ import type { AccessLink } from "#contracts/types/access-link.type";
  * return firstBrokenLink(links, (link) => hashAuditLink(link, link.sequence, link.previousHash));
  */
 export async function firstBrokenLink<
-  L extends Pick<AccessLink, "sequence" | "previousHash" | "hash">,
+  L extends Pick<AccessLink, "sequence" | "previousHash" | "hash" | "keyId">,
 >(links: readonly L[], hashOf: (link: L) => Promise<string>): Promise<number | undefined> {
   const hashes = await Promise.all(links.map(hashOf));
   const broken = links.find((link, index) => {
@@ -28,7 +34,10 @@ export async function firstBrokenLink<
     return (
       link.hash !== hashes[index] ||
       (before !== undefined &&
-        (link.sequence !== before.sequence + 1 || link.previousHash !== before.hash))
+        (link.sequence !== before.sequence + 1 ||
+          link.previousHash !== before.hash ||
+          // a key, once used, is never dropped: a plain link after a keyed one is a downgrade
+          (isKeyed(before) && !isKeyed(link))))
     );
   });
   return broken?.sequence;

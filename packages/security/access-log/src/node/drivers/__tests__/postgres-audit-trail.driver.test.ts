@@ -3,25 +3,37 @@
  * Purpose: unit tests of `PostgresAuditTrailDriver`: each entry is inserted under the call's tenant as the next
  *          verifiable link after the head; a lost race retries from a fresh savepoint; five lost races and any other
  *          failure propagate; an agent with no tenant of its own is written in its
- *          human's tenant; a branch user's entry is written in the call's tree tenant (`call.scopeId`); a call in no tenant (a platform agent too) is logged as `audit_write_skipped` and never fails.
+ *          human's tenant; a branch user's entry is written in the call's tree tenant (`call.scopeId`); a platform
+ *          action (a call in no tenant) is written in the platform audit chain (the configured scope, else the
+ *          registry's operations tenant), and with neither it is logged as `audit_write_skipped` in dev and refused in
+ *          a deployed environment, where `ready()` fails boot too (STA-3977 F2); with a chain key every link is signed
+ *          and verifies only with that key (STA-3977 F1).
  * Boundary: test only; the table stand-in refuses `findOne` with an empty where as MikroORM does, so the head is read
  *           with `find` and a limit of one, the query a real repository accepts; the table, tenant isolation and the
  *           logger are in-memory stand-ins of the calls the driver makes, so no Postgres runs.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3); ADR 0465 (decision 4); ADR 0239.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decisions 3 and 4, amendment of 2026-12-09); ADR 0465 (decision
+ *                     4); ADR 0239; STA-3977.
  */
 import { AuditTrail } from "@stackra/actions/contracts";
+import { buildConfig } from "@stackra/config";
+import { SecretStore } from "@stackra/config/contracts";
+import type { Container } from "@stackra/container";
 import type { AuditEntry } from "@stackra/actions/contracts";
 import { ActorKind, ApiArea, Realm } from "@stackra/contracts";
 import type { Actor, Logger } from "@stackra/contracts";
 import { UniqueViolation } from "@stackra/database";
 import type { Database, Repository } from "@stackra/database";
+import { TenantDirectory } from "@stackra/tenancy";
 import { TenantIsolationService } from "@stackra/tenancy/node";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { AccessLogConfig } from "#config/access-log.config";
 import type { AuditLink } from "#contracts/types/audit-link.type";
 import { AUDIT_WRITE_SKIPPED } from "#core/constants/audit-write-skipped.constant";
+import { PlatformAuditScopeMissingError } from "#core/errors/platform-audit-scope-missing.error";
+import { chainKeyRingOf } from "#core/functions/chain-key-ring-of.function";
 import { findAuditChainBreak } from "#core/functions/find-audit-chain-break.function";
 import { PostgresAuditTrailDriver } from "#node/drivers/postgres-audit-trail.driver";
 import type { AuditLogEntry } from "#node/models/audit-log-entry.model";
@@ -43,8 +55,41 @@ const entryOf = (callId: string, actor: Actor = ACTOR): AuditEntry => ({
   fields: {},
 });
 
+/** A 43-character chain key, as runway's hmac-key format makes. */
+const CHAIN_KEY = "a".repeat(43);
+
+/** A secret store holding the chain key when `keyed`. */
+function secretsOf(keyed: boolean): SecretStore {
+  return new (class extends SecretStore {
+    get(name: string): string | undefined {
+      return keyed && name === "STACKRA_AUDIT_CHAIN_KEY" ? CHAIN_KEY : undefined;
+    }
+  })();
+}
+
+/** The operations tenant the registry marks. */
+const OPERATIONS = "scp_01j9z3k4m5n6p7q8r9s0t1v2wb";
+
+/** A container that binds only a tenant registry whose operations tenant is `operations`. */
+function containerWith(operations: string | undefined): Container {
+  const directory = { operationsTenant: vi.fn(async () => operations) };
+  return {
+    has: (port: unknown) => port === TenantDirectory,
+    get: () => directory,
+  } as unknown as Container;
+}
+
 /** The driver over an in-memory chain whose first `conflicts` inserts lose a race, or fail with `failure`. */
-function driverWith(options: { readonly conflicts?: number; readonly failure?: Error } = {}) {
+function driverWith(
+  options: {
+    readonly conflicts?: number;
+    readonly failure?: Error;
+    readonly values?: Record<string, unknown>;
+    readonly keyed?: boolean;
+    readonly env?: Record<string, string>;
+    readonly container?: Container;
+  } = {},
+) {
   const rows: AuditLink[] = [];
   let conflicts = options.conflicts ?? 0;
   const entries = {
@@ -72,12 +117,19 @@ function driverWith(options: { readonly conflicts?: number; readonly failure?: E
     withTenant: vi.fn(async (_actor: Actor, work: () => Promise<unknown>) => work()),
   };
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const config = buildConfig(AccessLogConfig, {
+    values: options.values ?? {},
+    env: options.env ?? {},
+    secrets: secretsOf(options.keyed ?? false),
+  });
   const driver = new PostgresAuditTrailDriver(
     entries as unknown as Repository<AuditLogEntry>,
     tenancy as unknown as TenantIsolationService,
     logger as unknown as Logger,
+    config,
+    options.container,
   );
-  return { driver, rows, entries, tenancy, logger };
+  return { driver, rows, entries, tenancy, logger, config };
 }
 
 describe("PostgresAuditTrailDriver", () => {
@@ -111,11 +163,12 @@ describe("PostgresAuditTrailDriver", () => {
       em: () => ({ execute, flush: async () => undefined, isInTransaction: () => false }),
       transaction: async (work: () => Promise<unknown>) => work(),
     } as unknown as Database;
-    const { rows, entries, logger } = driverWith();
+    const { rows, entries, logger, config } = driverWith();
     const driver = new PostgresAuditTrailDriver(
       entries as unknown as Repository<AuditLogEntry>,
       new TenantIsolationService(database),
       logger as unknown as Logger,
+      config,
     );
     await driver.record(entryOf("call_1", background));
     expect(rows.map((row) => row.callId)).toEqual(["call_1"]);
@@ -172,6 +225,58 @@ describe("PostgresAuditTrailDriver", () => {
     const failing = driverWith({ failure });
     await expect(failing.driver.record(entryOf("call_1"))).rejects.toBe(failure);
     expect(failing.entries.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs every link with the chain key, so the chain verifies only with that key", async () => {
+    const { driver, rows } = driverWith({ keyed: true });
+    await driver.record(entryOf("call_1"));
+    await driver.record(entryOf("call_2"));
+    const ring = await chainKeyRingOf(CHAIN_KEY);
+    expect(rows.map((row) => row.keyId)).toEqual([ring.current?.id, ring.current?.id]);
+    await expect(findAuditChainBreak(rows, ring.byId)).resolves.toBeUndefined();
+    // without the key a keyed link cannot be vouched for
+    await expect(findAuditChainBreak(rows)).resolves.toBe(1);
+  });
+
+  it("writes a platform action in the configured platform audit chain, with no scope of its own", async () => {
+    const { driver, rows, tenancy } = driverWith({
+      values: { commandAuditScope: OPERATIONS },
+    });
+    await driver.record(entryOf("call_1", { kind: ActorKind.System, id: "sys_1" }));
+    expect(tenancy.withTenant).toHaveBeenCalledWith(
+      { kind: ActorKind.System, id: "sys_1", scopeId: OPERATIONS },
+      expect.any(Function),
+    );
+    expect(rows.map((row) => [row.callId, row.scopeId])).toEqual([["call_1", null]]);
+  });
+
+  it("falls back to the registry's operations tenant for a platform action", async () => {
+    const { driver, tenancy } = driverWith({ container: containerWith(OPERATIONS) });
+    await driver.record(entryOf("call_1", { kind: ActorKind.System, id: "sys_1" }));
+    expect(tenancy.withTenant).toHaveBeenCalledWith(
+      expect.objectContaining({ scopeId: OPERATIONS }),
+      expect.any(Function),
+    );
+  });
+
+  it("refuses boot and platform actions in a deployed environment with no platform audit chain", async () => {
+    const deployed = driverWith({
+      keyed: true,
+      env: { STACKRA_ENVIRONMENT: "staging" },
+      container: containerWith(undefined),
+    });
+    await expect(deployed.driver.ready()).rejects.toBeInstanceOf(PlatformAuditScopeMissingError);
+    await expect(
+      deployed.driver.record(entryOf("call_1", { kind: ActorKind.System, id: "sys_1" })),
+    ).rejects.toBeInstanceOf(PlatformAuditScopeMissingError);
+    expect(deployed.rows).toEqual([]);
+
+    const ready = driverWith({
+      keyed: true,
+      env: { STACKRA_ENVIRONMENT: "staging" },
+      container: containerWith(OPERATIONS),
+    });
+    await expect(ready.driver.ready()).resolves.toBeUndefined();
   });
 
   it("logs and skips a call in no tenant", async () => {

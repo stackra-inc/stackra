@@ -202,6 +202,7 @@ import { OfflineCapReachedError } from "#core/errors/offline-cap-reached.error";
 import { AnalyticsTracked } from "#core/events/analytics-tracked.event";
 import { UsageRecorded } from "#core/events/usage-recorded.event";
 import { actionRateLimitBucket } from "#core/functions/action-rate-limit-bucket.function";
+import { auditFieldsOf } from "#core/functions/audit-fields-of.function";
 import { publicOf } from "#core/functions/public-of.function";
 import { fingerprintOf } from "#core/functions/fingerprint-of.function";
 import { isOlderRuleVersion } from "#core/functions/is-older-rule-version.function";
@@ -1707,14 +1708,15 @@ export class ActionPipeline {
     return readEnvironment(runtime?.env ?? {});
   }
 
-  /** The action's audit entry with `outcome`, and the fields the handler added so far. */
+  /** The action's audit entry with `outcome`, and the fields the handler added so far, redacted and capped. */
   private auditEntry(call: Call, outcome: "ok" | "refused", code?: string): AuditEntry {
     return {
       call: call.descriptor,
       at: call.at,
       outcome,
       ...(code === undefined ? {} : { code }),
-      fields: Object.freeze({ ...call.state.audit }),
+      // one redaction and size cap for every AuditTrail driver (STA-3977 F6)
+      fields: auditFieldsOf(call.state.audit, this.optional(AuditConfig)),
     };
   }
 

@@ -21,15 +21,31 @@ describe("ACCESS_LOG_CONFIG_SCHEMA", () => {
       exportUrl: "",
       exportToken: "",
       commandAuditScope: "",
+      auditRetentionDays: 2555,
+      chainKey: "",
+      previousChainKeys: "",
+      environment: "dev",
     });
   });
 
-  it("leaves the audit retention unset for the owner and takes whole days from 1 (STA-1579)", () => {
-    expect(ACCESS_LOG_CONFIG_SCHEMA.parse({})).not.toHaveProperty("auditRetentionDays");
-    expect(ACCESS_LOG_CONFIG_SCHEMA.parse({ auditRetentionDays: 2555 }).auditRetentionDays).toBe(
-      2555,
+  it("keeps the audit seven years by default, takes an override and never under a year (STA-1579, STA-3977)", () => {
+    expect(ACCESS_LOG_CONFIG_SCHEMA.parse({}).auditRetentionDays).toBe(2555);
+    expect(ACCESS_LOG_CONFIG_SCHEMA.parse({ auditRetentionDays: 365 }).auditRetentionDays).toBe(
+      365,
     );
-    expect(ACCESS_LOG_CONFIG_SCHEMA.safeParse({ auditRetentionDays: 0 }).success).toBe(false);
+    expect(ACCESS_LOG_CONFIG_SCHEMA.safeParse({ auditRetentionDays: 364 }).success).toBe(false);
+  });
+
+  it("refuses an empty chain key only in a deployed environment (STA-3977 F1)", () => {
+    for (const environment of ["preview", "staging", "production"]) {
+      const result = ACCESS_LOG_CONFIG_SCHEMA.safeParse({ environment });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["chainKey"]);
+      expect(
+        ACCESS_LOG_CONFIG_SCHEMA.safeParse({ environment, chainKey: "k".repeat(43) }).success,
+      ).toBe(true);
+    }
+    expect(ACCESS_LOG_CONFIG_SCHEMA.safeParse({ environment: "test" }).success).toBe(true);
   });
 
   it("takes an HTTPS export endpoint or none", () => {

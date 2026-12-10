@@ -51,6 +51,10 @@ export class AccessLogEntry extends Model.with(HasPublicId("acl"), BelongsToTena
   })
   hash!: string;
 
+  /** The id of the chain key that signed the record, or null for a plain SHA-256 link. */
+  @Str({ max: 32 })
+  keyId!: string | null;
+
   /** The data classification the class declared. */
   classification!: DataClassification;
 
@@ -70,5 +74,5 @@ export class AccessLogEntry extends Model.with(HasPublicId("acl"), BelongsToTena
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- reason: the generated `[OptionalProps]` augmentation merges into the model, as gen's entity files do
 export interface AccessLogEntry {
   /** The fields an insert may leave out: minted ids, trait-filled columns and defaulted fields. */
-  [OptionalProps]?: "tenantId";
+  [OptionalProps]?: "tenantId" | "keyId";
 }

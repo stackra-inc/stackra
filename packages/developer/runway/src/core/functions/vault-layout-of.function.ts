@@ -12,7 +12,9 @@
  *          - the machine identities with their roles (`member` by default);
  *          - the secrets that apply to the environment (no `environments` list, or one naming it), in name order,
  *            plus the tenant root key ring (`tenant-root-keys`) when the environment selects `@stackra/tenancy`'s
- *            `secret` KeyProvider or a member binds its secret (`rootKeyRingSecretOf`, ADR 0188);
+ *            `secret` KeyProvider or a member binds its secret (`rootKeyRingSecretOf`, ADR 0188), and the audit chain
+ *            key `STACKRA_AUDIT_CHAIN_KEY` (`hmac-key`), which @stackra/access-log refuses to run without in a deployed
+ *            environment (STA-3977 F1), unless the section declares either already;
  *          - the Secrets Store copies: each declared secret a Worker member binds through `service.secretsStore`, under
  *            its store name for the environment (`secretsStoreNamesOf`).
  * Boundary: pure; names only, never a value. Consumers and `from` sources use the same vault environment, since every
@@ -20,7 +22,8 @@
  *           store copy (`runway validate` reports it); an invalid store name throws, as the deploy's binding would.
  * Runtime: isomorphic
  * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0542 (decision 8); ADR 0544 (decision 7: data logins
- *                     in the vault); STA-3796; STA-3858.
+ *                     in the vault); ADR 0212 (amendment of 2026-12-09: keyed audit chains); STA-3796; STA-3858;
+ *                     STA-3977.
  */
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { VAULT_DEFAULTS } from "#core/constants/vault-defaults.constant";
@@ -34,6 +37,9 @@ import type { VaultLayout } from "#core/types/vault-layout.type";
 import type { VaultLocation } from "#core/types/vault-location.type";
 import type { VaultSecretSpec } from "#core/types/vault-secret-spec.type";
 import type { VaultStoreCopy } from "#core/types/vault-store-copy.type";
+
+/** The audit chain key @stackra/access-log signs its chains with (`AccessLogConfig.chainKey`). */
+const AUDIT_CHAIN_KEY = "STACKRA_AUDIT_CHAIN_KEY";
 
 /** A Worker member key that can be a folder name. */
 const FOLDER_SEGMENT = /^[a-z0-9_-]+$/;
@@ -117,21 +123,32 @@ export function vaultLayoutOf(root: RootRunway, environment: string): VaultLayou
       : secretsStoreNamesOf(store, environment, member).map(({ binding }) => binding);
   });
   const rootKeyRing = rootKeyRingSecretOf(root, environment, bound);
-  const secrets: VaultSecretSpec[] =
-    rootKeyRing === undefined || declaredSecrets.some((spec) => spec.name === rootKeyRing)
-      ? declaredSecrets
-      : [
-          ...declaredSecrets,
-          {
-            name: rootKeyRing,
-            location: at({ project }),
-            generate: SecretFormat.RootKeyRing,
-            comment:
-              "tenant root key ring (ADR 0188); made once by runway secrets ensure, rotate by adding r2",
-            scope: "product" as const,
-            consumers: [],
-          },
-        ].toSorted((a, b) => a.name.localeCompare(b.name));
+  const implied: VaultSecretSpec[] = [];
+  if (rootKeyRing !== undefined)
+    implied.push({
+      name: rootKeyRing,
+      location: at({ project }),
+      generate: SecretFormat.RootKeyRing,
+      comment:
+        "tenant root key ring (ADR 0188); made once by runway secrets ensure, rotate by adding r2",
+      scope: "product" as const,
+      consumers: [],
+    });
+  // The audit chain key (STA-3977 F1): every deployed app with @stackra/access-log needs it, and an unused secret
+  // costs nothing, so it is always declared; made once, rotated by moving it to STACKRA_AUDIT_CHAIN_KEY_PREVIOUS.
+  implied.push({
+    name: AUDIT_CHAIN_KEY,
+    location: at({ project }),
+    generate: SecretFormat.HmacKey,
+    comment:
+      "audit chain key (ADR 0212, STA-3977); made once, rotate by moving it to STACKRA_AUDIT_CHAIN_KEY_PREVIOUS",
+    scope: "product" as const,
+    consumers: [],
+  });
+  const secrets: VaultSecretSpec[] = [
+    ...declaredSecrets,
+    ...implied.filter((spec) => !declaredSecrets.some((declared) => declared.name === spec.name)),
+  ].toSorted((a, b) => a.name.localeCompare(b.name));
   const declared = new Set(secrets.map((secret) => secret.name));
   const stores: VaultStoreCopy[] = members
     .toSorted(([a], [b]) => a.localeCompare(b))

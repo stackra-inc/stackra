@@ -1,0 +1,130 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors", "Audit"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+### Audit
+
+{/* Audit trail changes of the 0.38 line (STA-3977) go below this line. */}
+
+These three changes come from the 9 December 2026 security audit (STA-3977) and the 2026-12-09
+amendment of [ADR 0212](/adr/0212-audit-evidence-access-logs-hash-chain-and-retention).
+
+<Warning>
+  Two of them stop a deployed service from booting until you act. In `preview`, `staging` and
+  `production`, a service that runs `@stackra/access-log` fails at boot when (1)
+  `STACKRA_AUDIT_CHAIN_KEY` is empty, or when (2) no platform audit chain exists: the registry marks
+  no operations tenant and `STACKRA_COMMAND_AUDIT_SCOPE` is unset. Runway's vault step makes the key
+  for you; you mark the operations tenant or set the variable.
+</Warning>
+
+**Find it.**
+
+```bash
+git grep -ln '"@stackra/access-log"' -- '*/*/package.json'   # members that use the access log
+git grep -n "STACKRA_AUDIT_CHAIN_KEY" -- '*runway.yaml'        # key already declared
+```
+
+#### 1. The audit chains are keyed
+
+**What changes.** Every new access and audit chain link is signed with HMAC-SHA-256 under
+`STACKRA_AUDIT_CHAIN_KEY` and stores the key's id in the new `key_id` column. Someone who can write
+the tables but does not hold the key can no longer rebuild a valid chain after an edit. Rows written
+before the upgrade stay plain SHA-256 links and still verify. In `preview`, `staging` and
+`production` an empty key fails boot, with a message that names the secret.
+
+**Edit.** None in your code. Runway now declares `STACKRA_AUDIT_CHAIN_KEY` (`hmac-key`) for every
+environment of a runway with a `vault` section: run `runway secrets ensure` before you deploy. To
+rotate the key, move the old value into `STACKRA_AUDIT_CHAIN_KEY_PREVIOUS` (comma-separated, newest
+first) and set a new one. Keep a previous key for as long as the rows it signed are kept.
+
+#### 2. Platform actions are audited
+
+**What changes.** A call in no tenant (a platform action) used to be logged as
+`audit_write_skipped` and not stored. It now goes into the platform's audit chain: the tenant named
+by `STACKRA_COMMAND_AUDIT_SCOPE`, else the tenant the registry marks as the operations tenant. In a
+deployed environment with neither, the service fails boot with `platform_audit_scope_missing`.
+
+**Edit.** Mark the platform's operations tenant in the tenant registry
+(`TenantDirectory.markOperations`), or set `STACKRA_COMMAND_AUDIT_SCOPE` to its `scp_…` id.
+
+#### 3. The audit tables refuse DELETE and TRUNCATE
+
+**What changes.** The `access_log.0006` migration adds triggers that refuse DELETE and TRUNCATE
+on both audit tables, for every role. It also takes UPDATE, DELETE and TRUNCATE from every role
+but the tables' owner. Rows leave only through `access_log.purge_access_log_entries` (at least 90
+days kept) and `access_log.purge_audit_log_entries` (at least 365 days kept). The nightly jobs call
+them. The new `PurgeAuditLogAction` enforces `auditRetentionDays`, which now defaults to 2555 days
+(seven years) and refuses less than 365. The new `VerifyAuditChainsAction` checks both chains each
+night and fails, with `audit_chain_broken`, on a break. `ctx.audit` fields are now redacted and
+capped at 8 KiB (`actions.audit.redactFields`, `actions.audit.maxFieldsBytes`).
+
+**Edit.** Remove any script or job of yours that deletes audit rows directly. Connect the app as a
+login other than the tables' owner, as Runway's `app` login does; the owner is bound only by the
+triggers.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Make the audit key and name the platform's audit chain">
+    Run `runway secrets ensure` (or deploy, whose vault step runs it) so `STACKRA_AUDIT_CHAIN_KEY`
+    exists in every deployed environment, and mark the operations tenant or set
+    `STACKRA_COMMAND_AUDIT_SCOPE` (Audit changes 1 and 2).
+  </Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+- In staging, each service that runs the access log boots. Run `access_log.audit_log_entry.verify`
+  for one tenant: it reports the links it checked. A `delete from access_log.audit_log_entries` as
+  the app's login is refused.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`. The audit triggers and purge functions of `access_log.0006`
+stay after a rollback, and 0.37 purges the access log with a plain DELETE, which they refuse: drop
+`trg_access_log_entries_refuse_delete` if you must roll back for longer than a day.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

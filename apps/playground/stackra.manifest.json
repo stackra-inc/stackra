@@ -872,6 +872,14 @@
       "from": "@stackra/app"
     },
     {
+      "code": "service_not_hosted",
+      "kind": "unavailable",
+      "category": "unavailable",
+      "module": "app",
+      "class": "ServiceNotHostedError",
+      "from": "@stackra/app"
+    },
+    {
       "code": "invalid_document",
       "kind": "validation",
       "category": "validation",
@@ -1013,6 +1021,14 @@
       "category": "unauthenticated",
       "module": "identity",
       "class": "StepUpRequiredError",
+      "from": "@stackra/identity"
+    },
+    {
+      "code": "store_review_sign_in_refused",
+      "kind": "unauthenticated",
+      "category": "unauthenticated",
+      "module": "identity",
+      "class": "StoreReviewSignInRefusedError",
       "from": "@stackra/identity"
     },
     {
@@ -2014,6 +2030,26 @@
   ],
   "drivers": [
     {
+      "port": "ModelProviders",
+      "key": "ai.ModelProviders",
+      "candidates": ["app_services"],
+      "classes": {
+        "app_services": {
+          "class": "AppServicesModelProvidersDriver",
+          "from": "@stackra/ai",
+          "deps": [
+            {
+              "class": {
+                "name": "AiConfig",
+                "from": "@stackra/ai"
+              }
+            }
+          ]
+        }
+      },
+      "from": "@stackra/ai"
+    },
+    {
       "port": "GuardrailLayer",
       "key": "ai.GuardrailLayer",
       "candidates": [
@@ -2170,6 +2206,22 @@
               }
             }
           ]
+        }
+      },
+      "from": "@stackra/ai"
+    },
+    {
+      "port": "RemoteToolSource",
+      "key": "ai.RemoteToolSource",
+      "candidates": ["memory", "streamable_http"],
+      "classes": {
+        "memory": {
+          "class": "MemoryRemoteToolSourceDriver",
+          "from": "@stackra/ai"
+        },
+        "streamable_http": {
+          "class": "StreamableHttpRemoteToolSourceDriver",
+          "from": "@stackra/ai"
         }
       },
       "from": "@stackra/ai"
@@ -2685,7 +2737,7 @@
     {
       "port": "ServicePrincipals",
       "key": "identity.ServicePrincipals",
-      "candidates": ["config", "memory"],
+      "candidates": ["config", "memory", "postgres"],
       "classes": {
         "config": {
           "class": "ConfigServicePrincipalsDriver",
@@ -2702,7 +2754,30 @@
         "memory": {
           "class": "MemoryServicePrincipalsDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresServicePrincipalsDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.servicePrincipals",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       },
       "from": "@stackra/identity"
     },
@@ -2753,11 +2828,29 @@
     {
       "port": "ApiKeyStore",
       "key": "identity.ApiKeyStore",
-      "candidates": ["memory", "service"],
+      "candidates": ["memory", "postgres", "service"],
       "classes": {
         "memory": {
           "class": "MemoryApiKeyStoreDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresApiKeyStoreDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         },
         "service": {
           "class": "ServiceApiKeyStoreDriver",
@@ -2784,6 +2877,11 @@
           ],
           "runtimes": ["node", "worker"]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.apiKeys",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       },
       "from": "@stackra/identity"
     },
@@ -2819,12 +2917,35 @@
     {
       "port": "AutomationPrincipals",
       "key": "identity.AutomationPrincipals",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryAutomationPrincipalsDriver",
           "from": "@stackra/identity"
+        },
+        "postgres": {
+          "class": "PostgresAutomationPrincipalsDriver",
+          "from": "@stackra/identity/node",
+          "deps": [
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "TenantIsolationService",
+                "from": "@stackra/tenancy/node"
+              }
+            }
+          ]
         }
+      },
+      "selectedBy": "config:identity.identity_stores.automationPrincipals",
+      "config": {
+        "class": "IdentityStoresConfig",
+        "from": "@stackra/identity"
       },
       "from": "@stackra/identity"
     },
@@ -2907,6 +3028,18 @@
       "classes": {
         "memory": {
           "class": "MemoryLoginDirectoryStoreDriver",
+          "from": "@stackra/identity"
+        }
+      },
+      "from": "@stackra/identity"
+    },
+    {
+      "port": "NativeSignInCodes",
+      "key": "identity.NativeSignInCodes",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryNativeSignInCodesDriver",
           "from": "@stackra/identity"
         }
       },
@@ -3282,7 +3415,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/payments"

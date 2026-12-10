@@ -40,10 +40,14 @@ decisions 3, 5 and 6). Member at `packages/security/access-log` (`tier:lib`), in
   closed: a classification in `AccessLogConfig.failClosed` (financial, health and regulated by default, configuration, never
   code) a `credential` read (always, whatever the configuration says, ADR 0494), or a facet marked `failClosed: true` (a privileged surface). Every other read is served (ADR 0409).
 - The write audit (`PostgresAuditTrailDriver`, `AuditLogEntry`, `AuditQuery`) is its own chain beside the access
-  chain: build links only with `linkAuditEntry`, verify only with `findAuditChainBreak`, and never fail a call in no
-  tenant (log `audit_write_skipped`). The table reuses migration 0001's `refuse_update()` trigger function.
+  chain: build links only with `linkAuditEntry`, verify only with `findAuditChainBreak`. A call in no tenant goes to
+  the platform's chain (`commandAuditScope`, else the registry's operations tenant); with neither, dev and test log
+  `audit_write_skipped` and a deployed environment refuses (STA-3977). The table reuses migration 0001's
+  `refuse_update()` trigger function. Every link is signed with the chain key when one is configured.
 - `ExportAuditAction` reads only through `AuditQuery`'s paging and writes only to `AuditExportSink`; never add an export
-  path that skips the table policy. `auditRetentionDays` is the owner's number: never give it a default in code.
+  path that skips the table policy. `auditRetentionDays` defaults to 2555 days and never goes under 365 (STA-3977);
+  the owner may change the number (STA-1579). Never delete from either table except through the purge functions
+  (`purgeChain`): migration 0006's triggers refuse anything else.
 - Both log models are `AppendOnly`: migration 0003 revokes `UPDATE` on their tables with `t.appendOnly()`, under the
   triggers. A new append-only table states `t.appendOnly()` in its own migration (gen refuses `append_only_not_revoked`).
 - The `outbox` sink sends `AccessRecorded` events to the audit service, which chains them; it never chains itself.
@@ -60,6 +64,6 @@ decisions 3, 5 and 6). Member at `packages/security/access-log` (`tier:lib`), in
 | Data                                | Where                                                  | Handling                                                                            |
 | ----------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | Actor id and its `onBehalfOf` chain | `AccessRecord.actor`, `access_log_entries.actor`       | Public ids only, written for audit; deleted by the purge job after `retentionDays`. |
-| Audit actor and handler fields      | `audit_log_entries.actor`, `audit_log_entries.fields`  | Public ids and `ctx.audit` fields only; `auditRetentionDays` stated, not enforced.  |
+| Audit actor and handler fields      | `audit_log_entries.actor`, `audit_log_entries.fields`  | Public ids and `ctx.audit` fields only; redacted and capped by the pipeline; purged after `auditRetentionDays`.  |
 | Exported audit lines                | the `AuditExportSink` receiver (a SIEM)                | Same fields as the table, over HTTPS only; the token is a secret, never logged.     |
 | Subject ids                         | `AccessRecord.subjects`, `access_log_entries.subjects` | Public ids of the people whose data was read, never the data; same retention.       |
