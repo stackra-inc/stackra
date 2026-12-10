@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `LicensingConfig`: the defaults (Keygen's hosted origin, no account, no key), the derived key
- *          `licensing`, a host override with its account and verify key, and a boot refusal for an origin that is not
+ * Purpose: unit tests of `LicensingConfig`: the defaults (Keygen's hosted origin, no account, no key, a 300 s clock
+ *          tolerance), the derived key `licensing`, a host override with its account and verify key, and a boot refusal for an origin that is not
  *          an absolute `https:` origin or a key that is not 64 hex characters.
  * Boundary: test only; builds through @stackra/config's `buildConfig`, as `createApp` does.
  * Runtime: node (vitest)
@@ -22,11 +22,12 @@ class HostLicensingConfig extends LicensingConfig {
 }
 
 describe("LicensingConfig", () => {
-  it("defaults to the hosted origin with no account or key", () => {
+  it("defaults to the hosted origin, no account or key, and a five-minute clock tolerance", () => {
     expect({ ...buildConfig(LicensingConfig) }).toEqual({
       apiUrl: "https://api.keygen.sh",
       account: "",
       publicKey: "",
+      clockToleranceSeconds: 300,
     });
   });
 

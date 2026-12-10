@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `LICENSING_CONFIG_SCHEMA`, the zod schema this package ships for `LicensingConfig` (exported as
- *          `LicensingConfig$`): an absolute `https:` origin, the account, and a 64-hex verify key or nothing.
+ *          `LicensingConfig$`): an absolute `https:` origin, the account, a 64-hex verify key or nothing, and
+ *          the licence clock's set-back tolerance in whole seconds (STA-3976 F9).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default and there is no object-level
  *           refinement, so `.parse({})` gives the defaults and a member's generated schema can extend it. The defaults
  *           equal `LicensingOptions`' initializers (tested). `checkLicenceKey` reads the default origin from here, so
@@ -22,4 +23,5 @@ export const LICENSING_CONFIG_SCHEMA = z.object({
     .string()
     .regex(/^([0-9a-f]{64})?$/i)
     .default(""),
+  clockToleranceSeconds: z.number().int().min(0).default(300),
 });
