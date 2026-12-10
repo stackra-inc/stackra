@@ -12,6 +12,7 @@
  */
 import { Driver, Module } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
+import { ErrorKind, problemOf } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import type { ErrorReportContext } from "@stackra/errors/contracts";
 import { beforeEach, describe, expect, it } from "@stackra/testing";
@@ -177,12 +178,12 @@ describe("answerWorkerCall", () => {
       invocation,
     );
     expect(answer.status).toBe(500);
-    expect(await answer.json()).toEqual({
-      code: "internal",
-      category: "internal",
-      retryable: false,
-      correlationId: "req-worker-1",
-    });
+    // The answer is the `internal` problem details (STA-3952): the generated row of the kind, with the
+    // invocation's correlation id, and never the thrown message.
+    expect(answer.headers.get("content-type")).toContain("application/problem+json");
+    expect(await answer.json()).toMatchObject(
+      problemOf({ kind: ErrorKind.Internal }, { correlationId: "req-worker-1" }),
+    );
     expect(RecordingReporterDriver.reports).toEqual([
       { error: failure, context: { correlationId: "req-worker-1" } },
     ]);
