@@ -23,6 +23,36 @@ hit needs nothing.
 
 {/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
 
+#### One request id header, `x-request-id`, and one correlation id
+
+**What changes.** A request's id travels in `x-request-id` only
+([ADR 0147, amendment of 2026-12-09](/adr/0147-logger-and-runtime-telemetry-defaults)). The edge Worker mints it,
+forwards it and returns it on every answer; the API gateway and every Workers service return it too. The same id is the
+error envelope's `correlationId`, the action pipeline's `callId`, every log line's new `requestId` field, the span's
+`requestId`, the error report's `correlationId`, and the audit and outbox rows' correlation id. Log records also carry
+`traceId`, `spanId`, `scopeId` and `actorId`, added by the logger: you pass none of them.
+
+- The edge still sends the old `x-figentra-request-id` beside `x-request-id`, and the API still reads it when
+  `x-request-id` is absent. Both stop in **0.39.0**, when `stackra check` (rule `legacy-request-id-headers`) also
+  refuses the old name in your code.
+- A call id is no longer unique per pipeline call: a nested call and a job the call queues carry the request's id. Code
+  that used `callId` as a unique key must use its own id.
+- A generated route passes the request's id as `callId`, and `serveGuardedCall`'s `execute` gets it as a fifth argument.
+  Run `stackra gen` so your routes pass it.
+- `OtlpConfig` has two new fields, `serviceVersion` and `environment`, sent as `service.version` and
+  `deployment.environment`.
+
+**Find it.**
+
+```bash
+git grep -n "x-figentra-request-id" -- ':!node_modules'        # reads of the old header name
+git grep -nE "callId: *(crypto|globalThis\.crypto)\.randomUUID" -- ':!node_modules'   # call ids you mint
+```
+
+**Edit.** Read the id with `requestIdOf(request.headers)` or `REQUEST_ID_HEADER` from `@stackra/contracts`, not the old
+name. Stop minting a `callId` for a call made inside a request: leave it out and the pipeline takes the request's id. Set
+`serviceVersion` and `environment` in `config.logger.otlp` of each deployed environment if your collector groups by them.
+
 ### Errors
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}
