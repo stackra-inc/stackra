@@ -35,8 +35,8 @@ export { SandboxHostNotFoundError } from "#core/errors/sandbox-host-not-found.er
 export { SandboxHostUnavailableError } from "#core/errors/sandbox-host-unavailable.error";
 export { egressProxyToken } from "#core/functions/egress-proxy-token.function";
 export { egressProxyUrl } from "#core/functions/egress-proxy-url.function";
-export { isFloorHost } from "#core/functions/is-floor-host.function";
-export { matchesHost } from "#core/functions/matches-host.function";
+// The floor and the host matcher moved to @stackra/egress (ADR 0546); re-exported so imports of this entry still work.
+export { isFloorHost, matchesHost } from "@stackra/egress";
 export { SandboxOptions } from "#core/schemas/sandbox-options.schema";
 export { EgressGateway } from "#core/services/egress-gateway.service";
 export type { EgressRequest } from "#core/types/egress-request.type";
