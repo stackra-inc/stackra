@@ -5,7 +5,9 @@
     },
     "audit_log_entry": {
       "read": "Read the write audit",
-      "export": "Export the write audit"
+      "export": "Export the write audit",
+      "purge": "Purge old write audit entries",
+      "verify": "Verify the audit chains"
     }
   },
   "errors": {
@@ -14,6 +16,12 @@
     },
     "audit_export_failed": {
       "message": "Audit export unavailable; it will be retried."
+    },
+    "audit_chain_broken": {
+      "message": "The audit trail failed its integrity check."
+    },
+    "platform_audit_scope_missing": {
+      "message": "Platform actions have no audit trail configured."
     }
   }
 }

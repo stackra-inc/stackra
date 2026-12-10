@@ -39,6 +39,9 @@ description: "Accepted, amended by OS 0061 · 2026-10-20"
   the outbox.
 - built — `stackra audit:verify` (`@stackra/cli`) checks a proof bundle's chain and its signed checkpoints offline (its
   tests); `AwsKmsSignerDriver` (`@stackra/contracts`) signs a checkpoint with a KMS key.
+- built — `VerifyAuditChainsAction` (`@stackra/access-log`) verifies every tenant's access and audit chains nightly
+  and fails on a break (amendment of 2026-12-09); the delete and truncate triggers and the purge functions
+  (`access_log.0006`) keep the tables append-only for every role.
 - planned — `stackra audit:verify` in CI against a sample tenant, and the job that writes the daily checkpoint.
 
 ## Open questions
@@ -68,6 +71,34 @@ a service that runs `@stackra/app` from an authored `src/main.ts` (`authored_mai
 `environment.ts`, and an `@stackra/app` too old to load it (`app_version_floor`). Unset therefore means `dev` only
 where the reader says so: no platform at all (vitest, a developer tool) and `encore run`; `encore test` is `test`. Gen
 binds `AuditConfig` in every service that runs an action. Queries are not audited by this step.
+
+## Amendment 2026-12-09: keyed, delete-proof and verified chains; platform audit; retention (STA-3977)
+
+From the 9 December 2026 security audit (secrets, crypto, data and audit lane, findings F1, F2 and F6):
+
+1. **Keyed chains (decision 3).** Each new access and audit chain link is signed with HMAC-SHA-256 under the vault
+   secret `STACKRA_AUDIT_CHAIN_KEY`, with the key id bound into the signed text and stored in `key_id`. A plain
+   SHA-256 chain can be rebuilt by anyone who can write the table; a keyed one cannot. Links written before a key was
+   set stay plain and still verify. A plain link after a keyed one is a break, so a key cannot be dropped silently.
+   Rotation: the old key moves to `STACKRA_AUDIT_CHAIN_KEY_PREVIOUS`, which verifies and never signs. A deployed
+   environment refuses an empty key at boot, and Runway's vault layout declares it (`hmac-key`).
+2. **Delete-proof storage (decision 3).** Both tables refuse TRUNCATE always and DELETE unless the transaction's
+   `access_log.purging` flag is on, which only the `SECURITY DEFINER` purge functions set. Every role but the owner
+   loses UPDATE, DELETE and TRUNCATE. The functions refuse a cutoff inside 90 days (access records) or 365 days (the
+   write audit), whatever the configuration says. The runtime connects as a login other than the owner (ADR 0544).
+3. **Scheduled verification (Enforcement).** `VerifyAuditChainsAction` checks every tenant's two chains each night.
+   On a break it logs `audit_chain_broken` at error level and fails with `AuditChainBrokenError`, so the job alerts.
+4. **Platform audit (decision 1).** A call in no tenant is written to the platform's chain: the tenant named by
+   `STACKRA_COMMAND_AUDIT_SCOPE`, else the registry's operations tenant. A deployed service with neither fails boot
+   (`platform_audit_scope_missing`).
+5. **Fields (decision 2).** The pipeline redacts `ctx.audit` fields with the logger's one redaction plus
+   `actions.audit.redactFields`, and caps them at `actions.audit.maxFieldsBytes` (8 KiB).
+6. **Retention (decision 6).** The access log's `auditRetentionDays` now has a code default of 2555 days (seven
+   years, the money-event period), at least 365, overridable per environment; `PurgeAuditLogAction` enforces it. This
+   replaces the 2026-11-02 note's "no code default". The owner may still change the number (STA-1579).
+
+Still open: anchoring signed chain heads outside the database (object-lock storage), and the restore drill with
+point-in-time recovery (Runway follow-ups).
 
 ## Supersedes and sources
 

@@ -91,7 +91,7 @@ const wiring: Wiring = {
       module: "access_log",
       kind: "explorer",
       provide: AccessLogExplorer,
-      deps: [DiscoveryService, AccessLogService, RequestContext],
+      deps: [DiscoveryService, AccessLogService, RequestContext, Container],
     },
   ],
 };

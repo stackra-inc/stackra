@@ -96,6 +96,24 @@ times. A call in no tenant cannot be stored there and is reported as `access_log
 read the head as `find({}, { orderBy: { sequence: "desc" }, limit: 1 })`: MikroORM refuses a `findOne` with an empty
 where, so the earlier `findOne({})` failed every write on a real database (STA-1583).
 
+### Keyed, delete-proof and verified (STA-3977)
+
+- **Keyed.** With `STACKRA_AUDIT_CHAIN_KEY` set (runway declares it, `hmac-key`), every new link of both chains is
+  HMAC-SHA-256 under that key, with the key id bound in and stored in `key_id`. Without the key nobody can rebuild a
+  valid chain after an edit. Old plain links still verify; a plain link after a keyed one is a break. `preview`,
+  `staging` and `production` refuse an empty key at boot. Rotate by moving the old value to
+  `STACKRA_AUDIT_CHAIN_KEY_PREVIOUS` (comma-separated, newest first), which verifies and never signs.
+  `findChainBreak(links, ring.byId)` and `findAuditChainBreak(links, ring.byId)` take the keys from
+  `chainKeyRingOf(config.chainKey, config.previousChainKeys)`.
+- **Delete-proof.** Migration 0006 adds triggers that refuse TRUNCATE always and DELETE unless a purge function is
+  running, for every role, the owner included. It revokes UPDATE, DELETE and TRUNCATE from every role but the owner.
+  Rows leave only through `access_log.purge_access_log_entries(cutoff)` (at least 90 days kept) and
+  `access_log.purge_audit_log_entries(cutoff)` (at least 365), `SECURITY DEFINER` functions that still obey the
+  tenant's row security. Connect the app as a login other than the owner (Runway's `app` login does).
+- **Verified.** `VerifyAuditChainsAction` (`access_log.audit_log_entry.verify@1`, 04:15 UTC per tenant) reads both
+  chains a thousand links at a time and checks each page after the last link of the one before. On a break it logs
+  `audit_chain_broken` at error level and fails with `AuditChainBrokenError`, so the failed job alerts.
+
 ## The write audit
 
 `PostgresAuditTrailDriver` stores each `AuditEntry` the action pipeline writes as one `AuditLogEntry` in
@@ -103,8 +121,12 @@ where, so the earlier `findOne({})` failed every write on a real database (STA-1
 like the access records (`linkAuditEntry`, `findAuditChainBreak`, the same canonical hash), in a chain of its own. It
 writes inside `withTenant(call.actor, ...)`, a savepoint of the caller's transaction, so a successful call's entry
 commits or rolls back with the call's writes and a refused call's entry, written after the rollback, gets its own
-transaction. A lost race to the head retries from a fresh savepoint up to five times. A call in no tenant cannot be
-stored and is logged as `audit_write_skipped`; the call is never failed for it.
+transaction. A lost race to the head retries from a fresh savepoint up to five times. A call in no tenant (a platform
+action) goes into the platform's chain: the tenant `STACKRA_COMMAND_AUDIT_SCOPE` names, else the tenant registry's
+operations tenant; its entry keeps a null `scopeId`. With neither, `dev` and `test` log `audit_write_skipped` and go
+on, and a deployed environment fails boot and refuses the call (`platform_audit_scope_missing`). The pipeline hands the
+driver `ctx.audit` fields already redacted and capped at 8 KiB (`actions.audit.redactFields`,
+`actions.audit.maxFieldsBytes` of `@stackra/actions`).
 
 `AuditQuery` (`access_log.audit_log_entry.search@1`, permission `access_log.audit_log_entry.read`, L1) returns a cursor
 page newest first, filtered by `callId`, `key`, `actorId` (the jsonb `actor.id`), `outcome`, `from` and `to`; the
@@ -140,21 +162,23 @@ ZITADEL's sign-in, failed sign-in, second-factor, lockout and sign-out events en
 
 `PurgeAccessLogAction` (`access_log.access_log_entry.purge@1`) runs at 03:30 UTC once per tenant and deletes the
 records older than `AccessLogConfig.retentionDays` (400 by default, about the thirteen months hot of ADR 0212 decision
-6; at least 90). It is the only delete of the table.
+6; at least 90), through `access_log.purge_access_log_entries`. It is the only delete of the table.
 
-The write audit's retention is stated in `AccessLogConfig.auditRetentionDays`. **Owner decision pending (STA-1579):**
-it has no default, and unset means the write audit is kept without limit. It is a stated policy only: no job deletes
-from `audit_log_entries` yet (see below).
+`PurgeAuditLogAction` (`access_log.audit_log_entry.purge@1`) runs at 03:45 UTC once per tenant and deletes the write
+audit entries older than `AccessLogConfig.auditRetentionDays`: 2555 days (seven years) by default, at least 365,
+overridable per environment in runway's `config.access_log` (STA-1579, STA-3977). The database function refuses a
+cutoff inside 365 days whatever the config says.
 
 ## Not here
 
-- Enforcing the write audit's retention: the table grows until partitioned retention lands (data-layer gap analysis,
-  gap 6); `PurgeAccessLogAction` purges access records only, and `auditRetentionDays` is not read by any job yet.
+- Partitioned retention of the write audit (data-layer gap analysis, gap 6): `PurgeAuditLogAction` deletes by row
+  today.
 - The per-field before/after diff of a write: that is the `Historical` trait (data-layer gap 3), which `AuditQuery`
   will join once it exists.
 
-- The daily KMS-signed checkpoint, S3 Object Lock, cold storage and `stackra audit:verify` (ADR 0212 decisions 3 and 6):
-  `findChainBreak` is what a verifier calls.
+- The daily KMS-signed checkpoint, anchoring chain heads in object-lock storage, cold storage and `stackra
+  audit:verify` against a live store (ADR 0212 decisions 3 and 6): `VerifyAuditChainsAction` verifies in the database
+  only.
 - The audit-trail resource and its search, the `read` and `purge` permission statics, and the `Queues.Maintenance`
   queue: they need `@stackra/panel`, `@stackra/iam` and gen's `#stackra/queues`, which are not built yet. The job uses
   the default queue and its derived permission.

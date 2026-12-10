@@ -107,6 +107,10 @@ describe(RunwaySecretsEnsureCommand, () => {
     expect(asked).toEqual([{ steps: ["secrets"], dryRun: false }]);
     expect(result.exitCode).toBe(1);
     expect(output).toContain("billing/staging:/runtime/IDENTITY_LOGIN_DIRECTORY_KEY");
-    expect(vault.secretKeys("billing")).toEqual(["staging:/runtime/STACKRA_VISITOR_SIGNING_KEY"]);
+    // the audit chain key every vault layout declares (STA-3977) is made beside the product's own key
+    expect(vault.secretKeys("billing")).toEqual([
+      "staging:/runtime/STACKRA_AUDIT_CHAIN_KEY",
+      "staging:/runtime/STACKRA_VISITOR_SIGNING_KEY",
+    ]);
   });
 });

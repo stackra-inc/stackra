@@ -36,6 +36,12 @@ describe("@stackra/access-log/node", () => {
       "PurgeAccessLogAction",
       "PurgeAccessLogInput",
       "PurgeAccessLogOutput",
+      "PurgeAuditLogAction",
+      "PurgeAuditLogInput",
+      "PurgeAuditLogOutput",
+      "VerifyAuditChainsAction",
+      "VerifyAuditChainsInput",
+      "VerifyAuditChainsOutput",
     ]);
   });
 });

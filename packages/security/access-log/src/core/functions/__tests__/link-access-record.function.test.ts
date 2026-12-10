@@ -66,6 +66,7 @@ describe("linkAccessRecord", () => {
       "callId",
       "classification",
       "hash",
+      "keyId",
       "previousHash",
       "sequence",
       "subjects",

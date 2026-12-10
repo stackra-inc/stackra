@@ -4710,6 +4710,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again.",
   },
   {
+    code: "platform_audit_scope_missing",
+    tool: "runtime",
+    group: "Failed precondition refusals (412)",
+    anchor: "failed-precondition-refusals-412",
+    cause:
+      "`PostgresAuditTrailDriver` refuses in a deployed environment when platform actions (calls in no tenant) have no audit chain: `STACKRA_COMMAND_AUDIT_SCOPE` is unset and the tenant registry marks no operations tenant. Boot fails, and a platform action is refused rather than run unaudited.",
+    fix: "Make the condition the details name hold first (configure, verify or finish the earlier step), then call again. Mark the operations tenant, or set `STACKRA_COMMAND_AUDIT_SCOPE`.",
+  },
+  {
     code: "pre_verification_cap_exceeded",
     tool: "runtime",
     group: "Failed precondition refusals (412)",
@@ -5430,6 +5439,15 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     cause:
       "Why a module does not start: a shipped `data/` asset's bytes do not match the SHA-256 gen wrote into the manifest, so a rule pack or reference table was changed or truncated after the build.",
     fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call.",
+  },
+  {
+    code: "audit_chain_broken",
+    tool: "runtime",
+    group: "Internal refusals (500)",
+    anchor: "internal-refusals-500",
+    cause:
+      "The nightly chain verification found a broken link in a tenant's access or audit chain: an edited or deleted row, a keyed link whose key is not configured, or a plain link after a keyed one. The details name the chain and the first broken sequence.",
+    fix: "Report it with the `correlationId`: it is a fault in the service or its configuration, not in the call. Treat it as a security incident until the cause is known.",
   },
   {
     code: "catalogue_invalid",

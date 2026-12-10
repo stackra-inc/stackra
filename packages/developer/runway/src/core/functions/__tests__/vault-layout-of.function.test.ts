@@ -6,7 +6,8 @@
  *          each Worker member's, each Figentra Data migrator folder of this project, the declared ones and each
  *          secret's, parents first and each once; identities default to `member`; a secret limited to some
  *          environments is left out elsewhere; consumers and `from` sources resolve in the same vault environment;
- *          the store copies are only the declared secrets a Worker member binds, under their rendered store names.
+ *          the store copies are only the declared secrets a Worker member binds, under their rendered store names;
+ *          the audit chain key is always declared (STA-3977).
  *          The tenant root key ring is declared when an environment selects the `secret` tenant-key driver (renamed by
  *          `rootKeysSecret`) or a member binds it, and an explicit declaration is kept as written.
  *          The schema refuses an entry with both sources or neither, an option its format does not read, a value on
@@ -145,6 +146,7 @@ describe("vaultLayoutOf", () => {
     const staging = vaultLayoutOf(OS_RUNWAY, "staging");
     expect(staging?.secrets.map((secret) => secret.name)).toEqual([
       "IDENTITY_LOGIN_DIRECTORY_KEY",
+      "STACKRA_AUDIT_CHAIN_KEY",
       "STACKRA_EDGE_SIGNING_KEYS",
       "ZITADEL_MASTERKEY",
     ]);
@@ -225,6 +227,18 @@ describe("the vault section of the root runway", () => {
       "Expected an absolute vault path",
     );
   });
+  it("always declares the audit chain key, made once as an hmac-key, unless the section declares it (STA-3977)", () => {
+    const implied = vaultLayoutOf(rootWith({}), "staging")?.secrets.find(
+      (spec) => spec.name === "STACKRA_AUDIT_CHAIN_KEY",
+    );
+    expect(implied).toMatchObject({ generate: "hmac-key", scope: "product", consumers: [] });
+    const own = vaultLayoutOf(
+      rootWith({ secrets: { STACKRA_AUDIT_CHAIN_KEY: { generate: "random-32" } } }),
+      "staging",
+    )?.secrets.filter((spec) => spec.name === "STACKRA_AUDIT_CHAIN_KEY");
+    expect(own?.map((spec) => spec.generate)).toEqual(["random-32"]);
+  });
+
   it("declares the tenant root key ring when the environment selects the secret tenant-key driver", () => {
     expect(
       ringOf(vaultLayoutOf(rootWith({}, keysConfig({ driver: "secret" })), "staging")),
@@ -254,6 +268,7 @@ describe("the vault section of the root runway", () => {
       "staging",
     );
     expect(declared?.secrets.map((spec) => [spec.name, spec.generate])).toEqual([
+      ["STACKRA_AUDIT_CHAIN_KEY", "hmac-key"],
       ["STACKRA_TENANT_ROOT_KEYS", "random-32"],
     ]);
   });

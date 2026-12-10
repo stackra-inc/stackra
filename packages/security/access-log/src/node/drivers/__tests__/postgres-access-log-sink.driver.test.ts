@@ -9,6 +9,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3); ADR 0239.
  */
+import { buildConfig } from "@stackra/config";
 import { ActorKind, DataClassification, Realm } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import { UniqueViolation } from "@stackra/database";
@@ -18,6 +19,7 @@ import type { TenantIsolationService } from "@stackra/tenancy/node";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { AccessLogConfig } from "#config/access-log.config";
 import { AccessLogSink } from "#contracts/ports/access-log-sink.port";
 import type { AccessLink } from "#contracts/types/access-link.type";
 import type { AccessRecord } from "#contracts/types/access-record.type";
@@ -73,6 +75,7 @@ function driverWith(options: { readonly conflicts?: number; readonly failure?: E
     entries as unknown as Repository<AccessLogEntry>,
     database as unknown as Database,
     tenancy as unknown as TenantIsolationService,
+    buildConfig(AccessLogConfig),
   );
   return { driver, rows, entries, database, tenancy };
 }

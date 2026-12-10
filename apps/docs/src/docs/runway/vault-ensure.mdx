@@ -77,6 +77,13 @@ that ring without declaring it (ADR 0188, amendment of 8 Dec 2026). `secrets ens
 `rootKeysSecret` gives, copies it into the Secrets Store, and never makes it again. A new ring would orphan every tenant
 data key the old one wrapped, so rotation adds `r2` beside `r1`.
 
+Every environment also gets the audit chain key, `STACKRA_AUDIT_CHAIN_KEY` (`hmac-key`), without declaring it
+(ADR 0212, amendment of 9 Dec 2026). `@stackra/access-log` signs its access and audit chains with it and refuses to
+boot in `preview`, `staging` or `production` without it. `secrets ensure`, and the vault step of every `stackra
+deploy`, makes it once and never overwrites it. To rotate it, copy the old value into
+`STACKRA_AUDIT_CHAIN_KEY_PREVIOUS` (comma-separated, newest first), then write a new 32-byte key over
+`STACKRA_AUDIT_CHAIN_KEY`; declare the key yourself only to change its format or folder.
+
 ## What it does
 
 `vault ensure` (G4):

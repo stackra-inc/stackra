@@ -6,16 +6,16 @@
  *          reader's answer over the process environment: an unset `AuditConfig` field and a container with no
  *          `AuditConfig` are not exempt by themselves, and a misspelt runtime variable fails the call. In `dev` and
  *          `test`, and for a query, the call runs as before; with a trail bound every environment audits the success
- *          and the refusal.
+ *          and the refusal, with the `ctx.audit` fields redacted and capped by `AuditConfig` (STA-3977 F6).
  * Boundary: test only; every port is a stand-in in a map resolver; the config is built from a raw environment the test
  *           passes, and the process's `STACKRA_ENVIRONMENT` is stubbed and restored after each test.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0212 (decisions 1 and 4); ADR 0138 (the audit around the steps);
- *                     ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only).
+ *                     ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only); STA-3977.
  */
 import { buildConfig, ConfigInvalidError } from "@stackra/config";
 import { type AnyClass, Driver } from "@stackra/container";
-import { type Actor, ActorKind, Clock, Realm } from "@stackra/contracts";
+import { type Actor, ActorKind, Clock, type Json, Realm } from "@stackra/contracts";
 import { ErrorKind, Refusal } from "@stackra/errors";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -77,6 +77,20 @@ class SaveNoteAction extends Action({
   }
 }
 
+/** A write that hands its input to `ctx.audit`, as a handler adds audit fields. */
+class AuditedNoteAction extends Action({
+  key: "note.audited",
+  actors: [ActorKind.User],
+}) {
+  async handle(
+    input: Record<string, Json>,
+    ctx: { audit: (fields: Record<string, Json>) => void },
+  ): Promise<{ saved: true }> {
+    ctx.audit(input);
+    return { saved: true };
+  }
+}
+
 /** A read: never audited, so never refused for a missing trail. */
 class GetNoteQuery extends Query({
   key: "note.get",
@@ -104,6 +118,7 @@ function setup(options: {
     [IdempotencyStore, new MemoryIdempotencyStoreDriver(new FixedClock())],
     [SaveNoteAction, save],
     [GetNoteQuery, new GetNoteQuery()],
+    [AuditedNoteAction, new AuditedNoteAction()],
   ]);
   if (options.environment !== null)
     map.set(
@@ -210,5 +225,32 @@ describe("ActionPipeline audit (STA-1571)", () => {
       ["note.save", "ok", undefined],
       ["note.save", "refused", (refused as NoteTakenError).code],
     ]);
+  });
+});
+
+describe("ActionPipeline audit fields (STA-3977 F6)", () => {
+  it("masks credentials, personal data and secret shapes in ctx.audit before any AuditTrail sees them", async () => {
+    const { pipeline, trail } = setup({ environment: "test", trail: true });
+    await pipeline.execute(
+      AuditedNoteAction,
+      { noteId: "not_1", password: "hunter2", contact: { email: "a@b.example" } },
+      { actor: user },
+    );
+    expect(trail.entries[0]?.fields).toEqual({
+      noteId: "not_1",
+      password: "[redacted]",
+      contact: { email: "[redacted]" },
+    });
+    expect(Object.isFrozen(trail.entries[0]?.fields)).toBe(true);
+  });
+
+  it("replaces fields over the size cap with a stub naming their size and keys", async () => {
+    const { pipeline, trail } = setup({ environment: "test", trail: true });
+    await pipeline.execute(AuditedNoteAction, { blob: "x".repeat(9000) }, { actor: user });
+    expect(trail.entries[0]?.fields).toEqual({
+      truncated: true,
+      bytes: expect.any(Number),
+      keys: ["blob"],
+    });
   });
 });
