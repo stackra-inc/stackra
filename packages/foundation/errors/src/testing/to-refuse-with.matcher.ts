@@ -31,9 +31,12 @@ function same(left: unknown, right: unknown): boolean {
   );
 }
 
-/** The envelope of a refusal, of the `error` of a failed result, or an envelope as it is; else undefined. */
+/**
+ * The envelope of a refusal, of the `error` of a failed result, or an envelope as it is; else undefined. A refusal
+ * keeps its raw `details`: the matcher asserts what the code raised, not the redacted wire copy (STA-3953).
+ */
 function envelopeOf(received: unknown): ErrorEnvelope | undefined {
-  if (isRefusal(received)) return received.toEnvelope();
+  if (isRefusal(received)) return { ...received.toEnvelope(), details: received.details };
   if (typeof received !== "object" || received === null) return undefined;
   const value = received as Record<string, unknown>;
   if (value["ok"] === false && "error" in value) return envelopeOf(value["error"]);

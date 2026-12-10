@@ -8,16 +8,21 @@
  *           derived from the class name by `refusalCode`, the function gen also uses; its category, status and default
  *           retry flag come from the kind. The kind base keeps no state of its own: the kind and options are in the
  *           kind registry, and the code, category and details are read on demand. `isRefusal` recognises a refusal by
- *           a registry symbol on the prototype, so a refusal from another bundle still counts.
+ *           a registry symbol on the prototype, so a refusal from another bundle still counts. `details` holds the
+ *           raw fields for server code; `toEnvelope` sends them through `envelopeDetails` (the shape allow-list, the
+ *           class's `@Classified` fields and `redact`), so no secret, personal field or raw object reaches a client.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 16, 20 and 25), ADR 0305 (rules 2 and 3), ADR 0140 (envelope and kinds),
- *                     ADR 0232 (decision 2).
+ *                     ADR 0232 (decision 2; amendment of 2026-12-09: details are redacted before they leave).
  */
 import { createKind, kindOf } from "@stackra/container";
+import type { AnyClass } from "@stackra/container";
 import { Enum } from "@stackra/contracts";
+import { Classified } from "@stackra/validation";
 
 import { REFUSAL_BRAND } from "#core/constants/refusal-brand.constant";
 import { ErrorKind } from "#core/enums/error-kind.enum";
+import { envelopeDetails } from "#core/functions/envelope-details.function";
 import { refusalCode } from "#core/functions/refusal-code.function";
 import type { ErrorCategory } from "#core/types/error-category.type";
 import type { ErrorEnvelope } from "#core/types/error-envelope.type";
@@ -42,14 +47,15 @@ export interface Refusal extends Error {
   /** The class's `retryable` option, else the kind's default. */
   readonly retryable: boolean;
 
-  /** The declared fields that were set, frozen. */
+  /** The declared fields that were set, frozen, as they are (the envelope's copy is redacted). */
   readonly details: Readonly<Record<string, unknown>>;
 
   /** The refused input paths and why, when `create` was given them. */
   readonly fieldErrors?: FieldErrors;
 
   /**
-   * The wire form of this refusal (ADR 0140). The call's trace and action key are added by whoever sends it.
+   * The wire form of this refusal (ADR 0140). The call's trace and action key are added by whoever sends it. Its
+   * `details` are `envelopeDetails(details)`: allowed shapes only, classified and secret-named fields masked.
    *
    * @example
    * response.json(refusal.toEnvelope({ correlationId: trace.id, action: "orders.order.cancel@1" }));
@@ -126,7 +132,11 @@ class RefusalBase extends Error {
   toEnvelope(
     context: { readonly correlationId?: string; readonly action?: string } = {},
   ): ErrorEnvelope {
-    const details = this.details;
+    // The allow-list and `redact` stand between the raw fields and the wire (ADR 0232 amendment of 2026-12-09).
+    const classified = [...(Classified.members(this.constructor as AnyClass)?.keys() ?? [])].filter(
+      (key): key is string => typeof key === "string",
+    );
+    const details = envelopeDetails(this.details, classified);
     return {
       code: this.code,
       category: this.category,

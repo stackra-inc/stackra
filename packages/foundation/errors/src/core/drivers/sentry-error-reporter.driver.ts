@@ -7,13 +7,14 @@
  *          `TelemetryContext` of the work that reported.
  * Boundary: no vendor SDK (ADR 0147 decision 1): web-standard `fetch` and `crypto` only, so it runs in a service, a
  *           Worker and a browser. The DSN is read once through the `SecretStore` port by the name `dsnSecret`; with
- *           no value, or a malformed one, nothing is sent. `report` never throws and never awaits: a failed send is
- *           dropped, so reporting cannot add a second failure. `flush()` waits for the sends in flight (call it before
+ *           no value, or a malformed one, nothing is sent. `report` never throws and never awaits: a failed or refused
+ *           send is dropped, so reporting cannot add a second failure, and counted in `dropped` (the first loss also
+ *           writes one `errors.sentry_report_dropped` line with its reason, never the error). `flush()` waits for the sends in flight (call it before
  *           a process exits).
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 6: Sentry handles crash reports, no personal data); ADR 0147 (decision 1: no
  *                     vendor SDK in packages; amendment of 2026-12-09: one correlation id); ADR 0173 (secrets by
- *                     name); ADR 0294 (decision 16).
+ *                     name); ADR 0294 (decision 16); ADR 0232 (amendment of 2026-12-09: a dropped report is counted).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
@@ -50,6 +51,9 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
 
   private readonly inFlight = new Set<Promise<void>>();
 
+  /** The reports lost so far; read through `dropped`. */
+  private lost = 0;
+
   /**
    * @param config - the DSN secret's name, the tags and the sampling rate.
    * @param secrets - the store the DSN is read from.
@@ -60,6 +64,14 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
     this.config = config;
     this.secrets = secrets;
     this.clock = clock;
+  }
+
+  /**
+   * How many reports this driver lost: a send that failed or was refused, or an envelope that could not be built. A
+   * sampled-out report is not a loss and is not counted.
+   */
+  get dropped(): number {
+    return this.lost;
   }
 
   /** Sends `error` to Sentry when the DSN is set and the sample keeps it, tagged with `context`'s correlation id. */
@@ -97,13 +109,17 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
           body,
         })
         .then(
-          () => undefined,
-          () => undefined,
+          (response) => {
+            // Sentry answers 429 when rate-limited and 4xx for a bad envelope: the report is lost all the same.
+            if (!response.ok) this.drop(`status ${response.status}`);
+          },
+          () => this.drop("network"),
         );
       this.inFlight.add(sent);
       void sent.finally(() => this.inFlight.delete(sent));
     } catch {
-      // Reporting never fails its caller.
+      // Reporting never fails its caller; a report that could not be built is still counted.
+      this.drop("build");
     }
   }
 
@@ -119,5 +135,22 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
       this.target = (dsn === undefined ? undefined : sentryTarget(dsn)) ?? null;
     }
     return this.target;
+  }
+
+  /**
+   * Counts one lost report; the first loss writes one structured line (never the error, which may be what leaked)
+   * so an operator learns reports are being lost before they look for one that never came.
+   */
+  private drop(reason: string): void {
+    this.lost += 1;
+    if (this.lost !== 1) return;
+    try {
+      // oxlint-disable-next-line no-console -- reason: the reporter's own failure has no reporter left to go to
+      console.warn(
+        JSON.stringify({ level: "warn", event: "errors.sentry_report_dropped", reason }),
+      );
+    } catch {
+      // nowhere left to write
+    }
   }
 }

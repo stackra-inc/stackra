@@ -1,0 +1,5 @@
+---
+"@stackra/errors": minor
+---
+
+Every unexpected error reaches the `ErrorReporter` exactly once (STA-3953, ADR 0232 amendment of 2026-12-09). New in `.`: `reportOnce`, `isReported`, `markReported`, `reportUnhandled`, `globalErrorReporter` and `setGlobalErrorReporter`; the mark is process-wide and never changes the error. New entries `./node` (`installProcessErrorHandlers`: an uncaught exception is reported, flushed and exits 1, an unhandled rejection is reported), `./browser` (`installWindowErrorHandlers`) and `./native` (`installNativeErrorHandlers`: `ErrorUtils` and Hermes's rejection tracker), which `@stackra/app` boot installs. `Refusal.toEnvelope`, and so `problemOf`, now sends `details` through an allow-list and `redact`: secret-named, personal and `@Classified` fields read `"[redacted]"`, errors and class instances without `toJSON()` are dropped, dates and bigints become strings; `refusal.details` is unchanged. Sentry events carry the cause chain and a fingerprint from the code, and `SentryErrorReporterDriver.dropped` counts lost sends. See the 0.38 upgrade note, "Every error is reported once; refusal details are redacted on the wire".

@@ -1,7 +1,7 @@
 # AGENTS — @stackra/errors
 
 Refusals and the error envelope. Member at `packages/foundation/errors` (`tier:lib`), in the programming model v3.1
-shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./react`, `./testing`.
+shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./node`, `./browser`, `./native`, `./react`, `./testing`.
 
 ## Where code goes
 
@@ -12,12 +12,13 @@ shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./react`, `./testing`.
 | A function, a type, a constant, an enum | `src/core/{functions,types,constants,enums}/`             |
 | A port                                  | `src/contracts/ports/<name>.port.ts`                      |
 | React code                              | `src/react/<name>/`                                       |
+| A process or global error handler       | `src/{node,browser,native}/functions/`                    |
 | A test helper or matcher                | `src/testing/functions/`, `src/testing/<name>.matcher.ts` |
 | A test                                  | `__tests__/<name>.<kind>.test.ts(x)` beside it            |
 
 ## Entries and barrels
 
-- `src/{core,contracts,react,testing}/index.ts` are stand-in barrels until gen writes the entry barrels (STA-339); add
+- `src/{core,contracts,node,browser,native,react,testing}/index.ts` are stand-in barrels until gen writes the entry barrels (STA-339); add
   every new public file to its barrel and to that entry's `index.test.ts`.
 - `ErrorReporter` is exported from `./contracts` only, never from `.` (ADR 0294 decision 15). `./contracts` imports no
   other entry; `./react` and `./testing` import `.` and `./contracts`.
@@ -32,6 +33,11 @@ shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./react`, `./testing`.
 - `isRefusal` uses the `Symbol.for` brand, never `instanceof`, so refusals from another bundle count.
 - `RateLimitedError` carries the refusing bucket's `retryAfterMs`, `limit` and `remaining` (all optional, never the
   bucket key); `rateLimitHeaders` is the one place they become HTTP headers (ADR 0217, STA-1477).
+- Framework code reports through `reportOnce` only (ADR 0232 amendment of 2026-12-09): the mark lives in a
+  `Symbol.for` slot on `globalThis`, so every bundle shares it. `./node`, `./browser` and `./native` import `#core`
+  and `#contracts`, never each other; `./native` imports nothing from `react-native`.
+- `Refusal.toEnvelope` sends `details` through `envelopeDetails` (allow-list, `@Classified`, `redact`); never send
+  `refusal.details` to a client directly.
 - A reporter never throws and never awaits in `report`; it sends no request context, input or user (ADR 0184). The
   optional `ErrorReportContext` carries ids only (the envelope's `correlationId`, Sentry tag `correlation_id`).
 - An error message leaves for Sentry only through `@stackra/logger`'s `redact` (STA-1588). `@stackra/logger` depends

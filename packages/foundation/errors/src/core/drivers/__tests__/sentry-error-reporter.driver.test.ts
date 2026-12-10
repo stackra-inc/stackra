@@ -3,7 +3,9 @@
  * Purpose: unit tests of `SentryErrorReporterDriver`: it is the `ErrorReporter` port; with the DSN secret set it POSTs
  *          one envelope to the project's endpoint with the auth header, tagged with the context's correlation id when
  *          given, else with the ids of the telemetry context it reported in; with no secret, a malformed one or a zero
- *          sample it sends nothing; a failed send and a throwing fetch never reach the caller; `flush` waits for sends.
+ *          sample it sends nothing; a failed send and a throwing fetch never reach the caller; `flush` waits for sends;
+ *          a failed or refused send is counted in `dropped` and the first loss writes one line without the error
+ *          (STA-3953).
  * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The DSN is made up.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 6); ADR 0173; ADR 0147 (amendment of 2026-12-09: one
@@ -130,5 +132,45 @@ describe(SentryErrorReporterDriver, () => {
       throw new Error("sync throw");
     });
     expect(() => reporter(DSN).report(new Error("boom"))).not.toThrow();
+  });
+
+  it("counts a failed or refused send as dropped and says so once, without the error", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const statuses = [429, 500];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          const status = statuses.shift();
+          if (status === undefined) throw new Error("network down");
+          return new Response(null, { status });
+        }),
+      );
+      const driver = reporter(DSN);
+      expect(driver.dropped).toBe(0);
+      for (const message of ["one", "two", "three password=hunter2"])
+        driver.report(new Error(message));
+      await driver.flush();
+      expect(driver.dropped).toBe(3);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = JSON.parse(String(warn.mock.calls[0]?.[0])) as Record<string, unknown>;
+      expect(line).toEqual({
+        level: "warn",
+        event: "errors.sentry_report_dropped",
+        reason: "status 429",
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("hunter2");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("does not count a sampled-out report as dropped", () => {
+    const fetch = vi.fn(async () => new Response(null));
+    vi.stubGlobal("fetch", fetch);
+    const driver = reporter(DSN, 0);
+    driver.report(new Error("boom"));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(driver.dropped).toBe(0);
   });
 });
