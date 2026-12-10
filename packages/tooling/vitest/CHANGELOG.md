@@ -1,5 +1,13 @@
 # @stackra/vitest-config
 
+## 0.37.0
+
+### Patch Changes
+
+- 171baae: `startWorkerHarness` takes Secrets Store bindings (`secretsStoreSecrets`, binding name to `{ storeId, secretName,
+  value }`): Miniflare's local store holds a test's own value, written before the first request, and a binding with no
+  value reads as an unset secret (STA-3671).
+
 ## 0.36.1
 
 No changes in this release.

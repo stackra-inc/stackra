@@ -1,5 +1,59 @@
 # @stackra/infra-gcp
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [dac959f]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [daf2fba]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

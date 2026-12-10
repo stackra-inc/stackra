@@ -1,5 +1,24 @@
 # @stackra/errors
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [74087a7]
+- Updated dependencies [d855108]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/logger@0.37.0
+  - @stackra/testing@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

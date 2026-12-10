@@ -1,5 +1,51 @@
 # @stackra/webhooks
 
+## 0.37.0
+
+### Patch Changes
+
+- 8dd84ce: A signed inbound webhook whose body is not valid JSON is now refused with `WebhookPayloadInvalidError` (400, never retried) instead of a raw `SyntaxError` that answered 500 and made the provider retry forever. `WebhookReceiver` takes optional `Logger` and `Metrics` and, when they are bound, counts and logs failed signatures, unreadable bodies and unrouted event types (labelled by provider only, never with the body). The generated webhook route now calls `WebhookReceiver.assertRouted` when it is built, so an Integration with no registered webhook event stops the service at boot; the request path answers such an Integration 404 instead of throwing a `TypeError`.
+- 6d76449: `WebhookReceiver` reads the host's `Logger` and `Metrics` from an optional trailing `Container`, each only when bound, instead of taking them as constructor parameters (STA-4029). Wiring lists every constructor parameter as a required token, so an app or test that binds no `Metrics` failed to build the receiver, and `deliverWebhook` threw `UnresolvedPortError`.
+- Updated dependencies [b28861a]
+- Updated dependencies [92c2e48]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [fb4972d]
+- Updated dependencies [d9cf37e]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [ef7a475]
+- Updated dependencies [d27fa09]
+- Updated dependencies [256d144]
+- Updated dependencies [33a32a6]
+- Updated dependencies [f135059]
+- Updated dependencies [d80908e]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/integrations@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/iam@0.37.0
+  - @stackra/tenancy@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/queue@0.37.0
+  - @stackra/scheduler@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/money@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

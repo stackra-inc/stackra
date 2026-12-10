@@ -1,5 +1,155 @@
 # @stackra/tokens
 
+## 0.37.0
+
+### Minor Changes
+
+- 23f9404: The AI parts are generic now: Stackra names no product's assistant (STA-3880). Every `Tamo*` name is renamed to
+  `Assistant*` in the same release, with no deprecated alias, so update your imports when you bump. Stackra keeps one
+  neutral default (neutral words, a neutral mark, `--assistant-*` colours on the accent's hue), and a product gives its
+  assistant its own name, mark and words once with the new `AssistantIdentityProvider` (both `@stackra/ui` entries), or
+  with the same `mark` and `text` props on `AssistantProvider` (`@stackra/ai/react`).
+  
+  **Exports** (`@stackra/ui` contracts, `./react`, `./native`; `@stackra/ai` contracts and `./react`):
+  
+  | Before                         | Now                                 |
+  | ------------------------------ | ----------------------------------- |
+  | `MockTamoClientOptions`        | `MockAssistantClientOptions`        |
+  | `TamoActionItem`               | `AssistantActionItem`               |
+  | `TamoActionKind`               | `AssistantActionKind`               |
+  | `TamoAnswerPart`               | `AssistantAnswerPart`               |
+  | `TamoArtifactPart`             | `AssistantArtifactPart`             |
+  | `TamoAskBox`                   | `AssistantAskBox`                   |
+  | `TamoAskBoxContractProps`      | `AssistantAskBoxContractProps`      |
+  | `TamoAskBoxProps`              | `AssistantAskBoxProps`              |
+  | `TamoButton`                   | `AssistantButton`                   |
+  | `TamoButtonContractProps`      | `AssistantButtonContractProps`      |
+  | `TamoButtonProps`              | `AssistantButtonProps`              |
+  | `TamoChartCell`                | `AssistantChartCell`                |
+  | `TamoChartKind`                | `AssistantChartKind`                |
+  | `TamoChartPart`                | `AssistantChartPart`                |
+  | `TamoChartSeries`              | `AssistantChartSeries`              |
+  | `TamoClient`                   | `AssistantClient`                   |
+  | `TamoCollectionTools`          | `AssistantCollectionTools`          |
+  | `TamoCollectionToolsProps`     | `AssistantCollectionToolsProps`     |
+  | `TamoContext`                  | `AssistantContext`                  |
+  | `TamoDataPartType`             | `AssistantDataPartType`             |
+  | `TamoDraftReview`              | `AssistantDraftReview`              |
+  | `TamoDraftReviewContractProps` | `AssistantDraftReviewContractProps` |
+  | `TamoDraftReviewProps`         | `AssistantDraftReviewProps`         |
+  | `TamoFieldHint`                | `AssistantFieldHint`                |
+  | `TamoFormPart`                 | `AssistantFormPart`                 |
+  | `TamoGhostText`                | `AssistantGhostText`                |
+  | `TamoGhostTextContractProps`   | `AssistantGhostTextContractProps`   |
+  | `TamoGhostTextProps`           | `AssistantGhostTextProps`           |
+  | `TamoKpiMetric`                | `AssistantKpiMetric`                |
+  | `TamoKpiPart`                  | `AssistantKpiPart`                  |
+  | `TamoLauncher`                 | `AssistantLauncher`                 |
+  | `TamoLauncherContractProps`    | `AssistantLauncherContractProps`    |
+  | `TamoLauncherProps`            | `AssistantLauncherProps`            |
+  | `TamoMark`                     | `AssistantMark`                     |
+  | `TamoMarkContractProps`        | `AssistantMarkContractProps`        |
+  | `TamoMarkProps`                | `AssistantMarkProps`                |
+  | `TamoMarker`                   | `AssistantMarker`                   |
+  | `TamoMarkerContractProps`      | `AssistantMarkerContractProps`      |
+  | `TamoMarkerProps`              | `AssistantMarkerProps`              |
+  | `TamoMenu`                     | `AssistantMenu`                     |
+  | `TamoMenuContractProps`        | `AssistantMenuContractProps`        |
+  | `TamoMenuProps`                | `AssistantMenuProps`                |
+  | `TamoMetricFormat`             | `AssistantMetricFormat`             |
+  | `TamoPanel`                    | `AssistantPanel`                    |
+  | `TamoPanelContractProps`       | `AssistantPanelContractProps`       |
+  | `TamoPanelProps`               | `AssistantPanelProps`               |
+  | `TamoPartData`                 | `AssistantPartData`                 |
+  | `TamoPartKind`                 | `AssistantPartKind`                 |
+  | `TamoProvider`                 | `AssistantProvider`                 |
+  | `TamoProviderProps`            | `AssistantProviderProps`            |
+  | `TamoQuestionChoice`           | `AssistantQuestionChoice`           |
+  | `TamoQuestionPart`             | `AssistantQuestionPart`             |
+  | `TamoReportPart`               | `AssistantReportPart`               |
+  | `TamoReportSection`            | `AssistantReportSection`            |
+  | `TamoReviewContext`            | `AssistantReviewContext`            |
+  | `TamoRunContext`               | `AssistantRunContext`               |
+  | `TamoScope`                    | `AssistantScope`                    |
+  | `TamoSetting`                  | `AssistantSetting`                  |
+  | `TamoSettings`                 | `AssistantSettings`                 |
+  | `TamoSlot`                     | `AssistantSlot`                     |
+  | `TamoStatus`                   | `AssistantStatus`                   |
+  | `TamoStatusContractProps`      | `AssistantStatusContractProps`      |
+  | `TamoStatusLine`               | `AssistantStatusLine`               |
+  | `TamoStatusLineProps`          | `AssistantStatusLineProps`          |
+  | `TamoSuggestionsPart`          | `AssistantSuggestionsPart`          |
+  | `TamoTableCell`                | `AssistantTableCell`                |
+  | `TamoTableColumn`              | `AssistantTableColumn`              |
+  | `TamoTablePart`                | `AssistantTablePart`                |
+  | `TamoTasks`                    | `AssistantTasks`                    |
+  | `TamoWidgetRefPart`            | `AssistantWidgetRefPart`            |
+  | `createMockTamoClient`         | `createMockAssistantClient`         |
+  | `resolveTamoEnabled`           | `resolveAssistantEnabled`           |
+  | `useTamo`                      | `useAssistant`                      |
+  | `useTamoSlot`                  | `useAssistantSlot`                  |
+  | `useTamoTask`                  | `useAssistantTask`                  |
+  
+  New: `AssistantIdentityProvider` and `AssistantIdentityProviderProps` (both entries), and the contracts
+  `AssistantIdentity`, `AssistantIdentityProviderContractProps`, `AssistantText`, `AssistantMarkSlot` and
+  `AssistantMarkState`. `AssistantProviderProps` takes `mark` and `text`. `AssistantMark` takes its own `mark`, which wins.
+  
+  **Parts and slots** (folders, `data-slot` values, showcase slugs and playground routes, web and native):
+  `tamo-ask-box` → `assistant-ask-box`, `tamo-panel` → `assistant-panel`, `tamo-launcher` → `assistant-launcher`, `tamo-ghost-text` → `assistant-ghost-text`, `tamo-draft-review` → `assistant-draft-review`, `tamo-field-assist` → `assistant-field-assist`, `tamo-status-line` → `assistant-status-line`, `tamo-menu` → `assistant-menu`, `tamo-marker` → `assistant-marker`, `tamo-button` → `assistant-button`, `tamo-collection-tools` → `assistant-collection-tools`, `tamo-mark` → `assistant-mark`. The showcase entries `free/tamo-*` are `free/assistant-*`.
+  
+  **Chat data parts** (`@stackra/ai`, on the wire): `data-tamo-<kind>` → `data-assistant-<kind>` for every kind (`table`,
+  `chart`, `kpi`, `form`, `question`, `suggestions`, `report`, `answer`, `artifact`, `widget_ref`). A host's AI service
+  sends the new names from this release on.
+  
+  **Words** (`ui` catalogue, seven locales): the `tamo` group is `assistant` (`ui::tamo.*` → `ui::assistant.*`), and
+  `ui::shortcuts.ask_tamo` is `ui::shortcuts.ask_assistant`. The words are neutral ("Ask AI", "AI draft", "Working…");
+  a product's own words come through `AssistantIdentityProvider`'s `text`.
+  
+  **Tokens** (`@stackra/tokens`, both themes, web and native): `tamo-glow-start` → `assistant-glow-start`,
+  `tamo-glow-mid` → `assistant-glow-mid`, `tamo-glow-end` → `assistant-glow-end`, `tamo-shimmer` → `assistant-shimmer`,
+  `tamo-mark` → `assistant-mark`, `tamo-mark-eyes` → `assistant-mark-glyph`, `tamo-name` → `assistant-name` (so
+  `--tamo-*` → `--assistant-*`, `--color-tamo-*` → `--color-assistant-*`, and the motion step `--duration-tamo-shimmer` /
+  `--ease-tamo-shimmer` → `--duration-assistant-shimmer` / `--ease-assistant-shimmer`). Their values move to the
+  accent's hue (252) at the same lightness, so contrast holds; a product's theme layer sets its own.
+  
+  **Mark.** `AssistantMark` draws a neutral rounded tile with a four-point spark: it pulses while working (still under
+  reduced motion) and flattens to a bar on error. The previous character tile moved to the product that owns it.
+  
+  The other packages only change comments and test fixtures that named the product.
+- 1590f47: The surface ladder and the feedback family are theme defaults (STA-3748). Every theme's web and native stylesheet now
+  writes the ladder (`--ground`, `--surface-edge`, `--surface-hairline`, `--surface-row-hover`, `--surface-row-selected`,
+  `--surface-row-pressed`) and the feedback family (`--feedback-<status>`, `-text`, `-fill` and `-edge` for neutral,
+  success, warning, danger, ai and loading) in each scheme, registered as Tailwind and Uniwind colours (`bg-ground`,
+  `border-surface-edge`, `text-feedback-success`). The defaults (`SURFACE_LADDER`, `FEEDBACK_FAMILY`) alias colours the
+  theme already paints, so no existing colour changes: the stackra stylesheets, with the new lines taken out, still hash to
+  the release they are pinned to. A theme overrides either set with the new optional `surfaces` and `feedback` fields
+  (`ThemeSurfaces`, `ThemeFeedback`, `ThemeColourRef`, `FeedbackStatus`), which `defineTheme` checks. New
+  `checkSurfaceContrast(theme)` holds text at 4.5:1 and marks and the focus ring at 3:1 on the ground, the surfaces, the row tints
+  and each status's fill, light and dark; `surfaceFigures` and `stackedRatio` measure the decorative edges, which the tests
+  pin. `@stackra/ui`: Alert, `toast`, Chip, Badge and StatusBadge take the feedback family's `ai` and `loading` tones
+  (`FeedbackTone`; the shared `Tone` is unchanged), drawn neutral with their own icon (the AI icon, the spinner or
+  hourglass) and word in all seven languages, announced politely; `toast.ai` and `toast.loading` (which stays until it is
+  closed) are new shortcuts; StatusBadge's new `indicator: "icon"` draws the tone's icon in the dot's place.
+- 7974a56: The stackra theme's regular and bold faces now ship as TTF too, under `@stackra/tokens/fonts/raster/` (`Geist-Regular.ttf`, `Geist-Bold.ttf`, `IBMPlexSansArabic-Regular.ttf`, `IBMPlexSansArabic-Bold.ttf`, SIL OFL), for renderers that read no WOFF2: the share cards a docs site renders at build time, PDFs and canvases (STA-3788). Browsers keep loading the WOFF2 files through `fonts.css`.
+
+### Patch Changes
+
+- 6b6ea1e: A checked Checkbox gets its fill wherever a mixed one does (STA-3768). HeroUI paints a mixed checkbox on the control
+  itself, but a checked one only through `.checkbox__control::before`, which one compiled rule raises:
+  `:is(.checkbox[aria-checked=true] .checkbox__control, .checkbox[data-selected=true] .checkbox__control):before`. Where
+  a stylesheet step lost that rule, a checked box drew empty while a mixed one was filled. The `stackra` and `strata`
+  themes' `web.css` now write the checked fill, and an invalid checked box's `danger` fill after it, in plain selectors
+  in `@layer components`. They repeat HeroUI's selectors at the same weight, so nothing changes where HeroUI's own rule
+  already applies.
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [e8c0bf2]
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

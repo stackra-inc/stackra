@@ -1,5 +1,157 @@
 # @stackra/actions
 
+## 0.37.0
+
+### Patch Changes
+
+- b28861a: `Action({ rateLimit })` takes a window as well as a per-minute rate (STA-3604):
+  `rateLimit: { max: 5, windowSeconds: 3600, by: "principal" }` allows five calls an hour for each caller. `max` is how
+  many calls the window holds, `windowSeconds` its length, and `by` is `"principal"` (the default) or `"tenant"`. The
+  per-minute shorthand `{ perMinute: n }` is unchanged and is the same bucket as `{ max: n, windowSeconds: 60 }`. The
+  store gets the window as the bucket's refill rate, so a refused call's `retryAfterMs` is right for long windows
+  (twelve minutes for an empty five-an-hour bucket, not a minute). `Action()` throws for a limit that mixes the two forms
+  or is not whole numbers from 1. `stackra gen` refuses it with the new code `rate_limit_invalid`, listed in the
+  error-code reference.
+- 23f9404: The AI parts are generic now: Stackra names no product's assistant (STA-3880). Every `Tamo*` name is renamed to
+  `Assistant*` in the same release, with no deprecated alias, so update your imports when you bump. Stackra keeps one
+  neutral default (neutral words, a neutral mark, `--assistant-*` colours on the accent's hue), and a product gives its
+  assistant its own name, mark and words once with the new `AssistantIdentityProvider` (both `@stackra/ui` entries), or
+  with the same `mark` and `text` props on `AssistantProvider` (`@stackra/ai/react`).
+  
+  **Exports** (`@stackra/ui` contracts, `./react`, `./native`; `@stackra/ai` contracts and `./react`):
+  
+  | Before                         | Now                                 |
+  | ------------------------------ | ----------------------------------- |
+  | `MockTamoClientOptions`        | `MockAssistantClientOptions`        |
+  | `TamoActionItem`               | `AssistantActionItem`               |
+  | `TamoActionKind`               | `AssistantActionKind`               |
+  | `TamoAnswerPart`               | `AssistantAnswerPart`               |
+  | `TamoArtifactPart`             | `AssistantArtifactPart`             |
+  | `TamoAskBox`                   | `AssistantAskBox`                   |
+  | `TamoAskBoxContractProps`      | `AssistantAskBoxContractProps`      |
+  | `TamoAskBoxProps`              | `AssistantAskBoxProps`              |
+  | `TamoButton`                   | `AssistantButton`                   |
+  | `TamoButtonContractProps`      | `AssistantButtonContractProps`      |
+  | `TamoButtonProps`              | `AssistantButtonProps`              |
+  | `TamoChartCell`                | `AssistantChartCell`                |
+  | `TamoChartKind`                | `AssistantChartKind`                |
+  | `TamoChartPart`                | `AssistantChartPart`                |
+  | `TamoChartSeries`              | `AssistantChartSeries`              |
+  | `TamoClient`                   | `AssistantClient`                   |
+  | `TamoCollectionTools`          | `AssistantCollectionTools`          |
+  | `TamoCollectionToolsProps`     | `AssistantCollectionToolsProps`     |
+  | `TamoContext`                  | `AssistantContext`                  |
+  | `TamoDataPartType`             | `AssistantDataPartType`             |
+  | `TamoDraftReview`              | `AssistantDraftReview`              |
+  | `TamoDraftReviewContractProps` | `AssistantDraftReviewContractProps` |
+  | `TamoDraftReviewProps`         | `AssistantDraftReviewProps`         |
+  | `TamoFieldHint`                | `AssistantFieldHint`                |
+  | `TamoFormPart`                 | `AssistantFormPart`                 |
+  | `TamoGhostText`                | `AssistantGhostText`                |
+  | `TamoGhostTextContractProps`   | `AssistantGhostTextContractProps`   |
+  | `TamoGhostTextProps`           | `AssistantGhostTextProps`           |
+  | `TamoKpiMetric`                | `AssistantKpiMetric`                |
+  | `TamoKpiPart`                  | `AssistantKpiPart`                  |
+  | `TamoLauncher`                 | `AssistantLauncher`                 |
+  | `TamoLauncherContractProps`    | `AssistantLauncherContractProps`    |
+  | `TamoLauncherProps`            | `AssistantLauncherProps`            |
+  | `TamoMark`                     | `AssistantMark`                     |
+  | `TamoMarkContractProps`        | `AssistantMarkContractProps`        |
+  | `TamoMarkProps`                | `AssistantMarkProps`                |
+  | `TamoMarker`                   | `AssistantMarker`                   |
+  | `TamoMarkerContractProps`      | `AssistantMarkerContractProps`      |
+  | `TamoMarkerProps`              | `AssistantMarkerProps`              |
+  | `TamoMenu`                     | `AssistantMenu`                     |
+  | `TamoMenuContractProps`        | `AssistantMenuContractProps`        |
+  | `TamoMenuProps`                | `AssistantMenuProps`                |
+  | `TamoMetricFormat`             | `AssistantMetricFormat`             |
+  | `TamoPanel`                    | `AssistantPanel`                    |
+  | `TamoPanelContractProps`       | `AssistantPanelContractProps`       |
+  | `TamoPanelProps`               | `AssistantPanelProps`               |
+  | `TamoPartData`                 | `AssistantPartData`                 |
+  | `TamoPartKind`                 | `AssistantPartKind`                 |
+  | `TamoProvider`                 | `AssistantProvider`                 |
+  | `TamoProviderProps`            | `AssistantProviderProps`            |
+  | `TamoQuestionChoice`           | `AssistantQuestionChoice`           |
+  | `TamoQuestionPart`             | `AssistantQuestionPart`             |
+  | `TamoReportPart`               | `AssistantReportPart`               |
+  | `TamoReportSection`            | `AssistantReportSection`            |
+  | `TamoReviewContext`            | `AssistantReviewContext`            |
+  | `TamoRunContext`               | `AssistantRunContext`               |
+  | `TamoScope`                    | `AssistantScope`                    |
+  | `TamoSetting`                  | `AssistantSetting`                  |
+  | `TamoSettings`                 | `AssistantSettings`                 |
+  | `TamoSlot`                     | `AssistantSlot`                     |
+  | `TamoStatus`                   | `AssistantStatus`                   |
+  | `TamoStatusContractProps`      | `AssistantStatusContractProps`      |
+  | `TamoStatusLine`               | `AssistantStatusLine`               |
+  | `TamoStatusLineProps`          | `AssistantStatusLineProps`          |
+  | `TamoSuggestionsPart`          | `AssistantSuggestionsPart`          |
+  | `TamoTableCell`                | `AssistantTableCell`                |
+  | `TamoTableColumn`              | `AssistantTableColumn`              |
+  | `TamoTablePart`                | `AssistantTablePart`                |
+  | `TamoTasks`                    | `AssistantTasks`                    |
+  | `TamoWidgetRefPart`            | `AssistantWidgetRefPart`            |
+  | `createMockTamoClient`         | `createMockAssistantClient`         |
+  | `resolveTamoEnabled`           | `resolveAssistantEnabled`           |
+  | `useTamo`                      | `useAssistant`                      |
+  | `useTamoSlot`                  | `useAssistantSlot`                  |
+  | `useTamoTask`                  | `useAssistantTask`                  |
+  
+  New: `AssistantIdentityProvider` and `AssistantIdentityProviderProps` (both entries), and the contracts
+  `AssistantIdentity`, `AssistantIdentityProviderContractProps`, `AssistantText`, `AssistantMarkSlot` and
+  `AssistantMarkState`. `AssistantProviderProps` takes `mark` and `text`. `AssistantMark` takes its own `mark`, which wins.
+  
+  **Parts and slots** (folders, `data-slot` values, showcase slugs and playground routes, web and native):
+  `tamo-ask-box` → `assistant-ask-box`, `tamo-panel` → `assistant-panel`, `tamo-launcher` → `assistant-launcher`, `tamo-ghost-text` → `assistant-ghost-text`, `tamo-draft-review` → `assistant-draft-review`, `tamo-field-assist` → `assistant-field-assist`, `tamo-status-line` → `assistant-status-line`, `tamo-menu` → `assistant-menu`, `tamo-marker` → `assistant-marker`, `tamo-button` → `assistant-button`, `tamo-collection-tools` → `assistant-collection-tools`, `tamo-mark` → `assistant-mark`. The showcase entries `free/tamo-*` are `free/assistant-*`.
+  
+  **Chat data parts** (`@stackra/ai`, on the wire): `data-tamo-<kind>` → `data-assistant-<kind>` for every kind (`table`,
+  `chart`, `kpi`, `form`, `question`, `suggestions`, `report`, `answer`, `artifact`, `widget_ref`). A host's AI service
+  sends the new names from this release on.
+  
+  **Words** (`ui` catalogue, seven locales): the `tamo` group is `assistant` (`ui::tamo.*` → `ui::assistant.*`), and
+  `ui::shortcuts.ask_tamo` is `ui::shortcuts.ask_assistant`. The words are neutral ("Ask AI", "AI draft", "Working…");
+  a product's own words come through `AssistantIdentityProvider`'s `text`.
+  
+  **Tokens** (`@stackra/tokens`, both themes, web and native): `tamo-glow-start` → `assistant-glow-start`,
+  `tamo-glow-mid` → `assistant-glow-mid`, `tamo-glow-end` → `assistant-glow-end`, `tamo-shimmer` → `assistant-shimmer`,
+  `tamo-mark` → `assistant-mark`, `tamo-mark-eyes` → `assistant-mark-glyph`, `tamo-name` → `assistant-name` (so
+  `--tamo-*` → `--assistant-*`, `--color-tamo-*` → `--color-assistant-*`, and the motion step `--duration-tamo-shimmer` /
+  `--ease-tamo-shimmer` → `--duration-assistant-shimmer` / `--ease-assistant-shimmer`). Their values move to the
+  accent's hue (252) at the same lightness, so contrast holds; a product's theme layer sets its own.
+  
+  **Mark.** `AssistantMark` draws a neutral rounded tile with a four-point spark: it pulses while working (still under
+  reduced motion) and flattens to a bar on error. The previous character tile moved to the product that owns it.
+  
+  The other packages only change comments and test fixtures that named the product.
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/testing@0.37.0
+  - @stackra/cache@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

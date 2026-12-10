@@ -1,6 +1,6 @@
 {
   "name": "@stackra/stackra-mobile",
-  "version": "0.35.0",
+  "version": "0.37.0",
   "private": false,
   "description": "The Stackra mobile shell line stackra/mobile@0: an Expo and HeroUI Native app any Stackra app's mobile entry builds from, with its product packages registered into it and no Figentra licence needed",
   "keywords": [

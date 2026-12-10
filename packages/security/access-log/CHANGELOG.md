@@ -1,5 +1,53 @@
 # @stackra/access-log
 
+## 0.37.0
+
+### Patch Changes
+
+- 32dcb6a: The `https` driver of `AuditExportSink` (`HttpsAuditExportSinkDriver`) now declares `runtimes: ["node", "worker"]`, in its class and in the manifest. It calls only the global `fetch`, so a service sent to `cloudflare-workers` keeps it in the Workers wiring, and `stackra create --target workers` no longer stops at gen with `worker_driver_not_loadable access_log.AuditExportSink` (STA-3678).
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [ef71f40]
+- Updated dependencies [999fbe2]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [fb4972d]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [ef7a475]
+- Updated dependencies [d27fa09]
+- Updated dependencies [33a32a6]
+- Updated dependencies [f135059]
+- Updated dependencies [d80908e]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/iam@0.37.0
+  - @stackra/tenancy@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/console@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/outbox@0.37.0
+  - @stackra/testing@0.37.0
+  - @stackra/queue@0.37.0
+  - @stackra/scheduler@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

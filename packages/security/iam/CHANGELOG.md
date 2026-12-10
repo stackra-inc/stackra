@@ -1,5 +1,98 @@
 # @stackra/iam
 
+## 0.37.0
+
+### Minor Changes
+
+- fb4972d: A store for `RoleGrants` (ADR 0541). `PostgresRoleGrantsDriver` (`./node`) keeps each role a principal holds at a scope
+  node in `iam.role_grants`, in the running call's tenant. Row security hides every other tenant's grants, and a session
+  granted at a branch sees only the grants at or below it. A platform call keeps operator grants, which no tenant sees.
+  `MemoryRoleGrantsDriver` is the dev and test store. Both answer the port's `grant` and also `held`, `list` and
+  `revoke`. The new `IamStoresConfig` (`iam.iam_stores`) picks the driver, and boot fails when a deployed environment
+  (`preview`, `staging`, `production`) keeps it in memory. `RoleGrants` is now keyed `iam.RoleGrants`, and
+  `./contracts` adds the `HeldGrant` type.
+  
+  Upgrade: run the new `iam` migration, then set `config.iam.iam_stores.grants` to `postgres` in runway for every
+  deployed environment.
+
+### Patch Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [d855108]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/ui@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/testing@0.37.0
+  - @stackra/rules@0.37.0
+  - @stackra/scope@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,155 @@
 # @stackra/tenancy
 
+## 0.37.0
+
+### Minor Changes
+
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+- 33a32a6: Postgres drivers for `TenantDirectory`, `TenantMembers`, `TenantProfile`, `TenantTokens`, `TenantPlacement` and
+  `TenantShares` (ADR 0541, accepted). `TenantDirectory` keeps tenants in `tenancy.tenants` and adds each tenant's scope
+  node. `TenantMembers` keeps members and invitations in `tenancy.memberships` and `tenancy.invitations`, on the server.
+  `TenantProfile` keeps each tenant's profile in `tenancy.profiles`. `TenantTokens` keeps token hashes in
+  `tenancy.issued_tokens`; an anonymous call resolves one through the system function `tenancy.find_tenant_token`.
+  `TenantPlacement` keeps each tenant's region and cell in `tenancy.placed_tenants` (`PlacedTenantService.place` at
+  sign-up). `TenantShares` keeps one copy of each share per party in `tenancy.share_parties`, and a party makes only its own moves
+  in the other's copy: only the receiver accepts or declines, and a party revokes in its own name only.
+  
+  The new `TenantStoresConfig` (`tenancy.tenant_stores`) picks each driver, and boot fails when a deployed environment
+  (`preview`, `staging`, `production`) keeps any of the six stores in memory. `TenantMembersConfig`
+  (`tenancy.tenant_members`) holds the owner role, the outside-member roles and the invitation lifetime. A `TenantDraft`
+  may name its `parent` node.
+  
+  Upgrade: run the six new migrations, grant the app's database role `EXECUTE` on `tenancy.find_tenant_token`, place
+  every existing tenant (`PlacedTenantService.place`) and establish its profile (`ProfileService.establish`), then set
+  `config.tenancy.tenant_stores.directory`, `.members`, `.profile`, `.tokens`, `.placement` and `.shares` to `postgres`
+  in runway for every deployed environment.
+- f135059: A `secret` driver of `KeyProvider` (`SecretKeyProviderDriver`, STA-3671, ADR 0188 amendment of 2026-12-08): a root key
+  read by name from the bound `SecretStore` (`STACKRA_TENANT_ROOT_KEYS`, renamed by `TenantKeysConfig.rootKeysSecret`;
+  on Cloudflare Workers it lives in the Secrets Store) wraps each tenant's data keys with Web Crypto (AES-256-GCM key
+  wrapping, the tenant, key id and root version bound as additional data). It runs on the engine and on Workers
+  (`runtimes: ["node", "worker"]`) and keeps nothing an isolate needs beyond a cache, so data one isolate sealed another
+  opens. The root key is versioned (`r2:…,r1:…`, the highest current): `rewrap()` re-wraps a tenant's keys under the
+  current version, appended to the new append-only `tenancy.tenant_data_key_wraps` table (migration `0003`), and
+  `pending()` counts the keys the old version is still needed for. An unset or malformed root key fails the first
+  resolve, naming the secret only.
+  `TenantDataKeyStore` gains `wrapsOf` and `addWrap` with defaults, so an existing store driver keeps working; the
+  `postgres` store runs on Workers too. `importTenantRootKeys`, `wrapTenantDataKey` and `unwrapTenantDataKey` are
+  exported from `./node` for tools, and `wrappedByOf` from `.`.
+- d80908e: A suspended or closed tenant is now refused in the tenancy step, the first step of every call (STA-3545). The new
+  `TenantStanding` port answers where a tenant stands (`active`, `suspended`, `closed`); `MemoryTenantStandingDriver`
+  knows every tenant it was not told about as active. What each standing blocks is configuration, `TenantStandingConfig`
+  (`tenancy.tenant_standing`): by default a suspended tenant's actions are refused `tenant_suspended` while its reads and
+  exports still run, every call of a closed tenant is refused `tenant_closed`, and the platform area is left alone so an
+  operator can still act. `RegionGuardDriver` checks the standing before the region and now takes the standing port and
+  its config as constructor arguments. The new `TenantStandingCheckDriver` is the standing check alone. Gen binds the
+  `TenancyCheck` where tenancy isolates a service's calls and a real source is bound: the region guard over a placement
+  map other than the memory one, else the standing check over a `TenantStanding` driver other than the memory one. A
+  service with only the memory drivers binds no tenancy step, as before.
+
+### Patch Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [ef71f40]
+- Updated dependencies [999fbe2]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/ui@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/console@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/scheduler@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/scope@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,334 @@
 # @stackra/app
 
+## 0.37.0
+
+### Minor Changes
+
+- 32bd94a: The runtime now emits the series the service-level objectives read (STA-2854, ADR 0184 decisions 1 and 3). `Metrics.histogram` takes optional `HistogramOptions` (a unit and explicit bucket bounds), and `@stackra/contracts` exports `HTTP_SERVER_DURATION` (`http.server.request.duration`, seconds, the semantic-convention bounds). `OtlpMetricsDriver` buckets a histogram by the bounds its first recording advises and writes the advised `unit`, so Prometheus names it `http_server_request_duration_seconds`; unusable bounds fall back to the default. `serveGuardedCall` (`@stackra/app/server`) records every answered call in that histogram with `http.request.method`, `http.route` and `http.response.status_code` (429 for a rate-limited call, 500 for one that throws) when given `metrics`, and the generated HTTP adapter hands it the bound `Metrics`. `prometheusSloRules` adds a `SloIndicatorMissing` warning per objective (the series absent for 15 minutes) and `PrometheusAlertingRule` an optional `for`; burn rates are never scaled below 1, so a short window no longer opens a ticket for a service inside its budget. The integration fixtures run the pinned collector and Prometheus as binaries when `STACKRA_OTELCOL_BIN` and `STACKRA_PROMETHEUS_DIR` name them, and an end-to-end test proves served calls reach the rules through a real collector and Prometheus.
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+- 59bd64d: Compose on one host is the first self-hosted target (loop 1 step 10, STA-3273).
+  
+  `stackra runway compose build|render|secrets|smoke|up|down` builds the app image and runs one environment of it on a
+  Docker host. Each environment has its own folder, `.stackra/deploy/compose/<env>/`, and its own Compose project.
+  
+  - `build` makes the image from the build folder, `.stackra/build/app/`:
+    - It runs a frozen `pnpm install` of the locked production packages, in a run with no Docker socket and as the
+      invoking user. The package store stays in the container, never in the image.
+    - It builds the engine image from a read-only copy and pushes it to a throwaway loopback registry, so no container
+      holds the Docker socket. The engine is pinned by SHA-256, and its telemetry is off.
+    - It builds the app image in several stages. The image runs as a non-root user and has a health check on
+      `/healthz`.
+  - `render` writes `compose.yaml`, with every image pinned, and `roles.sql`. An `--image` given here or to `up` stays
+    pinned until the next build.
+  - `secrets` writes `secrets.env` with mode 0600, from the operator's environment. It refuses a name Runway or the
+    runtime uses itself.
+  - `smoke` boots the image with no network. Without its variables the image must refuse to start; with throwaway
+    placeholders it must answer `/healthz`.
+  - `up` smokes the image, then starts the services in order:
+    1. Postgres;
+    2. a one-off that makes the least-privilege app and migration roles, with the passwords passed only through psql's
+       environment;
+    3. the event queue;
+    4. a one-off migration, run as the migration role;
+    5. `infra.app.replicas` app containers, published on 127.0.0.1, read-only and non-root.
+  
+    It refuses a Postgres major change on existing data, and records each run so an earlier image can be run again.
+  
+  - `down` stops one environment's project only, and removes only its volumes and images.
+  - `render` refuses an app whose crons never start the in-process scheduler.
+  
+  The pure planners are exported from `@stackra/runway`: `composeDeployOf`, `databaseRolesSqlOf`, `runtimeConfigOf`,
+  `secretsFileOf`, `composeSecretNamesOf` and the two Dockerfile writers.
+  
+  `@stackra/scheduler` exports `startInProcessScheduler`, the cron timer of an always-on self-hosted target. It starts
+  only under `STACKRA_SCHEDULER=in-process`. Each minute it ticks `SchedulerService`, whose lock and fire records let
+  one replica through. `TickOptions.crons` now also takes a list of keys, and gen's `cron.ts` starts the timer with the
+  member's own keys, so two members in one image never push each other's crons. It is proven on Postgres by an
+  integration test that uses the Postgres queue store, not yet on Compose with a gen-built app.
+  
+  `@stackra/queue` exports `startInProcessQueueWorker`: under `STACKRA_QUEUE_WORKER=in-process`, which the Compose file
+  sets when the group has a database, it works each queue in every replica, so stored jobs run on a host with no worker
+  deployment. Gen's `queues.ts` starts it. The node entries of `@stackra/queue` and `@stackra/locking` now export their
+  migrations (`CreateJobsMigration`, `AddJobFairnessMigration`, `ContractQueueTenancyMigration`,
+  `CreateLockTokensMigration`).
+  
+  `@stackra/gen/node` exports the experimental `experimentalExportBuildFolder`, which writes the build folder:
+  
+  - the runtime folder's engine app, without links;
+  - a lockfile subset of the workspace's, covering every transitive production package, checked against every member's
+    `package.json`, with the workspace's overrides and patches;
+  - the build facts (`stackra-build.json`);
+  - a migrator that keeps `stackra db migrate`'s `schema_migrations` bookkeeping and applies the packages' migrations
+    with the app's own, each under its timeout header;
+  - the local tarball packages of an app made from packed tarballs, with the lockfile pointing at the copies.
+  
+  A run of a real two-service app on Compose fixed the rest of the path: gen binds the outbox's ports, `SchedulerService`
+  and its stores; a consumed event mirror may share its producer's wire name in one process; each member keeps its own
+  broker topic under a shared name; the roles SQL makes the packages' system-access role for the migration role; and the
+  migrator gives the app role the migration role's rights. `SchedulerService` takes its tick lock from
+  `@stackra/locking`, so a service that declares `@stackra/scheduler` now declares `@stackra/locking` too: `stackra gen`
+  names it when it is missing (`generated_dependency_missing`), and `stackra new` adds it to a tenancy service.
+  
+  Each service member now runs in its own process: `compose build` builds one image per member (the engine's
+  `--services` selection), and the Compose file runs each as `app-<member>` with `STACKRA_HOSTED_SERVICES` (only that
+  member boots: `@stackra/app` exports `isHostedService`, and `createApp` answers a placeholder for an unhosted member)
+  and `STACKRA_QUEUE_NAMESPACE` (`@stackra/queue`'s Postgres driver keeps each member's queue names apart). The CronJob
+  name helpers moved to `@stackra/support`, so `@stackra/scheduler` no longer brings gen into an image, and the build
+  folder's lockfile leaves out unreached optional peers that are test or build tools (vitest, vite, type packages),
+  keeps every other one (a lazily imported runtime driver), reports what it left out, and refuses when the runtime code
+  imports one it would leave out.
+  
+  Members are named by member key everywhere Runway sets something per member; the engine service name (which a member
+  may adopt) only selects its build and keys service discovery. The hosted list fails closed: gen writes the member keys
+  each image bundles into its server entry (`createApp`'s `bundle`), each image bakes in its member, and `@stackra/app`'s
+  `checkHostedServices` refuses to start on a name the image does not bundle, or on an unset list on a self-hosted image
+  of several members. An app of several members always runs one image per member: `--image <member>=<image>,…`,
+  `pin.json` and `deploys.jsonl` keep every member's image, and `up --rollback previous|<at>` brings all of them back
+  together. The engine image is pulled by the digest its push left. `up` refuses Postgres below 16.
+  
+  The migration role no longer has `CREATEROLE` or `ADMIN` on the system-access role: the roles one-off makes that role
+  (`NOLOGIN`, no password) and grants it with `SET` only, refuses any other holder, and gen's engine copy of each package
+  migration needs nothing more. An integration test runs the roles file and the migrator on Postgres and checks every
+  right. The migrator refuses an unrun file at or below the applied version and moves bare queued jobs into their
+  member's namespace. `@stackra/queue` adds `queue.0004_add_namespaced_reservation`: a reservation or dead-letter claim
+  with no queue named keeps to its namespace. `@stackra/scheduler`'s tick lock is per member
+  (`STACKRA_SCHEDULER_NAMESPACE`). The in-process queue worker pauses when its work returns with no error.
+  
+  The export refuses two services that declare one route (members built together share a host app), finds a
+  subscription's topic through its own file and import, and follows npm aliases. Gen no longer puts model factories in
+  the server wiring, which kept a production image from starting.
+  
+  The runtime folder's `tsconfig.json` now maps the engine's `~encore/*` folder, so an image whose service reads its
+  auth data can start.
+- 7996edf: A whole Stackra app can now ship as one Cloudflare Worker into a Workers for Platforms dispatch namespace (ADR 0542
+  amendment of 2026-12-08). `@stackra/app/worker` adds `createWorkerBundle`, the app router that serves every service's
+  generated Workers entry from one script: mounts by path prefix, queues by consumer, crons by expression, and calls to
+  `https://<service>.stackra.internal` answered in process with no network hop. Runway adds the `cloudflare-wfp`
+  destination: it merges the services' facts (`mergeWorkerBuildFacts`), writes the bundle entry, bundles it with
+  wrangler and uploads it through the Workers for Platforms API as a user Worker named and tagged by app and tenant
+  (`targets.cloudflare-wfp` names the namespace, ids, bindings, the outbound hook to the platform's gateway and the tick
+  route the crons run from). A deploy or a removal refuses a live script whose tags name another app, environment or
+  tenant (`wfpOwnerIssuesOf`), so a script name collision never replaces another tenant's Worker. A deploy whose bundle
+  hash is live uploads nothing; a dry run checks and builds but uploads
+  nothing. The `WorkersForPlatforms` port has a Cloudflare API driver and a memory driver for tests. Gen writes the
+  Workers target for an environment that sends its services to `cloudflare-wfp`. The CLI adds
+  `stackra runway wfp:bundle` (build the bundle with no account) and `stackra runway wfp:remove` (remove the app's user
+  Worker, `--dry-run` to print only).
+
+### Patch Changes
+
+- 71615e0: The Worker `createApp` of `@stackra/app/worker` now loads React Router (an optional peer) at the first request instead of at module load, and makes its request handler once per isolate. Every Workers service's generated entry imports `createWorkerService` from the same subpath and declares no React Router, so wrangler's bundler refused it: `stackra dev` and the Workers bundle of a new `stackra create --target workers` app stopped at `Could not resolve "react-router"` (STA-3765). A web app that calls `createApp` has React Router installed and bundles it as before.
+- 23f9404: The AI parts are generic now: Stackra names no product's assistant (STA-3880). Every `Tamo*` name is renamed to
+  `Assistant*` in the same release, with no deprecated alias, so update your imports when you bump. Stackra keeps one
+  neutral default (neutral words, a neutral mark, `--assistant-*` colours on the accent's hue), and a product gives its
+  assistant its own name, mark and words once with the new `AssistantIdentityProvider` (both `@stackra/ui` entries), or
+  with the same `mark` and `text` props on `AssistantProvider` (`@stackra/ai/react`).
+  
+  **Exports** (`@stackra/ui` contracts, `./react`, `./native`; `@stackra/ai` contracts and `./react`):
+  
+  | Before                         | Now                                 |
+  | ------------------------------ | ----------------------------------- |
+  | `MockTamoClientOptions`        | `MockAssistantClientOptions`        |
+  | `TamoActionItem`               | `AssistantActionItem`               |
+  | `TamoActionKind`               | `AssistantActionKind`               |
+  | `TamoAnswerPart`               | `AssistantAnswerPart`               |
+  | `TamoArtifactPart`             | `AssistantArtifactPart`             |
+  | `TamoAskBox`                   | `AssistantAskBox`                   |
+  | `TamoAskBoxContractProps`      | `AssistantAskBoxContractProps`      |
+  | `TamoAskBoxProps`              | `AssistantAskBoxProps`              |
+  | `TamoButton`                   | `AssistantButton`                   |
+  | `TamoButtonContractProps`      | `AssistantButtonContractProps`      |
+  | `TamoButtonProps`              | `AssistantButtonProps`              |
+  | `TamoChartCell`                | `AssistantChartCell`                |
+  | `TamoChartKind`                | `AssistantChartKind`                |
+  | `TamoChartPart`                | `AssistantChartPart`                |
+  | `TamoChartSeries`              | `AssistantChartSeries`              |
+  | `TamoClient`                   | `AssistantClient`                   |
+  | `TamoCollectionTools`          | `AssistantCollectionTools`          |
+  | `TamoCollectionToolsProps`     | `AssistantCollectionToolsProps`     |
+  | `TamoContext`                  | `AssistantContext`                  |
+  | `TamoDataPartType`             | `AssistantDataPartType`             |
+  | `TamoDraftReview`              | `AssistantDraftReview`              |
+  | `TamoDraftReviewContractProps` | `AssistantDraftReviewContractProps` |
+  | `TamoDraftReviewProps`         | `AssistantDraftReviewProps`         |
+  | `TamoFieldHint`                | `AssistantFieldHint`                |
+  | `TamoFormPart`                 | `AssistantFormPart`                 |
+  | `TamoGhostText`                | `AssistantGhostText`                |
+  | `TamoGhostTextContractProps`   | `AssistantGhostTextContractProps`   |
+  | `TamoGhostTextProps`           | `AssistantGhostTextProps`           |
+  | `TamoKpiMetric`                | `AssistantKpiMetric`                |
+  | `TamoKpiPart`                  | `AssistantKpiPart`                  |
+  | `TamoLauncher`                 | `AssistantLauncher`                 |
+  | `TamoLauncherContractProps`    | `AssistantLauncherContractProps`    |
+  | `TamoLauncherProps`            | `AssistantLauncherProps`            |
+  | `TamoMark`                     | `AssistantMark`                     |
+  | `TamoMarkContractProps`        | `AssistantMarkContractProps`        |
+  | `TamoMarkProps`                | `AssistantMarkProps`                |
+  | `TamoMarker`                   | `AssistantMarker`                   |
+  | `TamoMarkerContractProps`      | `AssistantMarkerContractProps`      |
+  | `TamoMarkerProps`              | `AssistantMarkerProps`              |
+  | `TamoMenu`                     | `AssistantMenu`                     |
+  | `TamoMenuContractProps`        | `AssistantMenuContractProps`        |
+  | `TamoMenuProps`                | `AssistantMenuProps`                |
+  | `TamoMetricFormat`             | `AssistantMetricFormat`             |
+  | `TamoPanel`                    | `AssistantPanel`                    |
+  | `TamoPanelContractProps`       | `AssistantPanelContractProps`       |
+  | `TamoPanelProps`               | `AssistantPanelProps`               |
+  | `TamoPartData`                 | `AssistantPartData`                 |
+  | `TamoPartKind`                 | `AssistantPartKind`                 |
+  | `TamoProvider`                 | `AssistantProvider`                 |
+  | `TamoProviderProps`            | `AssistantProviderProps`            |
+  | `TamoQuestionChoice`           | `AssistantQuestionChoice`           |
+  | `TamoQuestionPart`             | `AssistantQuestionPart`             |
+  | `TamoReportPart`               | `AssistantReportPart`               |
+  | `TamoReportSection`            | `AssistantReportSection`            |
+  | `TamoReviewContext`            | `AssistantReviewContext`            |
+  | `TamoRunContext`               | `AssistantRunContext`               |
+  | `TamoScope`                    | `AssistantScope`                    |
+  | `TamoSetting`                  | `AssistantSetting`                  |
+  | `TamoSettings`                 | `AssistantSettings`                 |
+  | `TamoSlot`                     | `AssistantSlot`                     |
+  | `TamoStatus`                   | `AssistantStatus`                   |
+  | `TamoStatusContractProps`      | `AssistantStatusContractProps`      |
+  | `TamoStatusLine`               | `AssistantStatusLine`               |
+  | `TamoStatusLineProps`          | `AssistantStatusLineProps`          |
+  | `TamoSuggestionsPart`          | `AssistantSuggestionsPart`          |
+  | `TamoTableCell`                | `AssistantTableCell`                |
+  | `TamoTableColumn`              | `AssistantTableColumn`              |
+  | `TamoTablePart`                | `AssistantTablePart`                |
+  | `TamoTasks`                    | `AssistantTasks`                    |
+  | `TamoWidgetRefPart`            | `AssistantWidgetRefPart`            |
+  | `createMockTamoClient`         | `createMockAssistantClient`         |
+  | `resolveTamoEnabled`           | `resolveAssistantEnabled`           |
+  | `useTamo`                      | `useAssistant`                      |
+  | `useTamoSlot`                  | `useAssistantSlot`                  |
+  | `useTamoTask`                  | `useAssistantTask`                  |
+  
+  New: `AssistantIdentityProvider` and `AssistantIdentityProviderProps` (both entries), and the contracts
+  `AssistantIdentity`, `AssistantIdentityProviderContractProps`, `AssistantText`, `AssistantMarkSlot` and
+  `AssistantMarkState`. `AssistantProviderProps` takes `mark` and `text`. `AssistantMark` takes its own `mark`, which wins.
+  
+  **Parts and slots** (folders, `data-slot` values, showcase slugs and playground routes, web and native):
+  `tamo-ask-box` → `assistant-ask-box`, `tamo-panel` → `assistant-panel`, `tamo-launcher` → `assistant-launcher`, `tamo-ghost-text` → `assistant-ghost-text`, `tamo-draft-review` → `assistant-draft-review`, `tamo-field-assist` → `assistant-field-assist`, `tamo-status-line` → `assistant-status-line`, `tamo-menu` → `assistant-menu`, `tamo-marker` → `assistant-marker`, `tamo-button` → `assistant-button`, `tamo-collection-tools` → `assistant-collection-tools`, `tamo-mark` → `assistant-mark`. The showcase entries `free/tamo-*` are `free/assistant-*`.
+  
+  **Chat data parts** (`@stackra/ai`, on the wire): `data-tamo-<kind>` → `data-assistant-<kind>` for every kind (`table`,
+  `chart`, `kpi`, `form`, `question`, `suggestions`, `report`, `answer`, `artifact`, `widget_ref`). A host's AI service
+  sends the new names from this release on.
+  
+  **Words** (`ui` catalogue, seven locales): the `tamo` group is `assistant` (`ui::tamo.*` → `ui::assistant.*`), and
+  `ui::shortcuts.ask_tamo` is `ui::shortcuts.ask_assistant`. The words are neutral ("Ask AI", "AI draft", "Working…");
+  a product's own words come through `AssistantIdentityProvider`'s `text`.
+  
+  **Tokens** (`@stackra/tokens`, both themes, web and native): `tamo-glow-start` → `assistant-glow-start`,
+  `tamo-glow-mid` → `assistant-glow-mid`, `tamo-glow-end` → `assistant-glow-end`, `tamo-shimmer` → `assistant-shimmer`,
+  `tamo-mark` → `assistant-mark`, `tamo-mark-eyes` → `assistant-mark-glyph`, `tamo-name` → `assistant-name` (so
+  `--tamo-*` → `--assistant-*`, `--color-tamo-*` → `--color-assistant-*`, and the motion step `--duration-tamo-shimmer` /
+  `--ease-tamo-shimmer` → `--duration-assistant-shimmer` / `--ease-assistant-shimmer`). Their values move to the
+  accent's hue (252) at the same lightness, so contrast holds; a product's theme layer sets its own.
+  
+  **Mark.** `AssistantMark` draws a neutral rounded tile with a four-point spark: it pulses while working (still under
+  reduced motion) and flattens to a bar on error. The previous character tile moved to the product that owns it.
+  
+  The other packages only change comments and test fixtures that named the product.
+- 4c69ecf: `@stackra/cli` no longer installs the `@stackra/app` runtime (STA-3917, owner ruling "slim the cli"). `pnpm dlx @stackra/cli` used to pull in the app runtime and everything under it (CSP, cache, database, notifications' dependencies) for a handful of names. Counted from the lockfile, the CLI's production closure drops from 450 packages (66 workspace packages, 9 of them runtime) to 244 (19 workspace packages, none runtime).
+  
+  - The CLI signs dev tokens itself: `stackra dev`, `stackra dev token` and the console line of `stackra dev` use the CLI's own copy of the dev issuer's facts and signer. `@stackra/app` keeps the verifier; a parity test holds the two equal, and a CLI-made token is still checked against the app's `verifyCallToken`.
+  - `EdgeKvPrefix` and the `EdgeKvWriter` port moved from `@stackra/app/contracts` to `@stackra/contracts`. `@stackra/app/contracts` re-exports both, so existing imports keep working, and a driver bound to the port resolves as before; the port's manifest key is now `contracts.EdgeKvWriter`. `@stackra/runway` no longer depends on `@stackra/app`.
+  - A new CLI test counts `@stackra/cli`'s production dependency closure from `pnpm-lock.yaml` and fails when it holds a runtime package or grows past `CLI_INSTALL_BUDGET.packages`.
+  
+  ADR 0282 is amended (2026-12-09: the slim CLI).
+- f18c259: `stackra create --target workers` makes an app gen accepts again when a service installs `@stackra/tenancy`
+  (STA-3671). Runway's new `WORKERS_PACKAGE_PRESETS` holds the Workers presets that apply only to a service that installs
+  a package: for `@stackra/tenancy`, `tenancy.tenant_keys` on the `secret` KeyProvider and the `postgres` store, and the
+  root key secret `STACKRA_TENANT_ROOT_KEYS`. `create --target workers` writes that config into every environment and a
+  `secretsStore` block on the service's member (`<SERVICE>_SECRETS_STORE_ID`, one store secret per environment), so gen
+  no longer refuses the new app with `worker_driver_not_loadable`. In dev on local workerd, `stackra dev` generates a dev
+  root key once (kept in `.stackra/dev-secrets.json`) and hands it to the Worker in `.dev.vars`, and `@stackra/app/worker`
+  reads a plain string binding for a Secrets Store ref on a developer machine only (`STACKRA_WORKER_PLATFORM=local`).
+- f30737a: A new Workers app's first signed-in call now answers under `stackra dev` on local workerd with the default PGlite
+  (STA-3793). Two gaps are closed:
+  
+  - **No dev scope or owner.** `stackra dev` writes a dev run marker (`STACKRA_WORKER_DEV_RUN`) into the local
+    `.dev.vars`. It names the dev database: `pglite`, `postgres` or `none`. `workerDevRun` of `@stackra/app/worker`
+    answers only when three things hold: the marker, the local developer-machine platform and the `dev` environment.
+    Only then does the generated Workers boot seed the dev owner the engine boot seeds in dev: the scope root, the dev
+    scope or dev tenant and the owner snapshot, inside one `hyperdriveInvocation`. The engine boot and the Workers boot
+    now share these lines (`devOwnerBootLines`). The module seeders run in Node instead: `stackra dev` runs
+    `stackra db seed --profile minimal --env dev` over the direct URL after the migrations, because the seed list
+    imports `./testing` entries that no Worker bundle may carry. Runway refuses the marker as a deployed var or secret
+    (`WORKER_RESERVED_VARIABLES`), so a deployed Worker never seeds.
+  - **PGlite stalled the request.** PGlite serves one Postgres session. A `requiresNew` transaction inside a running one,
+    such as the IAM policy snapshot store's, opened a second connection that waited on the first forever. With the
+    marker set to `pglite`, the boot connects `HyperdriveDatabaseDriver` with the new `singleSession` option. That gives
+    one connection per invocation. A nested `requiresNew` in `runTransaction` and `CrudService` then runs as a savepoint
+    of the running transaction (`SHARED_SESSIONS`, `runInSharedSession`), and the caller's `app.*` settings are put back
+    after it. Deployed databases keep their own `requiresNew` connection.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [5045381]
+- Updated dependencies [7919c68]
+- Updated dependencies [26f603e]
+- Updated dependencies [5a3cd4b]
+- Updated dependencies [86f49d2]
+- Updated dependencies [cca6ea8]
+- Updated dependencies [f3d66e6]
+- Updated dependencies [8fb3079]
+- Updated dependencies [dc08eed]
+- Updated dependencies [1d39530]
+- Updated dependencies [b78ff0c]
+- Updated dependencies [01d434b]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [ff37f93]
+- Updated dependencies [57cf299]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/identity@0.37.0
+  - @stackra/settings@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/csp@0.37.0
+  - @stackra/cache@0.37.0
+  - @stackra/clients@0.37.0
+  - @stackra/scope@0.37.0
+  - @stackra/navigation@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/i18n@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

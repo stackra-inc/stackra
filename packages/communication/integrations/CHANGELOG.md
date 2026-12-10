@@ -1,5 +1,61 @@
 # @stackra/integrations
 
+## 0.37.0
+
+### Minor Changes
+
+- 92c2e48: Agents can use the tools of outside MCP servers (STA-3540, one client for every agent product). New port
+  `RemoteToolSource` (`@stackra/ai/contracts`, key `ai.RemoteToolSource`): `tools(server)` lists the tools a server row's
+  allow-list grants and `call(server, name, input)` calls one, answering a `RemoteToolRefusal` code instead of throwing.
+  `StreamableHttpRemoteToolSourceDriver.within(policy, { credentials, fetcher })` speaks MCP's streamable-HTTP transport
+  (one session per server, JSON or event-stream answers, `tools/list` paging up to `maxPages`) inside `checkEgress`, with
+  redirects refused and credentials resolved per request outside any sandbox; `MemoryRemoteToolSourceDriver.of(servers)`
+  serves tests. `remoteToolAllowed` is the allow-list both drivers check first (exact names, `prefix*`, `*`; empty grants
+  nothing). In `@stackra/integrations`, the new connector kind `ConnectorKind.McpServer` (`mcp_server`) with the
+  `McpServerConnector` contract (endpoint URL, `allowTools`, `credentials()`) and `ConnectorGateway#mcpServer`, so the
+  servers a scope reaches and the tools it grants are Connection data a tenant admin edits.
+- d9cf37e: Add the dev-tool connector contracts to `@stackra/integrations/contracts` (STA-3551): `SourceControlConnector`
+  (repositories, branches, commits written through the host's API with an expected head, pull requests, comments and
+  verified webhooks) and `IssueTrackerConnector` (projects, incremental issue lists, create, update and comment, verified
+  webhooks), with their record, page and event types and the `PullRequestState`, `SourceControlEventKind`,
+  `TrackedIssueState` and `IssueTrackerEventKind` words. `ConnectorKind` gains `source_control` and `issue_tracker`,
+  `IntegrationCategory` gains the `developer_tools` shelf, and `ConnectorGateway` gains `sourceControl()` and
+  `issueTracker()`, so a GitHub sync or a two-way board can change provider without new code.
+
+### Patch Changes
+
+- 256d144: Bring your own store accounts for member apps (STA-3666). `@stackra/infra-mobile` adds the two Connection kinds ADR
+  0439 names: `AppStoreConnectConnection` (key id, issuer id, and the private key as the secret `ASC_API_PRIVATE_KEY`)
+  and `GooglePlayConnection` (service account e-mail, key id, and the private key as the secret
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY`), with their Integrations under `app_stores`. Each `check()` proves the key against
+  the store API before the connection store keeps it, and `findApp` says whether the account holds an app.
+  `storeConnectionsOf` reads the running scope's connections, and `startScopeMobileJob` (`./node`) is the job a tenant
+  starts: it builds under the scope's own accounts, falls back to the platform's only when allowed, and refuses an
+  own-accounts job without them, or after one is revoked. Runway's white-label event and variant carry the tenant's own
+  EAS project (`eas.project`, `slug`, `owner`), which the build's Expo config uses instead of the entry's.
+  `@stackra/integrations`'s `ConnectionFields` leaves out read-only members (a getter such as a store-account
+  connection's `store`), so `connect` and `makeConnection` ask only for the fields a connect form fills.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+  - @stackra/actions@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/clients@0.37.0
+  - @stackra/data-transfer@0.37.0
+  - @stackra/money@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/market-packs@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

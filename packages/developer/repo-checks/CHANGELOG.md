@@ -1,5 +1,92 @@
 # @stackra/repo-checks
 
+## 0.37.0
+
+### Minor Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- e8c0bf2: A driver a Cloudflare Worker may load now has its whole import closure checked (ADR 0542 amendment of 2026-12-09, STA-3921). The new `worker-driver-closure` rule runs in `stackra validate --repository`, so in `pnpm validate`. It reads every driver from the committed manifests. For each driver gen's Workers wiring keeps, it walks the static imports inside the workspace: relative imports, `#...` imports and `@stackra/*` packages. It fails on any `node:` module outside `WORKER_NODE_BUILTINS`, and on any package of the new `WORKER_NODE_ONLY_PACKAGES` (`pg`, `ioredis`, `sharp`, ...), and it prints the import chain. Before, only gen's `nodejs_compat` flag kept these drivers working, and a later Node-only import would have failed only at run time.
+  
+  `WORKER_NODE_BUILTINS` is now the one `nodejs_compat` allow-list, linked to Cloudflare's Node.js compatibility page. It gains `node:timers/promises`. `workerDriverClosure` returns a row per driver: port, driver, runtimes, whether a Worker may load it, and whether its closure is clean, with each violation's chain. `stackra validate --repository --json` reports the rows as `workerDrivers`. `runtimeImportsOf` and `checkWorkerDriverClosure` are exported too. The `DriverOptions.runtimes` docs and the gen README name the check.
+- 607d63b: Every runtime refusal code is in the error-code catalogue (STA-3950). The error-code reference has a Runtime section with a row, a cause and a fix for the code of every `Refusal` subclass under `packages/` (292 codes, grouped by kind), and gen's `ERROR_CODES` carries them with the new tool `runtime`, so `stackra explain payment_unknown` and the MCP's `explain` tool answer for them. `@stackra/repo-checks` adds the `refusal-catalogue` rule (`refusalCatalogueFindings`), which `stackra validate --repository` runs: a refusal with no row, or a row with no refusal, is a finding.
+- b4266e3: A service member's own `environments.<env>.destinations.services` is now checked and followed (ADR 0542 decision 2,
+  STA-3559). `runway validate` and `stackra validate --repository` refuse a name that is not a service destination with
+  a driver (`checkServiceDestinations`; a misspelt `cloudfare-workers` used to make gen write nothing and the deploy skip
+  the service, silently), and refuse a `cloudflare-workers` line whose service the root's
+  `targets.cloudflare-workers.members` does not list by key or path, since no deploy would ship it. An own `compose` line
+  is a warning, as the root's is (`plannedServiceDestinations`). The secret sync follows the member's own destination
+  too: a service a member sends to Workers hands its secret names to the Workers provider while the root still sends the
+  rest to Encore, and the generated gateway's names stay with the services that make the Encore app.
+
+### Patch Changes
+
+- 11ecbb1: A mobile build now fails before it goes to Apple when a linked native module lacks its iOS purpose string (STA-3692).
+  Apple scans the binary at upload and refuses a build that links a protected API without one (ITMS-90683), even when the
+  app never asks for the permission: `expo-file-system` links the photo library, for example.
+  
+  - `@stackra/runway/node` exports `checkPurposeStrings({ modules, expo, locales })`. It reads the Info.plist keys each
+    linked module needs (`LINKED_PURPOSE_STRINGS`). It finds the strings in `ios.infoPlist` and in the config plugins'
+    options (`purposeStringsOf`; an option set to `false` removes its key). It requires a translation in every locale
+    file `expo.locales` names. Each finding names the key, the module and, for a translation, the locale.
+  - `runMobileJob` runs the check on the template checkout before it writes or builds anything. It checks the
+    modules the binary links (`linkedNativeModules`: the template's dependencies with the modules they bring in, so
+    `expo` alone still counts `expo-file-system` through `BUNDLED_NATIVE_MODULES`), less the modules the disabled
+    capability flags leave out, and refuses with a `RunwayInvalidError` per missing string.
+  - `@stackra/repo-checks`: `json-configs` allows an app's `locales/<locale>.json`, the strict JSON Expo reads for
+    translated Info.plist strings.
+  - The Stackra mobile app ships a string for every permission its modules link, in English and Arabic
+    (`locales/ar.json`). Its README explains how to add a module with its purpose strings.
+- 9ae2cfa: Security fix: the inbox no longer runs a received event as the platform actor (STA-3981). An event whose stored actor fails the bound `ScopeOwnership` check used to be logged as `outbox.actor_downgraded` and run as `ActorKind.System` in the envelope's claimed scope, where `CallIsolation` gives it that scope's tenant and the policy allows every permission, so a forged or buggy envelope's listeners ran as the most privileged actor of the claimed tenant. `InboxService.receive` now throws `ActorMismatchError` (`actor_mismatch`, forbidden, never retried) before it claims the id, so no listener runs and nothing is recorded; it logs `outbox.inbox_actor_mismatch` by event id and type, counts `outbox.inbox.actor_mismatch` when a `Metrics` port is bound, and the transport dead-letters the delivery (the cross-app inbox answers 403). An envelope with no actor now runs as the no-grants `ActorKind.Anonymous` principal instead of the platform actor, so a listener that needs platform power on an event must get it from the producer's own job actor. The `outbox.actor_downgraded` log event is gone. A new `system-actor-fallback` check in `stackra validate` fails a platform actor made as a fallback in `packages/runtime/*` source unless `SYSTEM_ACTOR_ALLOWED` names the file with its reason. ADR 0495 carries the amendment. Binding the envelope's scope and actor to its verified producer is STA-3982.
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+- f67e722: A new `gen-workspace-outputs` repository rule: every member output of the turbo `gen` task must also be an output of the root `//#gen:workspace` task, under `{apps,services,workers}/*/`. A member that only the root task generates lost its `stackra-encore/` tree on a turbo cache hit while its generated wiring suite kept importing it, so knip failed on a clean checkout (STA-4012). A repository with no `//#gen:workspace` task gets no finding.
+- 7fd114b: Record the review of `identity.waitlist_entry.join@1` (STA-3546) in `REVIEWED_ANONYMOUS_SURFACES`: the anonymous
+  sign-up waitlist join runs only while `identity.signup.mode` is `waitlist`, answers the same receipt for a new, a
+  waiting and an admitted email, never logs or returns the email, and is limited to 5 calls a minute.
+- cbc58a2: Add `@stackra/requirements`, the Requirements Center (STA-3735, ADR 0545 owner answer 3). The requirement catalogue is data: a base store pack in English and Arabic, market overlays, and dashboard settings. The package tracks each scope's progress per requirement (not started, in progress, waiting on store, done) with an append-only audit trail. It adds the start, attest, mark-waiting, complete, check and contact-support actions, the checklist, history and staff stuck-queue queries, and automatic checks behind store connection and listing ports that fail closed. It also adds a support-desk port, the Notify reminder event with its daily job, and the publishing gate `requirementsGateOf` for runway's mobile job. `@stackra/repo-checks` lets its catalogue packs stay `.json`, because they are JSON-module imports.
+- 92c12b9: Add `stackra/mobile@0`, Stackra's own mobile shell line (STA-3661): an MIT Expo and HeroUI Native app that any Stackra
+  app, an outside customer's included, names in a root `runway.yaml` mobile entry (`template: stackra/mobile@0`) with no
+  Figentra licence or access. It follows Runway's template-line contract (`app.json` with no app identity of its own,
+  `capabilities.json` with `camera`, `location`, `notifications`, `biometrics` and `photos`, `eas.json` naming the Play
+  key file the store workflow writes, and `src/products/product-modules.ts`), so `stackra build --product` and the
+  store workflow build and submit it as they do `os/mobile@3`, which is unchanged. Product packages add screens from
+  their `./native` entry with `register(shell)` (types from `@stackra/stackra-mobile/shell`); the shell's own words are
+  English and Arabic, laid out right to left for Arabic, with every iOS permission prompt worded in Arabic too
+  (`locales/ar.json`), and it runs in Expo Go.
+  `@stackra/repo-checks` keeps a shell line's `capabilities.json` and an app's or line's Expo `locales/*.json` as strict
+  JSON, as it does an app's `capabilities.json`.
+
 ## 0.36.1
 
 No changes in this release.

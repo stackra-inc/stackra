@@ -1,5 +1,47 @@
 # @stackra/privacy
 
+## 0.37.0
+
+### Patch Changes
+
+- 1026715: The `repository` driver of `PersonalDataStore` (`RepositoryPersonalDataStoreDriver`, the default) now declares `runtimes: ["node", "worker"]`, in its class and in the manifest. It reaches the database only through `repositoryOf`, so a service sent to `cloudflare-workers` keeps it in the Workers wiring. Before, that wiring held only `memory`, and every request of a new `stackra create --target workers` app failed at boot with `No driver is bound to PersonalDataStore: config:privacy.store is "repository"` (STA-3765).
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [befec98]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [fb4972d]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/iam@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/filesystem@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/outbox@0.37.0
+  - @stackra/testing@0.37.0
+  - @stackra/queue@0.37.0
+  - @stackra/scheduler@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/data-transfer@0.37.0
+  - @stackra/search@0.37.0
+  - @stackra/workflow@0.37.0
+  - @stackra/model@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

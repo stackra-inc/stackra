@@ -1,5 +1,25 @@
 # @stackra/sandbox
 
+## 0.37.0
+
+### Minor Changes
+
+- 8794326: `@stackra/sandbox` gets the two halves of ADR 0543 (STA-3538, STA-3539). The `SandboxHost` port runs tenant agent work in container sandboxes: create from a pinned image and a size class, exec with streamed output and a time limit, read, write and list files, expose a port to the platform's proxy, snapshot and restore, destroy. Its drivers are `none` (the default, refuses until Runway's `sandbox.host` names a provider), `memory` (tests), `docker` (`./node`, local runs and CI), `daytona` (`./node`, also on Workers, the managed fallback) and `cloudflare_containers` (`./worker`, production), and every one passes `runSandboxHostConformance` from the new `./testing` entry. Every driver checks the tenant on every call and fails closed: `docker` inspects only its own `stackra-sbx-` containers, and an empty tenant matches nothing. The `EgressGateway` every outbound call of a sandbox or code step passes refuses the platform floor and any host off the task's allow-list, adds credentials outside the sandbox, caps responses, returns redirects and writes one audit entry per request; `EgressGatewaySandboxFetchProxyDriver` (`egress_gateway`, the new default `SandboxFetchProxy`) sends a code step's `fetch` through it, and `serveEgressProxy` (`./node`) runs it as the HTTP forward proxy a sandbox's `HTTPS_PROXY` points at, authenticated per task by `egressProxyUrl`. Nothing a sandbox sends can end the proxy process: unreadable proxy credentials are a 407, a failing policy source is a 502, and an error no answer can carry (the audit write when a tunnel closes) goes to the new `onError` option. New config `sandbox` (`SandboxConfig`) with the secrets `SANDBOX_DAYTONA_API_KEY` and `SANDBOX_EGRESS_TOKEN_KEY`.
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

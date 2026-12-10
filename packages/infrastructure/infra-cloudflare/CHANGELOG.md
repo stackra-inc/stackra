@@ -1,5 +1,67 @@
 # @stackra/infra-cloudflare
 
+## 0.37.0
+
+### Patch Changes
+
+- f1891ab: `workerServiceResources` lists each environment's own Secrets Store names (STA-3796).
+  
+  - Each name is resolved with `@stackra/runway`'s `secretsStoreNamesOf`: an `environments.<env>` override first, then
+    `{environment}` replaced. So `storeSecrets` holds the names the deploy binds, never an unresolved template.
+  - A name that does not resolve for the environment is refused with a `RunwayInvalidError` naming the setting.
+- be4b2f7: The turbo cache example in `turboCache()` now names `turbo.figentra.com`, the shared main address of the Turborepo remote cache for every Figentra product (STA-3828). Core's own turbo settings (`TURBO_API`, kept with the team `stackra` in the `ci/build/turbo` scope), its uptime monitors and every `# yaml-language-server: $schema=` editor link now name `turbo.figentra.com` and `static.figentra.com`. The old hosts `turbo.stackra.figentra.com` and `static.stackra.figentra.com` stay attached to the same Workers as full aliases, never redirects: the static Worker accepts a schema `$id` on either host (`STATIC_HOSTS`) and serves every path on both, so published schemas already pinned to `static.stackra.figentra.com` keep resolving, and an existing schema's `$id` is not rewritten.
+  
+  The `@stackra/infra-observability` README example and its core monitoring test now name `turbo.figentra.com` and `static.figentra.com` for the turbo cache and static monitors.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [dac959f]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [daf2fba]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

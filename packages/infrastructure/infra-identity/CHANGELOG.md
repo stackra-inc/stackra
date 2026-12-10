@@ -1,5 +1,80 @@
 # @stackra/infra-identity
 
+## 0.37.0
+
+### Patch Changes
+
+- dff2483: `stackra runway identity <plan|apply> <environment>` bootstraps the identity provider (self-hosted ZITADEL) from the
+  root runway's `providers.zitadel.bootstrap` block (STA-3856, gap G2 of the identity staging plan).
+  
+  - `apply`, in a proved CI job, finds or creates the organisation and the project, each OIDC app (a `bff` is a
+    confidential web client with a client secret, a `native` app a PKCE client), the admin machine user with its instance
+    roles (`org_manager` by default) and personal access token, and the auth-events Actions v2 target with its event
+    executions. A second run issues nothing; drifted callbacks and the events endpoint are brought in line, and an admin
+    token that expires within 30 days is renewed. `--rotate` issues every secret again.
+  - Every value the IdP issues goes into the vault by name, never into a log: the project id as
+    `STACKRA_BEARER_AUDIENCE`, the client secret as `IDENTITY_BFF_CLIENT_SECRET`, the admin token as
+    `IDENTITY_IDP_ADMIN_TOKEN` and the signing key as `IDENTITY_IDP_EVENTS_SIGNING_KEY` (each name can be changed). It is
+    written to every `vault` location of the environments the instance serves. A consumer product's location lists only
+    the names it needs, so a consuming product gets its copies in the same run. `--write` replaces the instance's
+    `ref:identity.projectId.<instance>` values in `runway.yaml` with the project id.
+  - The bootstrap token is read from `STACKRA_ZITADEL_BOOTSTRAP_TOKEN`, and the vault through the `infisical` driver.
+  - New exports: the `IdentityProviderAdmin` port, `identityApplyPlan`, `IDENTITY_BOOTSTRAP_SETTINGS` and the types
+    `IdentityApplyPlan`, `IdentityAppSpec`, `IdentityAppLive` and `IdentityEventsSpec` from `@stackra/runway`; and
+    `applyIdentity` (the stage `stackra runway up` calls), `writeIdentityAudience`, `ZitadelIdentityProviderAdminDriver`,
+    `MemoryIdentityProviderAdminDriver` and the types `ApplyIdentityOptions` and `IdentityApplyOutcome` from
+    `@stackra/runway/node`.
+  - `@stackra/infra-identity` lets the `bootstrap` block through `providers.zitadel` unchecked.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [dac959f]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [daf2fba]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

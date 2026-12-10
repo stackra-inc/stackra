@@ -1,5 +1,20 @@
 # @stackra/i18n
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [59bd64d]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/money@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @stackra/brand-kit
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [32bd94a]
+- Updated dependencies [59bd64d]
+- Updated dependencies [1590f47]
+- Updated dependencies [6b6ea1e]
+- Updated dependencies [7974a56]
+  - @stackra/tokens@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/support@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

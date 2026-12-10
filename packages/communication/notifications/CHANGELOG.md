@@ -1,5 +1,143 @@
 # @stackra/notifications
 
+## 0.37.0
+
+### Minor Changes
+
+- 40bf455: Add `AppServicesMailTransportDriver`, the `app_services` `MailTransport` (STA-3635): an app hosted on a platform
+  (a member app on Workers for Platforms) sends each mail through the platform's app-services route
+  (`POST <appServicesUrl>/api/app-services/email/send`) with plain `fetch`, so it runs on workerd and holds no provider
+  key or SDK. The platform adds the app's identity and chooses the provider behind the route.
+  
+  - New config fields on `NotificationsConfig`: `appServicesUrl` (empty by default; the driver fails closed while it is
+    empty), `appServicesMailKind` (`notification`) and `appServicesTimeoutMs` (10 seconds).
+  - The delivery's idempotency key is sent as `Idempotency-Key`, so a retried job never sends twice.
+  - Copies, attachments and headers other than the platform's own `List-Unsubscribe` ones are refused with
+    `MailFeatureUnsupportedError`; a held address is `RecipientSuppressedError`; outages are `ProviderUnavailableError`
+    and other refusals `ProviderRefusedError` with the platform's code only.
+- 08001f2: A service can send through `Notifier` without hosting `@stackra/identity` and `@stackra/privacy` (STA-3601). The
+  `notifications` driver no longer injects `IdentityResolver`: it reads each recipient's language through the new
+  `RecipientLocales` port (`./contracts`), and config `notifications.localeDriver` picks its driver:
+  
+  - `identity` (the default, `IdentityRecipientLocalesDriver` in `.`) asks the host's `IdentityResolver`, as the driver
+    did before, so a host that binds identity keeps each reader's language and nothing changes for it;
+  - `default_locale` (`DefaultLocaleRecipientLocalesDriver` in `.`) asks nothing and writes every mail in the member's
+    default locale, so a service whose identity is served remotely binds no `IdentityResolver` and so hosts neither
+    identity nor privacy (today 21 actions and 4 migrations between them).
+  
+  Set `notifications.localeDriver: default_locale` in the service's runway config, beside `driver: notifications` in
+  every environment that selects that driver, to send without identity. A host that constructs
+  `NotificationsNotifierDriver` by hand passes a `RecipientLocales` driver as its last argument
+  (`new IdentityRecipientLocalesDriver(identity)`) where it passed the `IdentityResolver`.
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+
+### Patch Changes
+
+- de37cec: `stackra gen` now wires notifications end to end (STA-3602). For each notification whose `recipients` parameter is an
+  event, it writes `<Name>NotificationListener` to `#stackra/notifications` (`.stackra/gen/notifications.ts`), binds it in
+  the wiring with the `Notifier` port and the notification, and subscribes it to that event in `#stackra/registrations`;
+  a trigger from another service gets its client event and Encore subscription like any listener. When a notification has
+  a sibling `.mail.tsx` body, the registrations also call `registerNotificationMails` with the bodies and `#stackra/i18n`'s
+  `catalogues`. An app no longer writes the listener or the mail registration by hand; a hand-written listener, action,
+  job or service that already injects a notification is kept and gen writes none for it, so nothing is sent twice. A notification sent by hand
+  (its `recipients` parameter is not an event) gets no listener. The notifications README now shows the generated call.
+- Updated dependencies [92c2e48]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [d9cf37e]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [256d144]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+- Updated dependencies [f30737a]
+  - @stackra/integrations@0.37.0
+  - @stackra/ui@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/csp@0.37.0
+  - @stackra/outbox@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/clients@0.37.0
+  - @stackra/money@0.37.0
+  - @stackra/assets@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/i18n@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

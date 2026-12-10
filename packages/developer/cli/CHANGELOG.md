@@ -1,5 +1,549 @@
 # @stackra/cli
 
+## 0.37.0
+
+### Minor Changes
+
+- 74e4221: `stackra gates` runs the gates every run of a Stackra app must pass, as one command for CI and agents: `validate`'s phases, the new `bypass` phase (no app code imports Hono, Express, Drizzle, Better Auth, raw HeroUI or a vendor SDK that Stackra wraps; the list is Stackra's, and a reviewed exception is a `// stackra-allow-bypass: <reason>` line), `stackra gen --check`, and the new `design` phase (the design kit's board checker over every `boards/` and `screens/` folder, with zero findings). It writes `.stackra/gates.json` with the verdict (`green`, `red` or `gap`), the commit and a fingerprint of the tree. `stackra gates --verify` exits 0 only when that report is green, covers every gate and was made on the tree as it is now, so a runner or publish can refuse a stale, partial or red build; `stackra gates` refuses `--only`, `--skip` and `--affected`, since a report covers every gate over the whole app. `stackra check` runs `bypass` too. `design` runs only when named (`stackra gates`, or `stackra check --only design`), so an app's existing `check`, `validate` and `verify` runs are unchanged; in `stackra gates` it is a gap (a CI failure) until `STACKRA_DESIGN_CHECK` or `node_modules/.bin/stackra-design-check` names the checker. Both are skipped in the core repository (STA-3633).
+- 4c69ecf: `@stackra/cli` no longer installs the `@stackra/app` runtime (STA-3917, owner ruling "slim the cli"). `pnpm dlx @stackra/cli` used to pull in the app runtime and everything under it (CSP, cache, database, notifications' dependencies) for a handful of names. Counted from the lockfile, the CLI's production closure drops from 450 packages (66 workspace packages, 9 of them runtime) to 244 (19 workspace packages, none runtime).
+  
+  - The CLI signs dev tokens itself: `stackra dev`, `stackra dev token` and the console line of `stackra dev` use the CLI's own copy of the dev issuer's facts and signer. `@stackra/app` keeps the verifier; a parity test holds the two equal, and a CLI-made token is still checked against the app's `verifyCallToken`.
+  - `EdgeKvPrefix` and the `EdgeKvWriter` port moved from `@stackra/app/contracts` to `@stackra/contracts`. `@stackra/app/contracts` re-exports both, so existing imports keep working, and a driver bound to the port resolves as before; the port's manifest key is now `contracts.EdgeKvWriter`. `@stackra/runway` no longer depends on `@stackra/app`.
+  - A new CLI test counts `@stackra/cli`'s production dependency closure from `pnpm-lock.yaml` and fails when it holds a runtime package or grows past `CLI_INSTALL_BUDGET.packages`.
+  
+  ADR 0282 is amended (2026-12-09: the slim CLI).
+- 22f8600: New `stackra upgrade` (ADR 0199 decision 2, STA-145): moves an app to a newer Stackra release in one step. The target
+  is `--to <version>`, else the latest release on the app's own registry (the `latest` of `@stackra/cli` where
+  `--registry`, `STACKRA_REGISTRY` or the workspace `.npmrc` points). It moves every exact `@stackra/*` and
+  `@stackra-pro/*` pin in `pnpm-workspace.yaml` and each member's `package.json` (prefix and layout kept; `workspace:`,
+  `catalog:` and ranges left alone), runs `pnpm install`, the steps of any codemod in between and `stackra gen`, then
+  prints the upgrade note of every release line it crossed, read from the notes the new CLI ships (`dist/upgrade-notes`,
+  the pages of the docs' Upgrading section). `--dry-run` prints the pins with their diffs, the commands and the notes and
+  writes nothing; `--no-install` writes the pins and prints the commands; `--from`, `--only`, `--list`, `--allow-dirty`,
+  `--registry` and `--json`. It refuses a dirty working tree, an inexact version and a pin newer than the target (exit 2);
+  after a failed command it names the re-run (`--from <old> --to <new> --allow-dirty`). It edits no source file: each
+  note names the manual edits.
+  
+  New `stackra upgrade-notes [--from] [--to]`: prints the upgrade notes between two versions, from the app's oldest pin to
+  the latest release by default, or as `--json`.
+  
+  A `stackra` launcher installed outside the app now runs `upgrade` and `upgrade-notes` itself instead of handing them to
+  the app's own, older CLI, which does not know them ("The command "upgrade" does not exist").
+- 3b38a38: `stackra runway deploy` hands Runway gen's gateway writer (STA-3827), so the product's API gateway module is written
+  from the checked-out services' routes before the gateway ships.
+  `stackra create --target workers` says where the API host goes: the generated services are private behind the gateway,
+  so the comment above `targets.cloudflare-workers.members` points at `gateway.environments.<env>.customDomains`.
+- 66c211c: `stackra create --surfaces console,admin,mobile` picks the surfaces a new app ships (STA-3662). Each chosen surface gets
+  its root runway entry: `surfaces.console` and `surfaces.admin` (the admin preset) on `stackra/console@0`, delivered as
+  a static site, and `mobile.app` on `stackra/mobile@0` with an identity from the app's key, its icon folder and its store
+  listing per locale. A surface the profile declared but was not chosen is removed. The console line package becomes a
+  dev dependency from `catalog:stackra` while a console surface needs it. In a terminal the same choice is a question
+  whose default is the profile's own; with no terminal and no flag nothing is asked, the profile's surfaces are kept and
+  the run says which. An unknown surface, an empty list or `none` beside a surface is a usage error (exit 2).
+- ef71f40: The local developer MCP behind `stackra mcp` describes only what exists and serves real commands as tools (STA-2873).
+  The hand-written `LOCAL_TOOLS` table, which promised manifest sections that do not exist, is gone: every tool is now
+  a console command declared `tool` (`DEV_TOOL_COMMANDS`) served through `toolsOf`, so its schema, hints and handler are
+  the command's. New tools: `app_info` (the repository's facts), `routes` (HTTP endpoints and app pages), `check`,
+  `test`, `typecheck` and `lint` beside `manifest`, `new`, `gen`, `validate` and `verify`, and `@stackra/cli` adds `ls`
+  beside `doctor`, `explain` and the database inspections. `new` takes the options of `stackra new` (the feature kinds
+  run in the service `member` names) and still lists exactly the kinds the CLI passes as `newKinds`, refusing any other
+  before it runs; the seven `design_*` tools are served as before, after the command tools. The runner tools return structured results (Vitest counts and
+  failures, TypeScript and oxlint diagnostics by file and line, gen refusals with their fix, `stackra check` findings by
+  phase) and take a `member` to run in. Every tool is listed with its MCP hints (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`); a tool that writes is refused with `deployed_target` unless `STACKRA_ENVIRONMENT` says `dev` or
+  `test` (an unset value is not local) and the call names no other environment, and `stackra mcp` and `stackra dev`
+  set `STACKRA_ENVIRONMENT=dev` themselves when it is unset; the proxied engine tools (`runtime_<name>`) follow `nextCursor`
+  across every page. `app_info` reports an unset environment as `name: null, deployed: true`.
+  `@stackra/console`'s `tool` option takes `destructive` and `idempotent`, and `ConsoleTool` carries both. `StackraRunner`
+  and the CLI's `context.cli` take an optional `{ cwd }`. `@stackra/mcp` exports the `DevToolHost` port.
+- dac959f: `stackra dev` runs a service on local workerd with no Docker when the dev environment sends services to Cloudflare
+  Workers (`environments.dev.destinations.services: cloudflare-workers`, which `stackra create --target workers` now
+  writes with the Workers driver preset). It exports the dev Workers build, uses the Postgres `DATABASE_URL` names or
+  starts PGlite (`@electric-sql/pglite-socket`), migrates it, serves through `wrangler dev` with local queues, Durable
+  Objects, KV and R2, fires the Cron Triggers every minute and reloads on edits. Runway adds `DevServiceRuntime`,
+  `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS` and `renderWorkerDevConfig`. A dev environment without the line keeps
+  the self-hosted engine and its Docker dev compose (STA-3294).
+- 0aeb582: `stackra create` and the new `stackra agents setup` run with no one to answer, for scripts, CI and agents' sandboxes
+  (STA-3624).
+  
+  - `stackra create --registry <url>` names the registry the starter comes from and the app's `.npmrc` maps; without it
+    the registry is chosen as before. A value that is not a URL exits 2 before any question.
+  - `--yes` now also answers the machine check's "create anyway?", so a terminal run with `--yes` never stops there.
+  - Every child step of `create` runs with `COREPACK_ENABLE_DOWNLOAD_PROMPT=0` and `GIT_TERMINAL_PROMPT=0`: no step gets
+    standard input, so a question there could never be answered.
+  - `stackra agents setup --target claude-code|opencode|cursor|codex` (repeatable) makes each tool's folder, writes what
+    the tool needs that `agents sync` does not (OpenCode's `opencode.json` and guard plugin, Cursor's `.cursor/mcp.json`),
+    then syncs. Without a terminal a missing `--target` exits 2 naming the flag; a conflict, a broken `.mcp.yaml` or
+    drift the sync cannot fix (an OpenCode guard plugin that does not run the guard) exits 1.
+  - `@stackra/agents` adds `setupAgents`, `AGENT_SETUP_TARGETS`, `opencodeConfig`, `cursorMcpConfig` and
+    `readMcpServers`, and ships the OpenCode guard plugin as `assets/opencode/guard-plugin.mjs`.
+- d2dad9b: `stackra new app:console <name> --targets web,pwa,desktop` picks an app's build targets, as ADR 0249 and the
+  scaffolding guide describe (STA-3664). The list is written to the app's `stackra.config.ts`, which gen reads, and the
+  `desktop` target adds `node` to the member's runtimes. `app:desktop` takes the flag too and always builds `desktop`.
+  Every other kind refuses the flag, and an unknown target or one the kind cannot build is a usage error (exit 2) that
+  names the targets it takes, before anything is written.
+- d855108: A production watch for every member app (STA-3695, lifted from Tanel's launch watch). Uptime monitors only say a host
+  answers; the watch is a read-only Playwright smoke against the live hosts that says the page works, every 15 minutes
+  and after each deploy.
+  
+  - `@stackra/testing/e2e` adds the watch:
+    - `prodWatchPreset`: the prod config, one project per locale, device and colour scheme (EN and AR, desktop and
+      phone, light and dark).
+    - `watchFaults`: page errors, first-party console errors, first-party 4xx and 5xx responses, broken images,
+      horizontal overflow and empty headings.
+    - `blockWrites`: every first-party write is answered in the browser, so production gets nothing.
+    - `faultSignature` and `dedupeFaults`: one fault across variants is one alert, and a quieted fault none.
+    - `appendFaults`: the findings file. `fileFaults` and `fileFindings` open one issue per fault, and a repeat comments
+      on the open one.
+    - `linearFaultTracker`: the Linear driver of the `FaultTracker` port.
+  - `@stackra/runway` reads `observability.prodWatch` (`config`, `environments`, `everyMinutes`, `afterDeploy`):
+    - `prodWatchPlan(root, environment)` is the watch of one environment, with `PROD_WATCH_DEFAULTS` filled in
+      (production, every 15 minutes, after each deploy).
+    - `prodWatchUnits` renders its systemd user timer and service.
+    - The root JSON schema lists the block.
+  - `@stackra/cli`: `stackra deploy` runs the watch once after a deploy of a watched environment. The watch files its own
+    faults and never changes the deploy's exit code. The new `stackra prod-watch run --env <environment>` runs it now,
+    and `stackra prod-watch units` prints the timer and the cron line.
+  - `@stackra/infra-observability` accepts the same block, so a runway that declares a watch keeps its monitors.
+- 59bd64d: `stackra deploy` and `stackra promote` now ship to Compose (STA-3273, plan A16 and A17).
+  
+  - `ComposeProviderDriver` is the `compose` deploy provider. Run `stackra deploy --env <env>` on the Docker host, from
+    a checkout of the commit. It exports the build folder, builds the image, runs `compose up` and records the commit in
+    `deploys.jsonl`. It then checks the deploy: the environment must run that commit, and every replica of the member
+    that serves the probe routes must answer `/healthz` and `/readyz` on its published port the way gen's probe routes
+    do. `stackra promote --to <env>` builds the promoted commit again for that environment, since the image holds the
+    environment's address. The commit it promotes is read from this host's record, so when staging and production run
+    on different hosts, pass `--sha`. Rollback runs a recorded up's images again. A target with a region or a dedicated
+    deployment is refused, and so is a target of any kind but `services` (such as `web: compose`).
+  - With `secrets.sync: on-deploy`, `stackra deploy` syncs the services' secrets into Encore only when they ship to
+    `encore-cloud`. A `compose` environment reads its secrets file on the host (`stackra runway compose secrets`).
+  - `stackra runway compose export [--env <env>]` is the build-folder export as a CLI step. It writes
+    `.stackra/build/app/` from every `services/` folder with a `package.json`, through gen's exporter, or writes nothing
+    and names each refusal.
+  - `compose` is a driven destination (`DRIVEN_TARGETS`). It has left `PLANNED_DESTINATIONS`, which is now empty, so
+    `runway validate` no longer warns about it. A self-hosted environment still needs no region.
+  - `composeUp` takes an optional `sha` and records it. `composeExport` and the `ComposeExporter` type are exported from
+    `@stackra/runway/node`, beside the driver.
+- caed5a9: `stackra deploy --env <environment>` runs the environment's Figentra Data step first (ADR 0544 decision 8, STA-3842).
+  
+  - Whenever the deploy ships services or Workers, each Figentra Data cluster that the root runway's
+    `engine: figentra-data` resources name for the environment is a data target. It is planned against the live
+    cluster, read only, and listed with the other targets: `<environment>/data/<cluster> → figentra-data`, then one
+    line per change.
+  - A data change is written only with `--confirm <project>-<environment>`, typed by the owner (`--confirm pay-staging`);
+    any other value is a usage error. Without it, a plan with changes stops the deploy before any write, and the rest
+    ships only when the data plan is empty. A refused plan writes and ships nothing, with or without `--confirm`. A
+    deploy to an environment that declares an approval (production) proves it before any cluster is read.
+  - The summary after a deploy starts with one line per data target, in the shape of the other targets:
+    `<environment>/data/<cluster> <commit> <unchanged|applied|waiting|refused> (figentra-data: …)`.
+  - A dry run plans the data targets first and exits 1 on a refused data plan. Without the cluster's admin URL it lists
+    the declared databases, roles and extensions instead. A real deploy checks every data target before it reads any
+    cluster, and refuses when the job lacks a cluster's admin URL or the Hyperdrive driver a declared configuration
+    needs.
+  - New exports: `dataTargetsOf`, `deployConfirmation` and the type `DataTarget` from `@stackra/runway`; `deployData`
+    and the types `DeployDataOptions`, `DeployDataOutcome` and `DeployDataReport` from `@stackra/runway/node`.
+    `runway data plan` prints the same lines as the deploy's data step.
+- e945ca2: Runway provisions the self-hosted vault from `runway.yaml`, so nobody creates a vault project, folder or key by hand
+  (STA-3858, ADR 0525 amendment of 2026-12-09).
+  
+  - A new `vault` section in the root runway names the project, the vault environment per runway environment
+    (`production` → `prod` by default), extra folders, the machine identities and their roles, and each secret's source:
+    `generate: <format>` (made once) or `from: { project, path }` (copied from the product that owns it).
+  - A `scope: platform` secret has one owner product and is copied into each of its `consumers`.
+  - `runway vault ensure <env>` creates the project (trying slugs the vault accepts), the environment, the folders and
+    the identity memberships. `/runtime`, `/runtime/data`, `/runtime/deploy`, one folder per Worker member and each
+    Figentra Data migrator folder are always created.
+  - `runway secrets ensure <env>` creates every missing declared secret and copies shared ones. It also copies each
+    secret a Worker member binds through the Secrets Store into the store under its store name. It never overwrites,
+    never deletes and never prints a value. `--names` lists what either command would create.
+  - Generator formats: `random-32`, `hmac-key`, `rotation-slot`, `key-set`, `key-id`, `password` and `literal`, in one
+    registry (`SECRET_GENERATORS`).
+  - `stackra deploy --env <env>` runs the vault stage before the data step whenever services or Workers ship. A copy
+    still blocked (its owner has not made it) stops the deploy before anything ships. A dry run lists the vault lines
+    first.
+  - New exports from `@stackra/runway`: the ports `VaultProvisioner` and `SecretsStore`, `SecretFormat`,
+    `SECRET_GENERATORS`, `VAULT_DEFAULTS`, `generateSecret`, `defaultGeneratorContext`, `vaultLayoutOf`,
+    `provisionVault`, `ensureGeneratedSecrets` and `vaultChangeLine`, and their types.
+  - New exports from `@stackra/runway/node`: the drivers `InfisicalVaultProvisionerDriver`, `MemoryVaultProvisionerDriver`,
+    `CloudflareSecretsStoreDriver` and `MemorySecretsStoreDriver`, plus `vaultPortsOf`, `deployVault` (the stage
+    `stackra runway up` calls) and the types `DeployVaultOptions` and `DeployVaultReport`.
+- 7996edf: A whole Stackra app can now ship as one Cloudflare Worker into a Workers for Platforms dispatch namespace (ADR 0542
+  amendment of 2026-12-08). `@stackra/app/worker` adds `createWorkerBundle`, the app router that serves every service's
+  generated Workers entry from one script: mounts by path prefix, queues by consumer, crons by expression, and calls to
+  `https://<service>.stackra.internal` answered in process with no network hop. Runway adds the `cloudflare-wfp`
+  destination: it merges the services' facts (`mergeWorkerBuildFacts`), writes the bundle entry, bundles it with
+  wrangler and uploads it through the Workers for Platforms API as a user Worker named and tagged by app and tenant
+  (`targets.cloudflare-wfp` names the namespace, ids, bindings, the outbound hook to the platform's gateway and the tick
+  route the crons run from). A deploy or a removal refuses a live script whose tags name another app, environment or
+  tenant (`wfpOwnerIssuesOf`), so a script name collision never replaces another tenant's Worker. A deploy whose bundle
+  hash is live uploads nothing; a dry run checks and builds but uploads
+  nothing. The `WorkersForPlatforms` port has a Cloudflare API driver and a memory driver for tests. Gen writes the
+  Workers target for an environment that sends its services to `cloudflare-wfp`. The CLI adds
+  `stackra runway wfp:bundle` (build the bundle with no account) and `stackra runway wfp:remove` (remove the app's user
+  Worker, `--dry-run` to print only).
+- 0e70a26: New package: the landing shell line `stackra/landing@0` (`@stackra/stackra-landing`, MIT, in `templates/landing`,
+  STA-3668). An app built with Stackra alone turns a landing site on with one root runway entry
+  (`surfaces.landing.shell: stackra/landing@0`, `content: assets/landing`) and needs no Figentra licence and no access
+  to `os/landing@1`, which is unchanged. The line draws each path's experience document (an edge's published one, else
+  the app's seed page) with the `@stackra/experience` blocks, then the home page sections, header links and routes its
+  packages' `./landing` entries register (`LandingRegistry`), in English and Arabic, light and dark, with no HeroUI Pro.
+  
+  `@stackra/gen`: `emitSurfaceBundle` loads each surface package through its `./<surface>` entry (the export Runway's
+  product build already checks), takes `resources: false` for a line that draws no resource pages, and `pages`, the
+  seed documents it hands the line by path.
+  
+  `@stackra/cli`: `stackra gen` writes a `stackra/landing@0` surface's bundle from its `content` folder (`index.json`
+  or `home.json` is `/`, `<name>.json` is `/<name>`; a file that is not JSON refuses the surface) and its packages, with
+  no resources; `stackra dev` serves each Stackra line on its own port (console 3710, landing 3720).
+
+### Patch Changes
+
+- 23f9404: The AI parts are generic now: Stackra names no product's assistant (STA-3880). Every `Tamo*` name is renamed to
+  `Assistant*` in the same release, with no deprecated alias, so update your imports when you bump. Stackra keeps one
+  neutral default (neutral words, a neutral mark, `--assistant-*` colours on the accent's hue), and a product gives its
+  assistant its own name, mark and words once with the new `AssistantIdentityProvider` (both `@stackra/ui` entries), or
+  with the same `mark` and `text` props on `AssistantProvider` (`@stackra/ai/react`).
+  
+  **Exports** (`@stackra/ui` contracts, `./react`, `./native`; `@stackra/ai` contracts and `./react`):
+  
+  | Before                         | Now                                 |
+  | ------------------------------ | ----------------------------------- |
+  | `MockTamoClientOptions`        | `MockAssistantClientOptions`        |
+  | `TamoActionItem`               | `AssistantActionItem`               |
+  | `TamoActionKind`               | `AssistantActionKind`               |
+  | `TamoAnswerPart`               | `AssistantAnswerPart`               |
+  | `TamoArtifactPart`             | `AssistantArtifactPart`             |
+  | `TamoAskBox`                   | `AssistantAskBox`                   |
+  | `TamoAskBoxContractProps`      | `AssistantAskBoxContractProps`      |
+  | `TamoAskBoxProps`              | `AssistantAskBoxProps`              |
+  | `TamoButton`                   | `AssistantButton`                   |
+  | `TamoButtonContractProps`      | `AssistantButtonContractProps`      |
+  | `TamoButtonProps`              | `AssistantButtonProps`              |
+  | `TamoChartCell`                | `AssistantChartCell`                |
+  | `TamoChartKind`                | `AssistantChartKind`                |
+  | `TamoChartPart`                | `AssistantChartPart`                |
+  | `TamoChartSeries`              | `AssistantChartSeries`              |
+  | `TamoClient`                   | `AssistantClient`                   |
+  | `TamoCollectionTools`          | `AssistantCollectionTools`          |
+  | `TamoCollectionToolsProps`     | `AssistantCollectionToolsProps`     |
+  | `TamoContext`                  | `AssistantContext`                  |
+  | `TamoDataPartType`             | `AssistantDataPartType`             |
+  | `TamoDraftReview`              | `AssistantDraftReview`              |
+  | `TamoDraftReviewContractProps` | `AssistantDraftReviewContractProps` |
+  | `TamoDraftReviewProps`         | `AssistantDraftReviewProps`         |
+  | `TamoFieldHint`                | `AssistantFieldHint`                |
+  | `TamoFormPart`                 | `AssistantFormPart`                 |
+  | `TamoGhostText`                | `AssistantGhostText`                |
+  | `TamoGhostTextContractProps`   | `AssistantGhostTextContractProps`   |
+  | `TamoGhostTextProps`           | `AssistantGhostTextProps`           |
+  | `TamoKpiMetric`                | `AssistantKpiMetric`                |
+  | `TamoKpiPart`                  | `AssistantKpiPart`                  |
+  | `TamoLauncher`                 | `AssistantLauncher`                 |
+  | `TamoLauncherContractProps`    | `AssistantLauncherContractProps`    |
+  | `TamoLauncherProps`            | `AssistantLauncherProps`            |
+  | `TamoMark`                     | `AssistantMark`                     |
+  | `TamoMarkContractProps`        | `AssistantMarkContractProps`        |
+  | `TamoMarkProps`                | `AssistantMarkProps`                |
+  | `TamoMarker`                   | `AssistantMarker`                   |
+  | `TamoMarkerContractProps`      | `AssistantMarkerContractProps`      |
+  | `TamoMarkerProps`              | `AssistantMarkerProps`              |
+  | `TamoMenu`                     | `AssistantMenu`                     |
+  | `TamoMenuContractProps`        | `AssistantMenuContractProps`        |
+  | `TamoMenuProps`                | `AssistantMenuProps`                |
+  | `TamoMetricFormat`             | `AssistantMetricFormat`             |
+  | `TamoPanel`                    | `AssistantPanel`                    |
+  | `TamoPanelContractProps`       | `AssistantPanelContractProps`       |
+  | `TamoPanelProps`               | `AssistantPanelProps`               |
+  | `TamoPartData`                 | `AssistantPartData`                 |
+  | `TamoPartKind`                 | `AssistantPartKind`                 |
+  | `TamoProvider`                 | `AssistantProvider`                 |
+  | `TamoProviderProps`            | `AssistantProviderProps`            |
+  | `TamoQuestionChoice`           | `AssistantQuestionChoice`           |
+  | `TamoQuestionPart`             | `AssistantQuestionPart`             |
+  | `TamoReportPart`               | `AssistantReportPart`               |
+  | `TamoReportSection`            | `AssistantReportSection`            |
+  | `TamoReviewContext`            | `AssistantReviewContext`            |
+  | `TamoRunContext`               | `AssistantRunContext`               |
+  | `TamoScope`                    | `AssistantScope`                    |
+  | `TamoSetting`                  | `AssistantSetting`                  |
+  | `TamoSettings`                 | `AssistantSettings`                 |
+  | `TamoSlot`                     | `AssistantSlot`                     |
+  | `TamoStatus`                   | `AssistantStatus`                   |
+  | `TamoStatusContractProps`      | `AssistantStatusContractProps`      |
+  | `TamoStatusLine`               | `AssistantStatusLine`               |
+  | `TamoStatusLineProps`          | `AssistantStatusLineProps`          |
+  | `TamoSuggestionsPart`          | `AssistantSuggestionsPart`          |
+  | `TamoTableCell`                | `AssistantTableCell`                |
+  | `TamoTableColumn`              | `AssistantTableColumn`              |
+  | `TamoTablePart`                | `AssistantTablePart`                |
+  | `TamoTasks`                    | `AssistantTasks`                    |
+  | `TamoWidgetRefPart`            | `AssistantWidgetRefPart`            |
+  | `createMockTamoClient`         | `createMockAssistantClient`         |
+  | `resolveTamoEnabled`           | `resolveAssistantEnabled`           |
+  | `useTamo`                      | `useAssistant`                      |
+  | `useTamoSlot`                  | `useAssistantSlot`                  |
+  | `useTamoTask`                  | `useAssistantTask`                  |
+  
+  New: `AssistantIdentityProvider` and `AssistantIdentityProviderProps` (both entries), and the contracts
+  `AssistantIdentity`, `AssistantIdentityProviderContractProps`, `AssistantText`, `AssistantMarkSlot` and
+  `AssistantMarkState`. `AssistantProviderProps` takes `mark` and `text`. `AssistantMark` takes its own `mark`, which wins.
+  
+  **Parts and slots** (folders, `data-slot` values, showcase slugs and playground routes, web and native):
+  `tamo-ask-box` → `assistant-ask-box`, `tamo-panel` → `assistant-panel`, `tamo-launcher` → `assistant-launcher`, `tamo-ghost-text` → `assistant-ghost-text`, `tamo-draft-review` → `assistant-draft-review`, `tamo-field-assist` → `assistant-field-assist`, `tamo-status-line` → `assistant-status-line`, `tamo-menu` → `assistant-menu`, `tamo-marker` → `assistant-marker`, `tamo-button` → `assistant-button`, `tamo-collection-tools` → `assistant-collection-tools`, `tamo-mark` → `assistant-mark`. The showcase entries `free/tamo-*` are `free/assistant-*`.
+  
+  **Chat data parts** (`@stackra/ai`, on the wire): `data-tamo-<kind>` → `data-assistant-<kind>` for every kind (`table`,
+  `chart`, `kpi`, `form`, `question`, `suggestions`, `report`, `answer`, `artifact`, `widget_ref`). A host's AI service
+  sends the new names from this release on.
+  
+  **Words** (`ui` catalogue, seven locales): the `tamo` group is `assistant` (`ui::tamo.*` → `ui::assistant.*`), and
+  `ui::shortcuts.ask_tamo` is `ui::shortcuts.ask_assistant`. The words are neutral ("Ask AI", "AI draft", "Working…");
+  a product's own words come through `AssistantIdentityProvider`'s `text`.
+  
+  **Tokens** (`@stackra/tokens`, both themes, web and native): `tamo-glow-start` → `assistant-glow-start`,
+  `tamo-glow-mid` → `assistant-glow-mid`, `tamo-glow-end` → `assistant-glow-end`, `tamo-shimmer` → `assistant-shimmer`,
+  `tamo-mark` → `assistant-mark`, `tamo-mark-eyes` → `assistant-mark-glyph`, `tamo-name` → `assistant-name` (so
+  `--tamo-*` → `--assistant-*`, `--color-tamo-*` → `--color-assistant-*`, and the motion step `--duration-tamo-shimmer` /
+  `--ease-tamo-shimmer` → `--duration-assistant-shimmer` / `--ease-assistant-shimmer`). Their values move to the
+  accent's hue (252) at the same lightness, so contrast holds; a product's theme layer sets its own.
+  
+  **Mark.** `AssistantMark` draws a neutral rounded tile with a four-point spark: it pulses while working (still under
+  reduced motion) and flattens to a bar on error. The previous character tile moved to the product that owns it.
+  
+  The other packages only change comments and test fixtures that named the product.
+- 88d1fcb: Without mise, `stackra dev`'s machine check (and `stackra doctor`) now checks the Node and pnpm on `PATH` instead
+  (STA-3777). It reads `node --version` and `pnpm --version` and compares them with the root `package.json`:
+  `engines.node`, and `engines.pnpm` or else the major version `packageManager` pins. A missing mise still only warns
+  (STA-3765); when both tools meet the app's versions the `mise installed` warning says so, with what mise adds (every
+  tool at the version `mise.toml` pins) and how to install it, and dev prints its warnings before it starts. When Node
+  or pnpm is missing or too old, dev stops, and the new `Node.js version` or `pnpm version` row names the version that
+  is needed. With mise installed the checks are unchanged. The prerequisites in the create and troubleshooting docs and the `create-stackra` README now agree: Node 24,
+  pnpm 12, git and Docker, with mise optional.
+- 6d76449: The CLI install guard reads only the `package.json` of each lockfile importer under `packages/` (STA-4029). Walking the tree also read manifests that are not members, and one that was not JSON broke the guard in CI.
+- dcd16e3: `stackra new seed-pack` now writes profile READMEs that already pass the app's own `oxfmt --check .`
+  (STA-2869). The demo README's first paragraph ran past 100 columns, and the paragraph naming the pack
+  check was wrapped by hand, so the starter's `proseWrap: "always"` reflowed both; they are now filled the
+  way the formatter fills them, whatever the product name. The feature kinds (`module`, `model`,
+  `migration`, `action`, `query`) now keep package.json dependencies in code-point order, as pnpm writes
+  them and oxfmt's package.json sort keeps them, instead of `localeCompare` order, which differed on case
+  and punctuation; the catalogs `stackra new` writes or extends in `pnpm-workspace.yaml` follow the same
+  order. A seed pack written before this release differs from the template under `stackra new --over`;
+  run `pnpm format` once to clear it.
+- ff63ae6: `stackra duplicate-exports` allows the Requirements Center codes and row shapes that `@stackra/requirements` owns and `@stackra/ui` mirrors in its parts' prop contracts (STA-3735): `RequirementCheckKind`, `RequirementItem`, `RequirementStatus`, `RequirementStep` and `RequirementStore`.
+- e1efa1a: `stackra create` and `stackra add` read a tarball whose `dist.tarball` names another host (a registry alias, such as `npm.stackra.figentra.com` while the registry moves to `npm.figentra.com`) by its npm path `/<name>/-/<file>.tgz` on the registry's own origin. Before, `npx @stackra/cli create` from `npm.figentra.com` stopped at "Fetching the starter" with `refused a URL outside the registry`. The licence token still goes only to the registry's origin, the integrity check still proves the bytes, and any other off-origin URL is still refused (STA-3765).
+- 59bd64d: `stackra new` adds `@stackra/locking` to a tenancy service with the actions, events, queues and scheduler it already
+  adds: gen now binds `SchedulerService` for the service's crons, and its tick lock is `@stackra/locking`'s `Locks`, so
+  the first `stackra gen` after the scaffold would otherwise stop on `generated_dependency_missing` (STA-3273).
+- 4a2e137: `stackra create --target workers` now gives each service what `stackra dev` starts on a Workers dev runtime, so a fresh
+  app runs on the first try (STA-3707). Before, the run stopped with "cannot start the local Workers runtime: ENOENT", and
+  under `catalogMode: strict` the app could not add the missing packages without catalog entries.
+  
+  - Each service's `package.json` gets `wrangler` (`catalog:deploy`, for `wrangler dev`) and `@electric-sql/pglite-socket`
+    with its `@electric-sql/pglite` peer (`catalog:`, for `pglite-server` when no `DATABASE_URL` is set) as
+    devDependencies. A dependency the service already declares is kept as it is.
+  - The root `pnpm-workspace.yaml` gets the catalog entries the starter lacks: wrangler 4.148.0 (the core `deploy` pin)
+    and pglite-socket 0.2.18, the release whose exact peer is the starter's PGlite 0.5.15. Its `allowBuilds` lets
+    `workerd` run the postinstall that fetches the runtime binary, unless the app already lists `workerd`.
+  - A test holds these versions to the core catalogs, so a wrangler or PGlite bump fails until a Workers app gets the
+    matching pins.
+- 4e46157: `stackra doctor` warns, instead of failing, when mise is not installed: mise is optional for an app, as the create docs say, so `stackra dev` on a clean machine without mise no longer stops before it starts. A mise whose pinned tools are missing still fails the check.
+- ed73bf9: **Generated code now typechecks, and every library member checks it.** The `library` preset of `@stackra/typescript-config` includes `.stackra/gen` and `.stackra/entry`, so a type error in what `stackra gen` writes (a schema, its `X$Check`, the wiring) fails the member's own `typecheck` instead of hiding until a consumer builds it. Every member of this repo passes with it (STA-1605).
+  
+  What gen writes differently:
+  
+  - **Object and array defaults** are `withDefault(schema)(() => literal)`, a new `@stackra/validation` export (with the type `DefaultLiteral`): the literal is typed by the field's output, so a nested code stays its literal type, a record keeps its value type and a nested `Duration` may be its ISO 8601 text. Before, zod's overloads widened `"page"` to `string` (TS2769).
+  - **`X$Check`** leaves out a model's computed getters and reads a generic shape (`ChangeBase<S>`) over `any` arguments (TS2344, TS2314). `Fields` and `InputFields` drop symbol keys such as MikroORM's `[OptionalProps]`.
+  - **The `~defaults` brand** is no longer written for a model or a generic shape, and the entity files no longer list it (TS2741, TS2428).
+  - **A driver-name field** whose port has no driver reaching the member is `z.string()` instead of `z.enum([])`, which refused every value.
+  - **Wiring**: an authored `DriverRegistry` augmentation (a package stand-in naming every driver of its port) is not declared a second time (TS2717); a client entry's same-named driver variant no longer duplicates the neutral one (TS1117); a package's `./worker` driver is listed only in a Worker member's wiring, except a portable one its `./node` entry also exports (`TurnstileCaptchaVerifierDriver`, ADR 0127): the manifest records that entry as `node` (`@stackra/platform`'s is regenerated), and a service or app lists it from `@stackra/platform/node`, so a service injecting `CaptchaVerifier` keeps `turnstile` beside `memory`; an imported class keeps the name its import gives it (`MikroORM` from `@mikro-orm/postgresql`, TS2305). `Wiring.platform` admits `Container`, whose constructor is private.
+  - **No module for a member off the container**: a member that does not declare `@stackra/container` gets no `module` class in its manifest, since gen writes it no `module.ts` (TS2307 in `.stackra/entry`).
+  
+  ### Driver names (manifest change)
+  
+  A port named after its member (`PlatformPushTransport` of `platform`, `RunwayProvider` of `runway`, `FiscalSigner` of `fiscal`) now also strips the rest of its name from a driver file's stem, as ADR 0263 names drivers by file prefix: `expo-push-transport.driver.ts` is `expo` (was `expo_push_transport`), `cloudflare-workers-provider.driver.ts` is `cloudflare_workers`, `cades-signer.driver.ts` is `cades`. These are the names the packages' own `DriverRegistry` stand-ins already used. A config that selected one of these drivers by its old long name selects it by the short name now; the committed manifests of `@stackra/platform`, `@stackra/runway` and `@stackra/fiscal` are regenerated. These three packages take a minor bump for it. An old name is no longer one of the port's drivers, so the container fails at boot naming the field, the value and the drivers, and never takes another driver in its place. A package that declares a port and the config field that selects its driver, but no driver of it (`@stackra/query`'s `QueueLeader`), now records that field in its manifest with no candidate: a host that lists another package's driver of the port selects it by that field and refuses a name that is none of its drivers, where before it took the only driver whatever the field said.
+  
+  Package schema fixes the new check found: `@stackra/analytics` destination `include` and `exclude` are optional, as `AnalyticsDestination` states (absent takes every event); `@stackra/panel`'s `pdfPage.heightMm` admits `undefined`; `@stackra/settings` stores a list of strings, as `SettingValue` allows; `@stackra/registry` states a catalogue action's `kind` and `dataClass`.
+  
+  Upgrading: run `stackra gen` and commit the regenerated manifests. A library member on the `library` preset now typechecks its generated files; fix what it reports in the source gen reads.
+- 1b8afaf: The `new` tool of `stackra mcp` takes every kind `stackra new` takes, `app:console`, `app:mobile`, `app:desktop`,
+  `app:docs` and the feature kinds included. Its old `kind` pattern refused the colon of the app kinds. `serveLocalMcp`
+  takes the kinds as `newKinds` and lists them as an enum in the tool's `inputSchema`. `stackra mcp` passes the CLI's
+  own list (`newKinds()`, read from the command's usage), so there is one list and no copy of it (STA-3659).
+- 79db420: `app:mobile` members are built by `stackra build --product` and shipped through Runway's store workflow (STA-3665). A
+  root runway mobile entry may name `member: apps/<name>` instead of a `template` line (exactly one of the two; a member
+  entry lists no `packages`). The mobile job packs the member into `.stackra/mobile/<app>` with `pnpm pack`
+  (`checkoutMember`, so `workspace:` and `catalog:` versions become exact), commits it, writes the Expo config and
+  `eas.json` there from the entry, and starts the EAS build; the member's own folder is never written. A dry run writes
+  the checkout and records the EAS build without starting it. The build manifest and the CLI report name the member, a
+  runway that names no line needs no `--scope`, and the store workflow builds from the same folder. In a product,
+  `stackra new app:mobile <name>` adds the `mobile.<name>` entry to the root runway, keeping its comments. A product with
+  no mobile member is unchanged.
+- a6a0a35: The Workers export now compiles MikroORM's entity functions in a fresh Node process each time. `registerEntities` keeps the first schema of each table for the life of a process, so when `stackra dev` re-exported a Workers service after an edit, the compile still saw the entities as they were before the edit, and the Worker ran with stale hydrators and comparators. The child process also no longer sees the deploy's tokens: it gets only the variables Node needs to start (STA-3765).
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+- e8c0bf2: A driver a Cloudflare Worker may load now has its whole import closure checked (ADR 0542 amendment of 2026-12-09, STA-3921). The new `worker-driver-closure` rule runs in `stackra validate --repository`, so in `pnpm validate`. It reads every driver from the committed manifests. For each driver gen's Workers wiring keeps, it walks the static imports inside the workspace: relative imports, `#...` imports and `@stackra/*` packages. It fails on any `node:` module outside `WORKER_NODE_BUILTINS`, and on any package of the new `WORKER_NODE_ONLY_PACKAGES` (`pg`, `ioredis`, `sharp`, ...), and it prints the import chain. Before, only gen's `nodejs_compat` flag kept these drivers working, and a later Node-only import would have failed only at run time.
+  
+  `WORKER_NODE_BUILTINS` is now the one `nodejs_compat` allow-list, linked to Cloudflare's Node.js compatibility page. It gains `node:timers/promises`. `workerDriverClosure` returns a row per driver: port, driver, runtimes, whether a Worker may load it, and whether its closure is clean, with each violation's chain. `stackra validate --repository --json` reports the rows as `workerDrivers`. `runtimeImportsOf` and `checkWorkerDriverClosure` are exported too. The `DriverOptions.runtimes` docs and the gen README name the check.
+- 607d63b: Every runtime refusal code is in the error-code catalogue (STA-3950). The error-code reference has a Runtime section with a row, a cause and a fix for the code of every `Refusal` subclass under `packages/` (292 codes, grouped by kind), and gen's `ERROR_CODES` carries them with the new tool `runtime`, so `stackra explain payment_unknown` and the MCP's `explain` tool answer for them. `@stackra/repo-checks` adds the `refusal-catalogue` rule (`refusalCatalogueFindings`), which `stackra validate --repository` runs: a refusal with no row, or a row with no refusal, is a finding.
+- fb63636: Fixes the unit tests on main found (STA-2705). `stackra test --coverage` and `stackra new action <name> --collection` reach their bodies: the commands did not declare the options, so the console refused them first. `stackra gen --json` reports every file a member wrote over the manifest pass and every round, not only the last round's, and counts the service runtime's files the same way. A tenant-owned model added to a service that runs `@stackra/tenancy` also declares `@stackra/scope` and `@stackra/entitlements`, which gen wires, so the next `stackra gen --strict` passes. The new-service scaffold pins `@vitest/coverage-v8` at 5.0.5, beside `vitest`. The service-only refusal of the engine-prepare command names the folder to run it from, not the hidden command.
+- e4ba982: Add `stackra new ui-package <name>` (STA-3669): one command makes a product UI package whose `./console`, `./landing`
+  and `./native` entries the Stackra shell lines load from the root runway's `packages` lists. Each entry is a default
+  `register(registry)` export with a working example part (a console page and its navigation link, a home page section
+  and its header link, a phone screen titled in every language), drawn with free `@stackra/ui` components, its words in
+  English and Arabic, and a test. `--entries` picks some (`--entries console,native`), all three by default, and
+  `--category` defaults to `experience`. The package exports one `./<entry>` per entry, each naming its file, authors its
+  `tsdown.config.ts` and `vitest.config.ts`, and adds `react-router` (console) and `react-native` (native) as peers. The
+  scaffold gains the `{{CAMEL}}` and `{{CONSTANT}}` tokens.
+- 825051d: `stackra structure --write-docs` writes the structure page with the Lucide icon `network`, as the docs now carry it; `sitemap` is Font Awesome's name and drew nothing. The error-code reference lists the docs site warnings `docs_site_url_missing` and `docs_share_card_fallback` (STA-3788).
+- 97351c1: `stackra create --target workers` gives each service `@stackra/locking` and `@stackra/cache`, the packages of the Durable Object classes the Workers preset binds, so a new Workers app type-checks on the first run (its Workers entry re-exports `LockObject` from `@stackra/locking/worker`).
+- f18c259: `stackra create --target workers` makes an app gen accepts again when a service installs `@stackra/tenancy`
+  (STA-3671). Runway's new `WORKERS_PACKAGE_PRESETS` holds the Workers presets that apply only to a service that installs
+  a package: for `@stackra/tenancy`, `tenancy.tenant_keys` on the `secret` KeyProvider and the `postgres` store, and the
+  root key secret `STACKRA_TENANT_ROOT_KEYS`. `create --target workers` writes that config into every environment and a
+  `secretsStore` block on the service's member (`<SERVICE>_SECRETS_STORE_ID`, one store secret per environment), so gen
+  no longer refuses the new app with `worker_driver_not_loadable`. In dev on local workerd, `stackra dev` generates a dev
+  root key once (kept in `.stackra/dev-secrets.json`) and hands it to the Worker in `.dev.vars`, and `@stackra/app/worker`
+  reads a plain string binding for a Secrets Store ref on a developer machine only (`STACKRA_WORKER_PLATFORM=local`).
+- f30737a: A new Workers app's first signed-in call now answers under `stackra dev` on local workerd with the default PGlite
+  (STA-3793). Two gaps are closed:
+  
+  - **No dev scope or owner.** `stackra dev` writes a dev run marker (`STACKRA_WORKER_DEV_RUN`) into the local
+    `.dev.vars`. It names the dev database: `pglite`, `postgres` or `none`. `workerDevRun` of `@stackra/app/worker`
+    answers only when three things hold: the marker, the local developer-machine platform and the `dev` environment.
+    Only then does the generated Workers boot seed the dev owner the engine boot seeds in dev: the scope root, the dev
+    scope or dev tenant and the owner snapshot, inside one `hyperdriveInvocation`. The engine boot and the Workers boot
+    now share these lines (`devOwnerBootLines`). The module seeders run in Node instead: `stackra dev` runs
+    `stackra db seed --profile minimal --env dev` over the direct URL after the migrations, because the seed list
+    imports `./testing` entries that no Worker bundle may carry. Runway refuses the marker as a deployed var or secret
+    (`WORKER_RESERVED_VARIABLES`), so a deployed Worker never seeds.
+  - **PGlite stalled the request.** PGlite serves one Postgres session. A `requiresNew` transaction inside a running one,
+    such as the IAM policy snapshot store's, opened a second connection that waited on the first forever. With the
+    marker set to `pglite`, the boot connects `HyperdriveDatabaseDriver` with the new `singleSession` option. That gives
+    one connection per invocation. A nested `requiresNew` in `runTransaction` and `CrudService` then runs as a savepoint
+    of the running transaction (`SHARED_SESSIONS`, `runInSharedSession`), and the caller's `app.*` settings are put back
+    after it. Deployed databases keep their own `requiresNew` connection.
+- 2f9d5a2: A Workers service on the Hyperdrive database now boots with MikroORM's entity functions compiled ahead of time. MikroORM builds each entity's hydrators, comparators and key getters with `new Function`, which Workers forbid, so every request of a new `stackra create --target workers` app failed with "MikroORM generated an entity function at runtime, which Workers forbid" (STA-3765). Gen's Workers boot now imports `./orm-functions.worker` (a stand-in gen writes, with its types) and hands it to `HyperdriveDatabaseDriver.connect` as `compiledFunctions`; the CLI's Workers export (`stackra runway workers:export`, `stackra dev` on Workers and every Workers build) bundles the member's registrations with the esbuild of its wrangler, runs `compileOrmFunctions` of its `@stackra/database/node` in Node, and writes the module over the stand-in.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [ef71f40]
+- Updated dependencies [dac959f]
+- Updated dependencies [999fbe2]
+- Updated dependencies [776b4fe]
+- Updated dependencies [f01e48f]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ccc0fe3]
+- Updated dependencies [f934edc]
+- Updated dependencies [6d76449]
+- Updated dependencies [7974a56]
+- Updated dependencies [c592ae4]
+- Updated dependencies [2881d96]
+- Updated dependencies [de37cec]
+- Updated dependencies [05f5e7f]
+- Updated dependencies [33a32a6]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [6d65c73]
+- Updated dependencies [5961e4a]
+- Updated dependencies [b4c6937]
+- Updated dependencies [e89fdc8]
+- Updated dependencies [959947a]
+- Updated dependencies [3b38a38]
+- Updated dependencies [7e62664]
+- Updated dependencies [2c1e90d]
+- Updated dependencies [f67e722]
+- Updated dependencies [0aeb582]
+- Updated dependencies [32bd94a]
+- Updated dependencies [86f49d2]
+- Updated dependencies [b78ff0c]
+- Updated dependencies [5c1899e]
+- Updated dependencies [1b8afaf]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [f67e722]
+- Updated dependencies [7fd114b]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [cbc58a2]
+- Updated dependencies [607d63b]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [9a976af]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [96f0465]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [576ba5a]
+- Updated dependencies [0e70a26]
+- Updated dependencies [a20dd59]
+- Updated dependencies [2f680c0]
+- Updated dependencies [daf2fba]
+- Updated dependencies [996b6ef]
+- Updated dependencies [92c12b9]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [d80908e]
+- Updated dependencies [8dd84ce]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+- Updated dependencies [2f9d5a2]
+  - @stackra/gen@0.37.0
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/repo-checks@0.37.0
+  - @stackra/mcp@0.37.0
+  - @stackra/console@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/agents@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/skills@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,0 @@
----
-"@stackra/settings": patch
----
-
-`SettingRevisionStore` now has a config selector, `settings.revisions` (`memory` by default, like `settings.store`, or `postgres`), and both Postgres stores, `PostgresSettingRevisionStoreDriver` and `PostgresSettingValueStoreDriver`, declare `runtimes: ["node", "worker"]` (ADR 0542 decision 5), so `stackra gen` no longer refuses a service on `@stackra/settings` sent to `cloudflare-workers` with `worker_driver_not_loadable settings.SettingRevisionStore` (STA-3883). Before, the port had two drivers and no field to pick one: the Workers wiring narrowed it to `memory` without a word, and on the engine the container failed with `UnresolvedPortError`. Both drivers reach Postgres only through their model services (`Database`, on Hyperdrive on Workers) and import no Node built-in, the same as tenancy's `PostgresTenantDataKeyStoreDriver`. Production sets `settings.revisions: postgres` beside `settings.store: postgres` in each deployed environment of runway.yaml, on the engine and on Workers alike.

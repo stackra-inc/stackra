@@ -1,5 +1,583 @@
 # @stackra/runway
 
+## 0.37.0
+
+### Minor Changes
+
+- 4c69ecf: `@stackra/cli` no longer installs the `@stackra/app` runtime (STA-3917, owner ruling "slim the cli"). `pnpm dlx @stackra/cli` used to pull in the app runtime and everything under it (CSP, cache, database, notifications' dependencies) for a handful of names. Counted from the lockfile, the CLI's production closure drops from 450 packages (66 workspace packages, 9 of them runtime) to 244 (19 workspace packages, none runtime).
+  
+  - The CLI signs dev tokens itself: `stackra dev`, `stackra dev token` and the console line of `stackra dev` use the CLI's own copy of the dev issuer's facts and signer. `@stackra/app` keeps the verifier; a parity test holds the two equal, and a CLI-made token is still checked against the app's `verifyCallToken`.
+  - `EdgeKvPrefix` and the `EdgeKvWriter` port moved from `@stackra/app/contracts` to `@stackra/contracts`. `@stackra/app/contracts` re-exports both, so existing imports keep working, and a driver bound to the port resolves as before; the port's manifest key is now `contracts.EdgeKvWriter`. `@stackra/runway` no longer depends on `@stackra/app`.
+  - A new CLI test counts `@stackra/cli`'s production dependency closure from `pnpm-lock.yaml` and fails when it holds a runtime package or grows past `CLI_INSTALL_BUDGET.packages`.
+  
+  ADR 0282 is amended (2026-12-09: the slim CLI).
+- dac959f: `stackra dev` runs a service on local workerd with no Docker when the dev environment sends services to Cloudflare
+  Workers (`environments.dev.destinations.services: cloudflare-workers`, which `stackra create --target workers` now
+  writes with the Workers driver preset). It exports the dev Workers build, uses the Postgres `DATABASE_URL` names or
+  starts PGlite (`@electric-sql/pglite-socket`), migrates it, serves through `wrangler dev` with local queues, Durable
+  Objects, KV and R2, fires the Cron Triggers every minute and reloads on edits. Runway adds `DevServiceRuntime`,
+  `devServiceRuntimeOf`, `WORKER_DEV_SETTINGS` and `renderWorkerDevConfig`. A dev environment without the line keeps
+  the self-hosted engine and its Docker dev compose (STA-3294).
+- c9b8037: Check the whole non-interactive EAS sequence before a build or submit (STA-3701).
+  
+  - `runway eas preflight <app>` checks, for the platform and action: `submit.<profile>.ios.ascAppId` in `eas.json`, an
+    App Store Connect API key (named in the submit profile, or linked on Expo and recorded as
+    `mobile.<app>.eas.ascApiKey: expo`), the Apple team id and type (`identity.ios.team`, `eas.appleTeamType`), and the
+    first Android upload by hand (`stores.google.firstUpload: done`). It names each missing step with its fix and exits 1,
+    and notes a capability change since `--since` so the profile is refreshed.
+  - `EasProviderDriver` takes `preflight` (run before a store build and before a submit with the job's or the build's
+    platform; an error stops the job before eas runs) and `env` (the Apple team variables, passed to `eas build` and
+    `eas submit`). The mobile job (`runMobileJob`, a merge-started build) and the product deploy's submissions
+    (`deployProduct`, iOS: the linked API key and the Apple team) set both, so the check runs in the real pipeline. A
+    scope's white-label build never gets the root app's Apple team.
+  - New exports: `easPreflight`, `appleTeamEnvOf`, `EAS_SEQUENCE`, `EasSequenceStep`, `APPLE_TEAM_TYPES` and the type
+    `EasPreflightFinding`.
+- ed73bf9: **Generated code now typechecks, and every library member checks it.** The `library` preset of `@stackra/typescript-config` includes `.stackra/gen` and `.stackra/entry`, so a type error in what `stackra gen` writes (a schema, its `X$Check`, the wiring) fails the member's own `typecheck` instead of hiding until a consumer builds it. Every member of this repo passes with it (STA-1605).
+  
+  What gen writes differently:
+  
+  - **Object and array defaults** are `withDefault(schema)(() => literal)`, a new `@stackra/validation` export (with the type `DefaultLiteral`): the literal is typed by the field's output, so a nested code stays its literal type, a record keeps its value type and a nested `Duration` may be its ISO 8601 text. Before, zod's overloads widened `"page"` to `string` (TS2769).
+  - **`X$Check`** leaves out a model's computed getters and reads a generic shape (`ChangeBase<S>`) over `any` arguments (TS2344, TS2314). `Fields` and `InputFields` drop symbol keys such as MikroORM's `[OptionalProps]`.
+  - **The `~defaults` brand** is no longer written for a model or a generic shape, and the entity files no longer list it (TS2741, TS2428).
+  - **A driver-name field** whose port has no driver reaching the member is `z.string()` instead of `z.enum([])`, which refused every value.
+  - **Wiring**: an authored `DriverRegistry` augmentation (a package stand-in naming every driver of its port) is not declared a second time (TS2717); a client entry's same-named driver variant no longer duplicates the neutral one (TS1117); a package's `./worker` driver is listed only in a Worker member's wiring, except a portable one its `./node` entry also exports (`TurnstileCaptchaVerifierDriver`, ADR 0127): the manifest records that entry as `node` (`@stackra/platform`'s is regenerated), and a service or app lists it from `@stackra/platform/node`, so a service injecting `CaptchaVerifier` keeps `turnstile` beside `memory`; an imported class keeps the name its import gives it (`MikroORM` from `@mikro-orm/postgresql`, TS2305). `Wiring.platform` admits `Container`, whose constructor is private.
+  - **No module for a member off the container**: a member that does not declare `@stackra/container` gets no `module` class in its manifest, since gen writes it no `module.ts` (TS2307 in `.stackra/entry`).
+  
+  ### Driver names (manifest change)
+  
+  A port named after its member (`PlatformPushTransport` of `platform`, `RunwayProvider` of `runway`, `FiscalSigner` of `fiscal`) now also strips the rest of its name from a driver file's stem, as ADR 0263 names drivers by file prefix: `expo-push-transport.driver.ts` is `expo` (was `expo_push_transport`), `cloudflare-workers-provider.driver.ts` is `cloudflare_workers`, `cades-signer.driver.ts` is `cades`. These are the names the packages' own `DriverRegistry` stand-ins already used. A config that selected one of these drivers by its old long name selects it by the short name now; the committed manifests of `@stackra/platform`, `@stackra/runway` and `@stackra/fiscal` are regenerated. These three packages take a minor bump for it. An old name is no longer one of the port's drivers, so the container fails at boot naming the field, the value and the drivers, and never takes another driver in its place. A package that declares a port and the config field that selects its driver, but no driver of it (`@stackra/query`'s `QueueLeader`), now records that field in its manifest with no candidate: a host that lists another package's driver of the port selects it by that field and refuses a name that is none of its drivers, where before it took the only driver whatever the field said.
+  
+  Package schema fixes the new check found: `@stackra/analytics` destination `include` and `exclude` are optional, as `AnalyticsDestination` states (absent takes every event); `@stackra/panel`'s `pdfPage.heightMm` admits `undefined`; `@stackra/settings` stores a list of strings, as `SettingValue` allows; `@stackra/registry` states a catalogue action's `kind` and `dataClass`.
+  
+  Upgrading: run `stackra gen` and commit the regenerated manifests. A library member on the `library` preset now typechecks its generated files; fix what it reports in the source gen reads.
+- 11ecbb1: A mobile build now fails before it goes to Apple when a linked native module lacks its iOS purpose string (STA-3692).
+  Apple scans the binary at upload and refuses a build that links a protected API without one (ITMS-90683), even when the
+  app never asks for the permission: `expo-file-system` links the photo library, for example.
+  
+  - `@stackra/runway/node` exports `checkPurposeStrings({ modules, expo, locales })`. It reads the Info.plist keys each
+    linked module needs (`LINKED_PURPOSE_STRINGS`). It finds the strings in `ios.infoPlist` and in the config plugins'
+    options (`purposeStringsOf`; an option set to `false` removes its key). It requires a translation in every locale
+    file `expo.locales` names. Each finding names the key, the module and, for a translation, the locale.
+  - `runMobileJob` runs the check on the template checkout before it writes or builds anything. It checks the
+    modules the binary links (`linkedNativeModules`: the template's dependencies with the modules they bring in, so
+    `expo` alone still counts `expo-file-system` through `BUNDLED_NATIVE_MODULES`), less the modules the disabled
+    capability flags leave out, and refuses with a `RunwayInvalidError` per missing string.
+  - `@stackra/repo-checks`: `json-configs` allows an app's `locales/<locale>.json`, the strict JSON Expo reads for
+    translated Info.plist strings.
+  - The Stackra mobile app ships a string for every permission its modules link, in English and Arabic
+    (`locales/ar.json`). Its README explains how to add a module with its purpose strings.
+- d855108: A production watch for every member app (STA-3695, lifted from Tanel's launch watch). Uptime monitors only say a host
+  answers; the watch is a read-only Playwright smoke against the live hosts that says the page works, every 15 minutes
+  and after each deploy.
+  
+  - `@stackra/testing/e2e` adds the watch:
+    - `prodWatchPreset`: the prod config, one project per locale, device and colour scheme (EN and AR, desktop and
+      phone, light and dark).
+    - `watchFaults`: page errors, first-party console errors, first-party 4xx and 5xx responses, broken images,
+      horizontal overflow and empty headings.
+    - `blockWrites`: every first-party write is answered in the browser, so production gets nothing.
+    - `faultSignature` and `dedupeFaults`: one fault across variants is one alert, and a quieted fault none.
+    - `appendFaults`: the findings file. `fileFaults` and `fileFindings` open one issue per fault, and a repeat comments
+      on the open one.
+    - `linearFaultTracker`: the Linear driver of the `FaultTracker` port.
+  - `@stackra/runway` reads `observability.prodWatch` (`config`, `environments`, `everyMinutes`, `afterDeploy`):
+    - `prodWatchPlan(root, environment)` is the watch of one environment, with `PROD_WATCH_DEFAULTS` filled in
+      (production, every 15 minutes, after each deploy).
+    - `prodWatchUnits` renders its systemd user timer and service.
+    - The root JSON schema lists the block.
+  - `@stackra/cli`: `stackra deploy` runs the watch once after a deploy of a watched environment. The watch files its own
+    faults and never changes the deploy's exit code. The new `stackra prod-watch run --env <environment>` runs it now,
+    and `stackra prod-watch units` prints the timer and the cron line.
+  - `@stackra/infra-observability` accepts the same block, so a runway that declares a watch keeps its monitors.
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+- d114007: The mobile job (`runMobileJob`) now enforces ADR 0545 decision 6 (Apple guidelines 4.2.6 and 4.3 for white-label apps,
+  STA-3734). A white-label variant is refused, once and before any checkout or write, with every problem listed and the
+  ADR named:
+  
+  - under the platform's App Store account (`owner: "platform"`), always. `<store>/apple-guidelines.json` no longer
+    unlocks it, `buildOnly` does not either, and the internal `APPLE_GUIDELINE_CHECKS` and `APPLE_GUIDELINE_RECORD`
+    constants are gone. **Breaking for a product that built managed white-label iOS apps:** move those members to their
+    own App Store Connect key, or to the product's picker app (a product app with no variant, which builds as before);
+  - under the platform's Google Play account, while the new root runway setting
+    `mobile.<app>.whiteLabel.platform.playMemberBinaries` is off (absent or `false`, the default);
+  - under the scope's own accounts (`owner: "scope"`, not `buildOnly`): without the new `connections` port on
+    `MobileJobRequest` (a `MobileConnectionLookup`, new `./node` types `MobileConnectionLookup` and
+    `MobileConnectionFacts`; fail closed), while a Connection is not in the vault, while the App Store Connection names no
+    Apple team or a team in the new `whiteLabel.platform.appleTeams` (or the app's own `identity.ios.team`), or no
+    platform team is named; while the variant's new `member.legalName` is missing, or its new `listing.seller` and
+    `listing.copyright` do not name it; and while a distinctness question has no answer in `listing.distinctness`. The
+    questions are the new `whiteLabel.distinctness`, else `WHITE_LABEL_DISTINCTNESS_DEFAULTS` (new `./node` export:
+    `name_and_brand`, `own_content`, `features`, `support_url`, `privacy_url`).
+  
+  The OS event `white_label.build.requested.v1` (`WhiteLabelBuildRequested`) takes optional `member` and `listing`, which
+  `whiteLabelVariantOf` carries into the variant with blank parts dropped. The root runway JSON schema
+  (`schema/root.json`) gains `whiteLabel.platform` and `whiteLabel.distinctness`. `WHITE_LABEL_PUBLISHING_WORDS` (new `.`
+  export) is the console's mobile settings text on the choice (own accounts, the picker app or the installable web app),
+  in English and Arabic. The Requirements Center gate (`requirements`) runs after these checks.
+- fa3ae59: Create the Cloudflare queues, R2 buckets and KV namespaces a product's Worker members declare (STA-3856, plan gap G5).
+  
+  - `runway resources <plan|apply> <env> [--names]` reads `targets.cloudflare-workers.members`: a generated service's
+    queues from gen's facts with the environment prefix, plus the dead letter queue of each consumed queue; its R2
+    buckets (named by their `service.buckets` variable, else `<worker>-<binding>`); its KV namespaces (titled
+    `<worker>-<binding>`); and a hand-written member's `wrangler.jsonc` queues, buckets and placeholder KV ids.
+    `--names` prints the plan and calls nothing, `plan` compares with the account, `apply` creates only what is missing.
+    It never deletes, and it refuses a KV title two namespaces share.
+  - `apply` records the bucket names and namespace ids in `.stackra/runway/cloudflare-resources.<env>.json`;
+    `cloudflareResourceEnvOf(root, env)` reads them back for the Workers deploy.
+  - New exports: the `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types from
+    `.`; `CloudflareApiResourcesDriver`, `MemoryCloudflareResourcesDriver`, `provisionCloudflareResources` (the stage
+    `stackra runway up` calls), `readCloudflareResourcePlan`, `writeCloudflareResourceIds`, `cloudflareResourceEnvOf`
+    and `CLOUDFLARE_RESOURCES_FILE` from `./node`.
+- 59bd64d: `stackra deploy` and `stackra promote` now ship to Compose (STA-3273, plan A16 and A17).
+  
+  - `ComposeProviderDriver` is the `compose` deploy provider. Run `stackra deploy --env <env>` on the Docker host, from
+    a checkout of the commit. It exports the build folder, builds the image, runs `compose up` and records the commit in
+    `deploys.jsonl`. It then checks the deploy: the environment must run that commit, and every replica of the member
+    that serves the probe routes must answer `/healthz` and `/readyz` on its published port the way gen's probe routes
+    do. `stackra promote --to <env>` builds the promoted commit again for that environment, since the image holds the
+    environment's address. The commit it promotes is read from this host's record, so when staging and production run
+    on different hosts, pass `--sha`. Rollback runs a recorded up's images again. A target with a region or a dedicated
+    deployment is refused, and so is a target of any kind but `services` (such as `web: compose`).
+  - With `secrets.sync: on-deploy`, `stackra deploy` syncs the services' secrets into Encore only when they ship to
+    `encore-cloud`. A `compose` environment reads its secrets file on the host (`stackra runway compose secrets`).
+  - `stackra runway compose export [--env <env>]` is the build-folder export as a CLI step. It writes
+    `.stackra/build/app/` from every `services/` folder with a `package.json`, through gen's exporter, or writes nothing
+    and names each refusal.
+  - `compose` is a driven destination (`DRIVEN_TARGETS`). It has left `PLANNED_DESTINATIONS`, which is now empty, so
+    `runway validate` no longer warns about it. A self-hosted environment still needs no region.
+  - `composeUp` takes an optional `sha` and records it. `composeExport` and the `ComposeExporter` type are exported from
+    `@stackra/runway/node`, beside the driver.
+- 59bd64d: Compose on one host is the first self-hosted target (loop 1 step 10, STA-3273).
+  
+  `stackra runway compose build|render|secrets|smoke|up|down` builds the app image and runs one environment of it on a
+  Docker host. Each environment has its own folder, `.stackra/deploy/compose/<env>/`, and its own Compose project.
+  
+  - `build` makes the image from the build folder, `.stackra/build/app/`:
+    - It runs a frozen `pnpm install` of the locked production packages, in a run with no Docker socket and as the
+      invoking user. The package store stays in the container, never in the image.
+    - It builds the engine image from a read-only copy and pushes it to a throwaway loopback registry, so no container
+      holds the Docker socket. The engine is pinned by SHA-256, and its telemetry is off.
+    - It builds the app image in several stages. The image runs as a non-root user and has a health check on
+      `/healthz`.
+  - `render` writes `compose.yaml`, with every image pinned, and `roles.sql`. An `--image` given here or to `up` stays
+    pinned until the next build.
+  - `secrets` writes `secrets.env` with mode 0600, from the operator's environment. It refuses a name Runway or the
+    runtime uses itself.
+  - `smoke` boots the image with no network. Without its variables the image must refuse to start; with throwaway
+    placeholders it must answer `/healthz`.
+  - `up` smokes the image, then starts the services in order:
+    1. Postgres;
+    2. a one-off that makes the least-privilege app and migration roles, with the passwords passed only through psql's
+       environment;
+    3. the event queue;
+    4. a one-off migration, run as the migration role;
+    5. `infra.app.replicas` app containers, published on 127.0.0.1, read-only and non-root.
+  
+    It refuses a Postgres major change on existing data, and records each run so an earlier image can be run again.
+  
+  - `down` stops one environment's project only, and removes only its volumes and images.
+  - `render` refuses an app whose crons never start the in-process scheduler.
+  
+  The pure planners are exported from `@stackra/runway`: `composeDeployOf`, `databaseRolesSqlOf`, `runtimeConfigOf`,
+  `secretsFileOf`, `composeSecretNamesOf` and the two Dockerfile writers.
+  
+  `@stackra/scheduler` exports `startInProcessScheduler`, the cron timer of an always-on self-hosted target. It starts
+  only under `STACKRA_SCHEDULER=in-process`. Each minute it ticks `SchedulerService`, whose lock and fire records let
+  one replica through. `TickOptions.crons` now also takes a list of keys, and gen's `cron.ts` starts the timer with the
+  member's own keys, so two members in one image never push each other's crons. It is proven on Postgres by an
+  integration test that uses the Postgres queue store, not yet on Compose with a gen-built app.
+  
+  `@stackra/queue` exports `startInProcessQueueWorker`: under `STACKRA_QUEUE_WORKER=in-process`, which the Compose file
+  sets when the group has a database, it works each queue in every replica, so stored jobs run on a host with no worker
+  deployment. Gen's `queues.ts` starts it. The node entries of `@stackra/queue` and `@stackra/locking` now export their
+  migrations (`CreateJobsMigration`, `AddJobFairnessMigration`, `ContractQueueTenancyMigration`,
+  `CreateLockTokensMigration`).
+  
+  `@stackra/gen/node` exports the experimental `experimentalExportBuildFolder`, which writes the build folder:
+  
+  - the runtime folder's engine app, without links;
+  - a lockfile subset of the workspace's, covering every transitive production package, checked against every member's
+    `package.json`, with the workspace's overrides and patches;
+  - the build facts (`stackra-build.json`);
+  - a migrator that keeps `stackra db migrate`'s `schema_migrations` bookkeeping and applies the packages' migrations
+    with the app's own, each under its timeout header;
+  - the local tarball packages of an app made from packed tarballs, with the lockfile pointing at the copies.
+  
+  A run of a real two-service app on Compose fixed the rest of the path: gen binds the outbox's ports, `SchedulerService`
+  and its stores; a consumed event mirror may share its producer's wire name in one process; each member keeps its own
+  broker topic under a shared name; the roles SQL makes the packages' system-access role for the migration role; and the
+  migrator gives the app role the migration role's rights. `SchedulerService` takes its tick lock from
+  `@stackra/locking`, so a service that declares `@stackra/scheduler` now declares `@stackra/locking` too: `stackra gen`
+  names it when it is missing (`generated_dependency_missing`), and `stackra new` adds it to a tenancy service.
+  
+  Each service member now runs in its own process: `compose build` builds one image per member (the engine's
+  `--services` selection), and the Compose file runs each as `app-<member>` with `STACKRA_HOSTED_SERVICES` (only that
+  member boots: `@stackra/app` exports `isHostedService`, and `createApp` answers a placeholder for an unhosted member)
+  and `STACKRA_QUEUE_NAMESPACE` (`@stackra/queue`'s Postgres driver keeps each member's queue names apart). The CronJob
+  name helpers moved to `@stackra/support`, so `@stackra/scheduler` no longer brings gen into an image, and the build
+  folder's lockfile leaves out unreached optional peers that are test or build tools (vitest, vite, type packages),
+  keeps every other one (a lazily imported runtime driver), reports what it left out, and refuses when the runtime code
+  imports one it would leave out.
+  
+  Members are named by member key everywhere Runway sets something per member; the engine service name (which a member
+  may adopt) only selects its build and keys service discovery. The hosted list fails closed: gen writes the member keys
+  each image bundles into its server entry (`createApp`'s `bundle`), each image bakes in its member, and `@stackra/app`'s
+  `checkHostedServices` refuses to start on a name the image does not bundle, or on an unset list on a self-hosted image
+  of several members. An app of several members always runs one image per member: `--image <member>=<image>,…`,
+  `pin.json` and `deploys.jsonl` keep every member's image, and `up --rollback previous|<at>` brings all of them back
+  together. The engine image is pulled by the digest its push left. `up` refuses Postgres below 16.
+  
+  The migration role no longer has `CREATEROLE` or `ADMIN` on the system-access role: the roles one-off makes that role
+  (`NOLOGIN`, no password) and grants it with `SET` only, refuses any other holder, and gen's engine copy of each package
+  migration needs nothing more. An integration test runs the roles file and the migrator on Postgres and checks every
+  right. The migrator refuses an unrun file at or below the applied version and moves bare queued jobs into their
+  member's namespace. `@stackra/queue` adds `queue.0004_add_namespaced_reservation`: a reservation or dead-letter claim
+  with no queue named keeps to its namespace. `@stackra/scheduler`'s tick lock is per member
+  (`STACKRA_SCHEDULER_NAMESPACE`). The in-process queue worker pauses when its work returns with no error.
+  
+  The export refuses two services that declare one route (members built together share a host app), finds a
+  subscription's topic through its own file and import, and follows npm aliases. Gen no longer puts model factories in
+  the server wiring, which kept a production image from starting.
+  
+  The runtime folder's `tsconfig.json` now maps the engine's `~encore/*` folder, so an image whose service reads its
+  auth data can start.
+- 59bd64d: `stackra runway compose deploy <env>` ships Compose stacks to an SSH host (STA-3856, gap G1). A Compose stack is a
+  server that cannot run on Workers, such as ZITADEL with its own Postgres 17 on the ops host.
+  
+  - The root runway declares the stacks under `targets.compose.hosts` and `targets.compose.stacks`. A host has an SSH
+    alias, a folder and its own Docker networks. A stack has digest-pinned images, plain environment, secret names, named
+    volumes, health checks, a tunnel route, a health timeout and how many revisions to keep.
+  - With no switch, or with `--names`, it prints the names and touches nothing. `--apply` reads each secret name from the
+    vault, stores the revision on the host, runs `docker compose up --wait` and records the revision. If the revision is
+    not healthy, the previous one runs again. `--rollback` steps back one good revision.
+  - A stack's `outputs` name a value a service writes once it runs, such as ZITADEL's first-instance token. After a
+    healthy up, each output the vault does not hold yet is copied from its container into the vault by name
+    (`STACKRA_ZITADEL_BOOTSTRAP_TOKEN` for the identity stage), never printed. The result lists them.
+  - A re-apply of an unchanged runway changes nothing. A secret value reaches the host only on the SSH session's standard
+    input. It is never in an argument, a file Runway writes, or a log line.
+  - New ports: `ComposeHost` (`ssh` and `memory` drivers), `VaultReader` (`infisical` and `memory`; the outputs go
+    through the existing `VaultWriter`) and `TunnelIngress`
+    (`report` and `memory`). `deployCompose(plan, deps)`, `rollbackCompose`, `composeStackPlanOf` and
+    `composeStackPlansOf` are exported from `@stackra/runway/node` for `stackra runway up`.
+- 66f4d11: Print the after-cutover checklist of a host or domain move (STA-3688).
+  
+  - `runway cutover checklist --from <old host> --to <new host> [--env <env>] [--summary <file>]` reads the root
+    runway's `providers.oauth` (each external sign-in provider's callback path), the identity seed's redirect and
+    post-logout URIs and Sign in with Apple, and every member manifest's webhook-receiving `integrations`, and prints
+    each URL once with its old and new form and where to change it, plus the fixed steps: deploy the prep before the
+    flip, create DNS early, list both host sets for Turnstile, the Stripe portal return link, and the CSP errors of tabs
+    left open. `--summary "$GITHUB_STEP_SUMMARY"` writes it to the run summary too.
+  - New exports: `cutoverChecklist`, `renderCutoverChecklist`, `CUTOVER_CONSOLES` and the types `CutoverChecklistItem`
+    and `CutoverSources`.
+  - Docs: a new "Moving an app to a new host" runbook that explains `state_not_found` after a move.
+- caed5a9: `stackra deploy --env <environment>` runs the environment's Figentra Data step first (ADR 0544 decision 8, STA-3842).
+  
+  - Whenever the deploy ships services or Workers, each Figentra Data cluster that the root runway's
+    `engine: figentra-data` resources name for the environment is a data target. It is planned against the live
+    cluster, read only, and listed with the other targets: `<environment>/data/<cluster> → figentra-data`, then one
+    line per change.
+  - A data change is written only with `--confirm <project>-<environment>`, typed by the owner (`--confirm pay-staging`);
+    any other value is a usage error. Without it, a plan with changes stops the deploy before any write, and the rest
+    ships only when the data plan is empty. A refused plan writes and ships nothing, with or without `--confirm`. A
+    deploy to an environment that declares an approval (production) proves it before any cluster is read.
+  - The summary after a deploy starts with one line per data target, in the shape of the other targets:
+    `<environment>/data/<cluster> <commit> <unchanged|applied|waiting|refused> (figentra-data: …)`.
+  - A dry run plans the data targets first and exits 1 on a refused data plan. Without the cluster's admin URL it lists
+    the declared databases, roles and extensions instead. A real deploy checks every data target before it reads any
+    cluster, and refuses when the job lacks a cluster's admin URL or the Hyperdrive driver a declared configuration
+    needs.
+  - New exports: `dataTargetsOf`, `deployConfirmation` and the type `DataTarget` from `@stackra/runway`; `deployData`
+    and the types `DeployDataOptions`, `DeployDataOutcome` and `DeployDataReport` from `@stackra/runway/node`.
+    `runway data plan` prints the same lines as the deploy's data step.
+- 1d4fa1d: Figentra Data (ADR 0544, proposed; STA-3616): Runway provisions a service's Postgres database on a self-hosted cluster
+  run by Pigsty, from configuration. A cluster file (`DATA_CLUSTER_SCHEMA`, defaults in `DATA_DEFAULTS`) declares the
+  servers, settings, extension allowlist, backups and maintenance window; a root runway resource with
+  `engine: figentra-data` and a `data` block (`DATA_DATABASE_SCHEMA`) declares each database. New `runway data` actions
+  plan, apply, drift, status, render (Pigsty inventory and OpenTofu inputs), import, rotate, archive, drop, migrate, seed,
+  switchover, failover-plan, drill and restore-plan. New ports `DatabaseCluster`, `DatabaseProvisioner`,
+  `HyperdriveConfigs` and `DatabaseBackups`, with `postgres`, `pigsty`, `pgbackrest`, `cloudflare-api`, `infisical` and
+  memory drivers, and `runDatabaseProvisionerConformance` for driver authors. Passwords are generated in the job, sent
+  to Postgres only as SCRAM verifiers and written blind to the vault; Hyperdrive caching is always off.
+- dff2483: `stackra runway identity <plan|apply> <environment>` bootstraps the identity provider (self-hosted ZITADEL) from the
+  root runway's `providers.zitadel.bootstrap` block (STA-3856, gap G2 of the identity staging plan).
+  
+  - `apply`, in a proved CI job, finds or creates the organisation and the project, each OIDC app (a `bff` is a
+    confidential web client with a client secret, a `native` app a PKCE client), the admin machine user with its instance
+    roles (`org_manager` by default) and personal access token, and the auth-events Actions v2 target with its event
+    executions. A second run issues nothing; drifted callbacks and the events endpoint are brought in line, and an admin
+    token that expires within 30 days is renewed. `--rotate` issues every secret again.
+  - Every value the IdP issues goes into the vault by name, never into a log: the project id as
+    `STACKRA_BEARER_AUDIENCE`, the client secret as `IDENTITY_BFF_CLIENT_SECRET`, the admin token as
+    `IDENTITY_IDP_ADMIN_TOKEN` and the signing key as `IDENTITY_IDP_EVENTS_SIGNING_KEY` (each name can be changed). It is
+    written to every `vault` location of the environments the instance serves. A consumer product's location lists only
+    the names it needs, so a consuming product gets its copies in the same run. `--write` replaces the instance's
+    `ref:identity.projectId.<instance>` values in `runway.yaml` with the project id.
+  - The bootstrap token is read from `STACKRA_ZITADEL_BOOTSTRAP_TOKEN`, and the vault through the `infisical` driver.
+  - New exports: the `IdentityProviderAdmin` port, `identityApplyPlan`, `IDENTITY_BOOTSTRAP_SETTINGS` and the types
+    `IdentityApplyPlan`, `IdentityAppSpec`, `IdentityAppLive` and `IdentityEventsSpec` from `@stackra/runway`; and
+    `applyIdentity` (the stage `stackra runway up` calls), `writeIdentityAudience`, `ZitadelIdentityProviderAdminDriver`,
+    `MemoryIdentityProviderAdminDriver` and the types `ApplyIdentityOptions` and `IdentityApplyOutcome` from
+    `@stackra/runway/node`.
+  - `@stackra/infra-identity` lets the `bootstrap` block through `providers.zitadel` unchecked.
+- b4266e3: A service member's own `environments.<env>.destinations.services` is now checked and followed (ADR 0542 decision 2,
+  STA-3559). `runway validate` and `stackra validate --repository` refuse a name that is not a service destination with
+  a driver (`checkServiceDestinations`; a misspelt `cloudfare-workers` used to make gen write nothing and the deploy skip
+  the service, silently), and refuse a `cloudflare-workers` line whose service the root's
+  `targets.cloudflare-workers.members` does not list by key or path, since no deploy would ship it. An own `compose` line
+  is a warning, as the root's is (`plannedServiceDestinations`). The secret sync follows the member's own destination
+  too: a service a member sends to Workers hands its secret names to the Workers provider while the root still sends the
+  rest to Encore, and the generated gateway's names stay with the services that make the Encore app.
+- 6b7072c: A service member's `runway.yaml` may now send that service somewhere other than the root's services destination, one
+  environment at a time: `environments.<env>.destinations.services` (ADR 0542 decision 2, STA-3559). A repository can
+  then run some services on Cloudflare Workers and keep the rest where the root sends them. Before, gen already read a
+  member's own destination, and the root schema's text said a member may override its own, but the service schema
+  refused the key, so `runway validate` failed on the only way to do it. The block is closed: only `services`, a
+  non-empty destination name. `runway show --resolved --member` shows the member's choice as its `destination`, marked
+  `member`, over the root's line in that environment only. A Workers service still ships only with its
+  `targets.cloudflare-workers.members` entry in the root runway.
+- 48f64bb: The mobile job (`runMobileJob`) now has a Requirements Center gate (ADR 0545 open question 3, STA-3735). A white-label
+  build under a scope's own store account (`owner: "scope"`) takes a new optional `requirements` on `MobileJobRequest`, a
+  `MobileRequirementsGate` (new `./node` types `MobileRequirementsGate` and `MobileMissingRequirement`) that answers which
+  required items of the scope are not done for a store. Before any checkout or write the job asks it for each own-account
+  store and, if any item is open, refuses once with `RunwayUnresolvedError`, listing each store's items as `title (id)` and
+  pointing the member at the console's Requirements Center (`/requirements`). With no gate the job refuses too (fail
+  closed), so a caller that publishes a scope's own branded app must pass `requirements`. A `buildOnly` run is gated too, so no
+  own-account binary is built while items are open; a build without a variant and a platform-owned account never ask
+  the gate. Runway does not depend on `@stackra/requirements`; it
+  provides the gate structurally.
+- 91075e4: Resolve a Workers member's Secrets Store names per environment (STA-3796).
+  
+  - A `service.secretsStore.secrets` store name may carry `{environment}`: `billing_{environment}_stripe_key` binds
+    `billing_staging_stripe_key` in staging and `billing_production_stripe_key` in production.
+  - `service.secretsStore.environments.<env>.secrets` renames a binding in one environment only. It may only rename a
+    binding `secretsStore.secrets` lists, so every environment binds the same secrets.
+  - A map with neither binds as written in every environment, as before.
+  - `runway validate` fails when production would bind a store name whose `_`-separated parts name `dev`, `preview` or
+    `staging`, and suggests the `{environment}` form.
+  - `runway secrets store-check --environment <env>` requires that environment's names. Without it, a member whose names
+    vary is required once per deployed environment, and a missing line names the environment.
+  - New exports: `secretsStoreNamesOf`, `checkSecretsStoreEnvironments` and the type `SecretsStoreBinding`.
+    `secretsStoreRequirementsOf` takes an optional environment, and `SecretsStoreRequirement` an optional `environment`.
+- e945ca2: Runway provisions the self-hosted vault from `runway.yaml`, so nobody creates a vault project, folder or key by hand
+  (STA-3858, ADR 0525 amendment of 2026-12-09).
+  
+  - A new `vault` section in the root runway names the project, the vault environment per runway environment
+    (`production` → `prod` by default), extra folders, the machine identities and their roles, and each secret's source:
+    `generate: <format>` (made once) or `from: { project, path }` (copied from the product that owns it).
+  - A `scope: platform` secret has one owner product and is copied into each of its `consumers`.
+  - `runway vault ensure <env>` creates the project (trying slugs the vault accepts), the environment, the folders and
+    the identity memberships. `/runtime`, `/runtime/data`, `/runtime/deploy`, one folder per Worker member and each
+    Figentra Data migrator folder are always created.
+  - `runway secrets ensure <env>` creates every missing declared secret and copies shared ones. It also copies each
+    secret a Worker member binds through the Secrets Store into the store under its store name. It never overwrites,
+    never deletes and never prints a value. `--names` lists what either command would create.
+  - Generator formats: `random-32`, `hmac-key`, `rotation-slot`, `key-set`, `key-id`, `password` and `literal`, in one
+    registry (`SECRET_GENERATORS`).
+  - `stackra deploy --env <env>` runs the vault stage before the data step whenever services or Workers ship. A copy
+    still blocked (its owner has not made it) stops the deploy before anything ships. A dry run lists the vault lines
+    first.
+  - New exports from `@stackra/runway`: the ports `VaultProvisioner` and `SecretsStore`, `SecretFormat`,
+    `SECRET_GENERATORS`, `VAULT_DEFAULTS`, `generateSecret`, `defaultGeneratorContext`, `vaultLayoutOf`,
+    `provisionVault`, `ensureGeneratedSecrets` and `vaultChangeLine`, and their types.
+  - New exports from `@stackra/runway/node`: the drivers `InfisicalVaultProvisionerDriver`, `MemoryVaultProvisionerDriver`,
+    `CloudflareSecretsStoreDriver` and `MemorySecretsStoreDriver`, plus `vaultPortsOf`, `deployVault` (the stage
+    `stackra runway up` calls) and the types `DeployVaultOptions` and `DeployVaultReport`.
+- 7996edf: A whole Stackra app can now ship as one Cloudflare Worker into a Workers for Platforms dispatch namespace (ADR 0542
+  amendment of 2026-12-08). `@stackra/app/worker` adds `createWorkerBundle`, the app router that serves every service's
+  generated Workers entry from one script: mounts by path prefix, queues by consumer, crons by expression, and calls to
+  `https://<service>.stackra.internal` answered in process with no network hop. Runway adds the `cloudflare-wfp`
+  destination: it merges the services' facts (`mergeWorkerBuildFacts`), writes the bundle entry, bundles it with
+  wrangler and uploads it through the Workers for Platforms API as a user Worker named and tagged by app and tenant
+  (`targets.cloudflare-wfp` names the namespace, ids, bindings, the outbound hook to the platform's gateway and the tick
+  route the crons run from). A deploy or a removal refuses a live script whose tags name another app, environment or
+  tenant (`wfpOwnerIssuesOf`), so a script name collision never replaces another tenant's Worker. A deploy whose bundle
+  hash is live uploads nothing; a dry run checks and builds but uploads
+  nothing. The `WorkersForPlatforms` port has a Cloudflare API driver and a memory driver for tests. Gen writes the
+  Workers target for an environment that sends its services to `cloudflare-wfp`. The CLI adds
+  `stackra runway wfp:bundle` (build the bundle with no account) and `stackra runway wfp:remove` (remove the app's user
+  Worker, `--dry-run` to print only).
+- 3b38a38: The Workers provider ships the product's API gateway (STA-3827). With a `gateway` host in the environment (or any
+  private service), `targets.cloudflare-workers` gains a `gateway` member: its module is written by the injected
+  `exportGateway` (gen) from every routed service's facts (`gatewayPlanOf`), its deploy config is rendered by Runway
+  (`renderGatewayConfig`: the name from `gateway.name`, one service binding per routed service to that environment's
+  Worker, `CF_VERSION_METADATA`, the API host as a Custom Domain), and it ships first, then the services. A new routed
+  service ships before the gateway (its binding needs the Worker) and is smoked through it once it serves. A private
+  service is smoked through the gateway under its mount (`https://api.<host>/<key>/healthz` and `/readyz`), the gateway
+  at its aggregated `/healthz`. A rollback to a record from before the gateway leaves the gateway as it is. Workers facts
+  gain `routes` (read as none when absent). New: `gatewayPlanOf`, `gatewayBindingOf`, `gatewayWorkerNameOf`,
+  `renderGatewayConfig`, `GatewayPlan` and `GatewayExporter`.
+- f921977: Services on the Workers target are private behind the product's API gateway (STA-3827, owner ruling of 9 Dec 2026:
+  "API gateway handles all, no direct service call"). A `services` member of `targets.cloudflare-workers` keeps no public
+  hostname: `runway validate` and the Workers provider's plan and apply refuse its `customDomains` (its own, an
+  environment's or the target's `defaults`), `workersDev: true` and `previewUrls: true`, and a private member is rendered
+  with `workers_dev` and `preview_urls` off. The escape hatch is `public: true` with a `publicReason`. New: the
+  `targets.cloudflare-workers.gateway` block (`WORKER_GATEWAY_SETTINGS_SCHEMA`: `enabled`, on by default; `name`; `routes`,
+  every generated service at `/<key>` by default, the default mount of Workers for Platforms bundle mode too; and the
+  gateway's operational settings per environment), `checkWorkersGateway`, `gatewayRoutesOf`, `isPrivateWorkerMember`,
+  `WORKER_GATEWAY` and `GATEWAY_MOUNT_PATTERN`. Rollback, current and verify skip the check, so a runway written before
+  the gateway can still be rolled back.
+  
+  **Migration.** A runway whose service members carry `customDomains` fails `runway validate` with the fix in the message:
+  move the API host to the gateway (`gateway.environments.<env>.customDomains: [api.<product>.<zone>]`), remove each
+  service's `customDomains`, and reach the service at `https://api.<product>.<zone>/<key>/…`. A service that must keep its
+  own host (a provider that cannot follow a move) says `public: true` with a `publicReason`. The old per-service Custom
+  Domains stay attached until the owner detaches them in Cloudflare and removes their DNS records (an owner step: Runway
+  never deletes a domain). The gateway Worker itself ships in the next STA-3827 release.
+- f4efc7c: Check a vault to Cloudflare Secrets Store sync before it runs (STA-3698).
+  
+  - `runway secrets store-check [--names <file>]` reads the store secrets every Worker member binds
+    (`service.secretsStore.secrets`) and the vault folder's names, checks every name against `^[a-z0-9_]+$`, checks that
+    every required store secret is in the vault, prints one line per offending name (names only, never a value) and
+    exits 1 on any finding, so the sync that follows never starts. A `targets.cloudflare-workers` block that does not
+    parse fails the check too, naming each fault's path, so it never passes with no required secret read.
+  - A `service.secretsStore.secrets` store name in `runway.yaml` must match the same rule; `runway validate` names a
+    trailing dot, a hyphen or an upper-case letter.
+  - New exports from `@stackra/runway`: `checkSecretsStoreSync`, `secretsStoreSyncLines`, `secretsStoreRequirementsOf`,
+    `SECRETS_STORE_NAME_PATTERN`, `SECRETS_STORE_NAME_RULE` and the types `SecretsStoreRequirement` and
+    `SecretsStoreSyncReport`.
+- 74087a7: The root runway can declare service-level objectives (STA-2854, ADR 0184 decision 3): `observability.slos.objectives` lists, per service, an availability target, a latency target (percent of requests within `thresholdMs`, a bucket bound of `http.server.request.duration`) or both, over `slos.windowDays` (7 to 90, default 30). `observabilityPlan` now returns `slos.windowDays`, `slos.objectives` and `slos.burnRateAlerts`: the four multi-window, multi-burn-rate alerts of the Google SRE workbook per objective (page at 14.4x over 1h/5m and 6x over 6h/30m, ticket at 3x over 1d/2h and 1x over 3d/6h for 30 days, scaled to the window), and refuses an objective of an unknown service, one listed twice or an off-bucket threshold. The new `prometheusSloRules(plan, options?)` renders them as a Prometheus rule file for the LGTM stack (recording rules `slo:sli_error:ratio_rate<window>` and `SloErrorBudgetBurn` alerts with `severity`, both windows and the runbook link); `promtool test rules` on a real Prometheus proves them in the package's integration tests. `observabilityStack(plan).outputs` adds `slos`. The runway schema (`schema/root.json`) accepts the two new keys. A runbook for the alert is in the docs (`runbooks/slo-burn-rate`).
+  
+  Breaking only for code that builds an `ObservabilityPlan` by hand: `slos` now also needs `windowDays`, `objectives` and `burnRateAlerts`.
+- fd69880: Store screenshots from a mock API, in light and dark (STA-3702, first part).
+  
+  - `startStoreMockApi({ fixtures })` (`@stackra/runway/node`) serves the app's fixture data (`assets/store/<app>/mock-api.json`,
+    one answer per `METHOD /path`) on the runner's loopback, so store screenshots never need a live account. A request no
+    fixture answers gets 404 and is listed in `misses`.
+  - The store-screenshot capture job captures each locale in every appearance (`appearances`, light and dark by default,
+    through `xcrun simctl ui <device> appearance`). Light keeps brand-kit's path (`<outDir>/<app>/<locale>/<screen>.png`);
+    dark lands in `<outDir>/<app>/<locale>/dark/<screen>.png`. Pass `appearances: ["light"]` for the old single pass.
+- 4157792: Worker deploys pass every declared non-secret config value and retry transient platform errors (STA-3696).
+  
+  - The Cloudflare Workers provider passes the member runway's `environments.<env>.vars` (a literal as written, a `ref:`
+    value from the job's environment) and the target entry's `vars` at upload. A `vars` name with no value now stops the
+    deploy before anything ships, naming it; a var where empty is a real value moves to the new `optionalVars` list
+    (`REGISTRY_READ_ONLY` in this repository's root runway). A required `config` name of the member's manifest that no
+    var, secret or store binding passes is printed as a warning.
+  - Every wrangler command retries a transient platform failure (`TRANSIENT_PLATFORM_ERRORS`: "listing containers
+    failed", 5xx answers, internal errors, rate limiting, dropped connections) up to twice with backoff (`retryDelaysMs`,
+    5 and 15 seconds), logging each retry with its reason; other failures are not retried and keep wrangler's message.
+  - New exports: `transientReasonOf`, `TRANSIENT_PLATFORM_ERRORS` and the type `TransientPlatformError`.
+  - A member runway var whose value is the bare `from-port` (the member's own dev origin) is refused outside dev, as a
+    build refuses it, instead of being uploaded as the literal text `from-port`.
+
+### Patch Changes
+
+- 79db420: `app:mobile` members are built by `stackra build --product` and shipped through Runway's store workflow (STA-3665). A
+  root runway mobile entry may name `member: apps/<name>` instead of a `template` line (exactly one of the two; a member
+  entry lists no `packages`). The mobile job packs the member into `.stackra/mobile/<app>` with `pnpm pack`
+  (`checkoutMember`, so `workspace:` and `catalog:` versions become exact), commits it, writes the Expo config and
+  `eas.json` there from the entry, and starts the EAS build; the member's own folder is never written. A dry run writes
+  the checkout and records the EAS build without starting it. The build manifest and the CLI report name the member, a
+  runway that names no line needs no `--scope`, and the store workflow builds from the same folder. In a product,
+  `stackra new app:mobile <name>` adds the `mobile.<name>` entry to the root runway, keeping its comments. A product with
+  no mobile member is unchanged.
+- 7345f08: `EventPublisher` now has a config selector, `outbox.publisher` (`broker` by default, or `inbox`), so `stackra gen` no longer refuses a service on `@stackra/outbox` sent to `cloudflare-workers` with `worker_driver_not_loadable outbox.EventPublisher` (STA-3846). Before, the port had no config field to select a driver, so gen could not tell which of `broker` and the Node-only `inbox` a Worker would run. Now the Workers wiring lists `broker` under the selector: the relay's minute Cron Trigger publishes each due outbox row through it to Cloudflare Queues (`queue.broker.driver: cloudflare_queues`), with the event id as the message id, and a failed send leaves the row in the outbox for its backoff. A Workers environment that selects `inbox` is refused. The Workers preset (`WORKERS_SERVICE_CONFIG`) now sets `outbox.publisher: broker`. On the engine, a service that sets nothing publishes through `broker` too, which carries events only once `queue.broker.driver` names a real carrier (`topic`, `valkey`, `cloudflare_queues`): its default, `memory`, is an in-process broker no inbox hears, so gen refuses that pair in a deployed environment and warns of it in dev (`outbox_broker_in_memory`). Set `outbox.publisher: inbox` in runway for a single process that delivers only to its own inbox.
+- 78766ae: `runway data` reads its vault environment from the root runway's `vault` section alone, as its contract says
+  (STA-3858). It used to build the whole vault layout from the unparsed file, and since the tenant root key ring step
+  (STA-3856) that layout also reads the root's `environments`, so a file or caller without them failed with
+  `Cannot read properties of undefined`. The layout and the data step now share `vaultEnvironmentOf`, so they still name
+  the same vault environment.
+- 12b5b1e: The `runway data` step writes the Figentra Data logins into the vault environment `vaultLayoutOf` gives, the way
+  `runway identity apply` already does: `production` is `prod` and `preview` shares `staging`, where `runway vault ensure`
+  made the folders (STA-3858). Before, the data step used the runway environment's own name, so a production run wrote the
+  database secrets to a vault environment `production` that nothing creates, and the Workers read `prod`. The plan lines and
+  the migrator URL's hint name the same place. `readDataDeclaration` answers `vaultEnvironment` (from the parsed root runway
+  `deployData` hands it, or from the `vault` section of `runway.yaml`, which it checks), `DataDeclaration` carries it, and
+  `dataSpecsOf` takes it as an optional fourth argument. A root runway without a `vault` section keeps the runway
+  environment's name, so nothing changes for it.
+- 6de7369: `runway identity apply` writes into the vault environments the root runway's `vault` section lays out
+  (`vaultLayoutOf`, STA-3858), so a production run writes to `prod` and preview shares `staging`, where
+  `runway vault ensure` made the folders. Every issued value goes to this product's own `/runtime`. `bootstrap.vault`
+  entries now name another product's folder as `{ project, path, names }` and never a vault environment; the
+  `<project>/<environment>:/<path>` strings are gone (STA-3856).
+- dc7315a: `runway secrets ensure` makes the tenant root key ring that `@stackra/tenancy`'s `secret` KeyProvider reads (ADR 0188,
+  amendment of 2026-12-08), so it is not an owner step (STA-3856). An environment needs the ring when its root
+  `defaults.service.config` selects `tenancy.tenant_keys.driver: secret`, or when a Worker binds `STACKRA_TENANT_ROOT_KEYS`.
+  That environment gets a `tenant-root-keys` secret (`r1:<32 random bytes, base64url>`) under the name `rootKeysSecret`
+  gives. It is made once in the vault and copied into the Secrets Store, and it is never printed or made again.
+- c3f4c2e: The `cloudflare-workers` provider now deploys a Worker that does not exist yet (STA-3722). Before anything ships it
+  looks each member's Worker up (`wrangler deployments status`, Cloudflare's code 10007 when there is none); a missing
+  Worker goes out through `wrangler deploy` at 100%, which creates it and attaches its Custom Domains, and is then smoked,
+  instead of failing on `wrangler versions upload` ("You cannot upload a new version of a Worker that does not yet
+  exist"). Later deploys keep the 0% stage, smoke and promotion. It also resolves each Custom Domain in public DNS first
+  and refuses, naming the record the owner must change, a domain that is a CNAME to another host (wrangler would replace
+  it without asking) and a domain with no record on a Worker that exists (a version upload attaches no Custom Domain, so
+  its smoke could never pass). A member that declares Custom Domains must smoke only hosts among them. Runway reads DNS
+  only and never changes a record.
+- 256d144: Bring your own store accounts for member apps (STA-3666). `@stackra/infra-mobile` adds the two Connection kinds ADR
+  0439 names: `AppStoreConnectConnection` (key id, issuer id, and the private key as the secret `ASC_API_PRIVATE_KEY`)
+  and `GooglePlayConnection` (service account e-mail, key id, and the private key as the secret
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY`), with their Integrations under `app_stores`. Each `check()` proves the key against
+  the store API before the connection store keeps it, and `findApp` says whether the account holds an app.
+  `storeConnectionsOf` reads the running scope's connections, and `startScopeMobileJob` (`./node`) is the job a tenant
+  starts: it builds under the scope's own accounts, falls back to the platform's only when allowed, and refuses an
+  own-accounts job without them, or after one is revoked. Runway's white-label event and variant carry the tenant's own
+  EAS project (`eas.project`, `slug`, `owner`), which the build's Expo config uses instead of the entry's.
+  `@stackra/integrations`'s `ConnectionFields` leaves out read-only members (a getter such as a store-account
+  connection's `store`), so `connect` and `makeConnection` ask only for the fields a connect form fills.
+- f18c259: `stackra create --target workers` makes an app gen accepts again when a service installs `@stackra/tenancy`
+  (STA-3671). Runway's new `WORKERS_PACKAGE_PRESETS` holds the Workers presets that apply only to a service that installs
+  a package: for `@stackra/tenancy`, `tenancy.tenant_keys` on the `secret` KeyProvider and the `postgres` store, and the
+  root key secret `STACKRA_TENANT_ROOT_KEYS`. `create --target workers` writes that config into every environment and a
+  `secretsStore` block on the service's member (`<SERVICE>_SECRETS_STORE_ID`, one store secret per environment), so gen
+  no longer refuses the new app with `worker_driver_not_loadable`. In dev on local workerd, `stackra dev` generates a dev
+  root key once (kept in `.stackra/dev-secrets.json`) and hands it to the Worker in `.dev.vars`, and `@stackra/app/worker`
+  reads a plain string binding for a Secrets Store ref on a developer machine only (`STACKRA_WORKER_PLATFORM=local`).
+- f30737a: A new Workers app's first signed-in call now answers under `stackra dev` on local workerd with the default PGlite
+  (STA-3793). Two gaps are closed:
+  
+  - **No dev scope or owner.** `stackra dev` writes a dev run marker (`STACKRA_WORKER_DEV_RUN`) into the local
+    `.dev.vars`. It names the dev database: `pglite`, `postgres` or `none`. `workerDevRun` of `@stackra/app/worker`
+    answers only when three things hold: the marker, the local developer-machine platform and the `dev` environment.
+    Only then does the generated Workers boot seed the dev owner the engine boot seeds in dev: the scope root, the dev
+    scope or dev tenant and the owner snapshot, inside one `hyperdriveInvocation`. The engine boot and the Workers boot
+    now share these lines (`devOwnerBootLines`). The module seeders run in Node instead: `stackra dev` runs
+    `stackra db seed --profile minimal --env dev` over the direct URL after the migrations, because the seed list
+    imports `./testing` entries that no Worker bundle may carry. Runway refuses the marker as a deployed var or secret
+    (`WORKER_RESERVED_VARIABLES`), so a deployed Worker never seeds.
+  - **PGlite stalled the request.** PGlite serves one Postgres session. A `requiresNew` transaction inside a running one,
+    such as the IAM policy snapshot store's, opened a second connection that waited on the first forever. With the
+    marker set to `pglite`, the boot connects `HyperdriveDatabaseDriver` with the new `singleSession` option. That gives
+    one connection per invocation. A nested `requiresNew` in `runTransaction` and `CrudService` then runs as a savepoint
+    of the running transaction (`SHARED_SESSIONS`, `runInSharedSession`), and the caller's `app.*` settings are put back
+    after it. Deployed databases keep their own `requiresNew` connection.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ef71f40]
+- Updated dependencies [999fbe2]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/console@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes
