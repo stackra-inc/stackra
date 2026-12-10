@@ -11,7 +11,7 @@
  * Runtime: worker
  * Governing contract: ADR 0437 (decisions 2 and 4; STA-2946 note of 2026-11-30: header-only signing for typed routes);
  *                     ADR 0147 (amendment of 2026-12-09: one correlation id: `x-request-id`, and the same id under the
- *                     legacy `x-figentra-request-id` an API before 0.37 reads, until 0.38.0).
+ *                     legacy `x-figentra-request-id` an API before 0.38 reads, until 0.39.0).
  */
 import { signEdgeHeaders, signEdgeRequest } from "@stackra/app";
 import { EdgeHeader } from "@stackra/app/contracts";
@@ -59,7 +59,7 @@ export async function signedHeaders(
   headers.set(EdgeHeader.Surface, input.surface);
   headers.set(EdgeHeader.Realm, input.realm);
   headers.set(EdgeHeader.RequestId, input.requestId);
-  // the name an API before 0.37 reads; the same id, sent until 0.38.0 (ADR 0147 amendment of 2026-12-09)
+  // the name an API before 0.38 reads; the same id, sent until 0.39.0 (ADR 0147 amendment of 2026-12-09)
   headers.set(EdgeHeader.LegacyRequestId, input.requestId);
   headers.set(EdgeHeader.Timestamp, String(input.timestamp));
   headers.set(EdgeHeader.Signature, await signEdgeRequest(input, deps.secret));

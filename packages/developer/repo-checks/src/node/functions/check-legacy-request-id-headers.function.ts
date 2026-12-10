@@ -3,7 +3,7 @@
  * Purpose: `checkLegacyRequestIdHeaders(path, text, version)`, the guard of the one request id header (ADR 0147
  *          amendment of 2026-12-09): a member source that names a legacy request id header (`x-figentra-request-id`)
  *          is a finding, except the `@stackra/contracts` constant every reader goes through and a test, until the
- *          sunset release (0.38.0); from the sunset on, every naming is a finding, so the old name is read nowhere.
+ *          sunset release (0.39.0); from the sunset on, every naming is a finding, so the old name is read nowhere.
  * Boundary: pure, text only: a line of code that names the header counts; a comment line (`//`, `/*`, `*`) does not,
  *           so a file contract may still say what the old name was. `version` is the repository's Stackra release (the
  *           `@stackra/contracts` version it builds or installs); unknown, only the before-sunset rule applies.
@@ -35,7 +35,7 @@ function reached(version: string, sunset: string): boolean {
  * @param text - the file's contents.
  * @param version - the repository's Stackra release, when known.
  * @example
- * checkLegacyRequestIdHeaders("packages/x/src/core/a.ts", 'headers.get("x-figentra-request-id")', "0.37.0"); // one finding
+ * checkLegacyRequestIdHeaders("packages/x/src/core/a.ts", 'headers.get("x-figentra-request-id")', "0.38.0"); // one finding
  */
 export function checkLegacyRequestIdHeaders(
   path: string,

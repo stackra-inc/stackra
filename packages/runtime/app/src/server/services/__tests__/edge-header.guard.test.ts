@@ -3,7 +3,7 @@
  * Purpose: unit tests of `EdgeHeaderGuard`: it runs first (order -100); it lets through a request signed with
  *          either active key, a platform host's request without a scope, and a request with no edge header at all (not
  *          edge traffic: authentication decides), a lone `x-request-id` among them (the gateway and every hop send it);
- *          it verifies a request signed under the legacy request id header (an edge before 0.37); it refuses any edge
+ *          it verifies a request signed under the legacy request id header (an edge before 0.38); it refuses any edge
  *          header without a signature (an identity header, or only a legacy request id or timestamp), an unknown key, a tampered body or path, a timestamp outside the window
  *          either side (on a pinned clock, both edges accepted), a missing identity header, a replayed request id, and
  *          every signature when no key is active. It records a request's signed tenant only once the signature and
@@ -256,7 +256,7 @@ describe("EdgeHeaderGuard", () => {
     await expect(guard().check(hop)).resolves.toBeUndefined();
   });
 
-  it("verifies a request an edge Worker before 0.37 signed under the legacy request id header", async () => {
+  it("verifies a request an edge Worker before 0.38 signed under the legacy request id header", async () => {
     const current = await forwarded({ requestId: "req-legacy-1" });
     const headers = new Headers(current.headers);
     headers.delete(EdgeHeader.RequestId);
