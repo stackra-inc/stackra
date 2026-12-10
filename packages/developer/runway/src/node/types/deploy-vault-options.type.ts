@@ -5,7 +5,7 @@
  *          dry run (`--names`), the job's environment and where the lines go.
  * Boundary: type only; carries no secret value (credentials are read from `env` by name, by the drivers).
  * Runtime: node
- * Governing contract: ADR 0525 (amendment of 2026-12-09); STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09); STA-3858; STA-4008.
  */
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { SecretGeneratorContext } from "#core/types/secret-generator-context.type";
@@ -26,4 +26,13 @@ export interface DeployVaultOptions {
   readonly context?: SecretGeneratorContext;
   /** Receives each line, names only. */
   readonly log: (line: string) => void;
+  /**
+   * The declared names to make anew (`runway secrets ensure --rotate`, STA-4008); see `VaultRunOptions.rotate`.
+   */
+  readonly rotate?: readonly string[];
+  /**
+   * True when `stackra deploy` runs the stage: a `vault` section with `deploy: false` (a CI project the deploy job
+   * cannot reach, STA-4008) is then skipped, and only `runway vault ensure` and `runway secrets ensure` run it.
+   */
+  readonly deploy?: boolean;
 }

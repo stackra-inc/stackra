@@ -3,20 +3,21 @@ title: "runway vault ensure and secrets ensure"
 description: "Creates the product's vault project, folders and memberships, and makes every declared secret exist once."
 ---
 
-{/* Stackra file contract. Purpose: the reference page of `stackra runway vault ensure <env>` and `stackra runway secrets ensure <env>` (STA-3858, gaps G3 and G4 of the OS identity staging plan): the root runway's `vault` section, what each command creates, the generator formats, shared keys with one owner, the Secrets Store copies, the vault stage `stackra deploy` runs first, the job variables, the exit codes and the `--names` dry run. Boundary: docs only; the code is @stackra/runway's VaultProvisioner and SecretsStore ports, their infisical, cloudflare-api and memory drivers, SECRET_GENERATORS, vaultLayoutOf, provisionVault, ensureGeneratedSecrets and deployVault. Runtime: docs. Governing contract: ADR 0525 (amendment of 2026-12-09), ADR 0542 (decision 8), ADR 0173. */}
+{/* Stackra file contract. Purpose: the reference page of `stackra runway vault ensure <env>` and `stackra runway secrets ensure <env>` (STA-3858, gaps G3 and G4 of the OS identity staging plan): the root runway's `vault` section, what each command creates, the generator formats, shared keys with one owner, the Secrets Store copies, the vault stage `stackra deploy` runs first, the job variables, the exit codes and the `--names` dry run. Boundary: docs only; the code is @stackra/runway's VaultProvisioner and SecretsStore ports, their infisical, cloudflare-api and memory drivers, SECRET_GENERATORS, vaultLayoutOf, provisionVault, ensureGeneratedSecrets and deployVault. Runtime: docs. Governing contract: ADR 0525 (amendments of 2026-12-09), ADR 0542 (decision 8), ADR 0173; STA-4008 (key pairs, framework names, digests, CI projects, rotation). */}
 
 Provisions the self-hosted vault for one environment of a product, from the root `runway.yaml`. Nobody creates a
 project, a folder or a key by hand. No value is ever printed, overwritten or deleted.
 
 ```bash
 stackra runway vault ensure <environment> [--names]
-stackra runway secrets ensure <environment> [--names]
+stackra runway secrets ensure <environment> [--names] [--rotate NAME,NAME]
 ```
 
-| Argument or option | Kind     | Meaning                                                                         |
-| ------------------ | -------- | ------------------------------------------------------------------------------- |
-| `<environment>`    | argument | `dev`, `preview`, `staging` or `production`.                                    |
-| `--names`          | option   | Dry run: read the vault's names, list what would be created, and write nothing. |
+| Argument or option | Kind     | Meaning                                                                                             |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------- |
+| `<environment>`    | argument | `dev`, `preview`, `staging` or `production`.                                                        |
+| `--names`          | option   | Dry run: read the vault's names, list what would be created, and write nothing.                     |
+| `--rotate`         | option   | `secrets ensure` only: make these declared names anew although the vault holds them (see Rotation). |
 
 ## The vault section
 
@@ -60,16 +61,81 @@ names exist for one key, fix the name before you declare it.
 
 ## Formats
 
-| `generate`         | Value                                                                                    | Options       |
-| ------------------ | ---------------------------------------------------------------------------------------- | ------------- |
-| `random-32`        | random bytes, base64url without padding (43 characters for 32 bytes)                     | `bytes` (32)  |
-| `hmac-key`         | an HMAC-SHA-256 key, the same shape                                                      | `bytes` (32)  |
-| `rotation-slot`    | an independent key that never signed anything (a Worker refuses an empty `*_PREVIOUS`)   | `bytes` (32)  |
-| `key-set`          | keys, comma-separated, newest first (`STACKRA_EDGE_SIGNING_KEYS`)                        | `count` (1)   |
-| `key-id`           | `k<YYYY>-<MM>` of the month it is made in                                                | none          |
-| `password`         | letters and digits (a server master key, a database password)                            | `length` (32) |
-| `literal`          | configuration, not a secret: `value` with `{environment}` and `{project}` replaced       | `value`       |
-| `tenant-root-keys` | the tenant root key ring, `r1:<32 random bytes, base64url>` (`STACKRA_TENANT_ROOT_KEYS`) | none          |
+| `generate`         | Value                                                                                      | Options       |
+| ------------------ | ------------------------------------------------------------------------------------------ | ------------- |
+| `random-32`        | random bytes, base64url without padding (43 characters for 32 bytes)                       | `bytes` (32)  |
+| `hmac-key`         | an HMAC-SHA-256 key, the same shape                                                        | `bytes` (32)  |
+| `rotation-slot`    | an independent key that never signed anything (a Worker refuses an empty `*_PREVIOUS`)     | `bytes` (32)  |
+| `key-set`          | keys, comma-separated, newest first (`STACKRA_EDGE_SIGNING_KEYS`)                          | `count` (1)   |
+| `key-id`           | `k<YYYY>-<MM>` of the month it is made in                                                  | none          |
+| `password`         | letters and digits (a server master key, a database password)                              | `length` (32) |
+| `literal`          | configuration, not a secret: `value` with `{environment}` and `{project}` replaced         | `value`       |
+| `tenant-root-keys` | the tenant root key ring, `r1:<32 random bytes, base64url>` (`STACKRA_TENANT_ROOT_KEYS`)   | none          |
+| `ed25519-key-pair` | an Ed25519 private key, PKCS#8 base64url; its public half is stored as `<NAME>_PUBLIC_KEY` | none          |
+| `public-id`        | configuration: `<prefix>_` and 26 Crockford base32 characters, as `mintPublicId` makes     | `prefix`      |
+
+Every format also takes `digest: sha256` (except a key pair): after the run, the line prints the value's SHA-256 in
+hex, never the value. A reviewed file can then pin a token by its hash.
+
+### Key pairs
+
+`ed25519-key-pair` makes the key `@stackra/outbox`'s events signer reads (`STACKRA_EVENTS_SIGNING_KEY`). The public
+half is public by design, so the run stores it beside the key as `<NAME>_PUBLIC_KEY` and prints it with the key id to
+list it under, ready for the producer's member runway:
+
+```text
+public-key os/staging:/runtime/STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY: created (publish in the producer's events.keys: { id: os-staging-202612, publicKey: mpHBwA141Dr2… })
+```
+
+Every later run prints it again. If the vault holds the private key without its public half, the run derives the
+public half and stores it.
+
+### Names Stackra packages read
+
+Some names are read by Stackra packages, so no product should invent their format. When a Worker member binds one of
+them through the Secrets Store and the `vault` section does not declare it, Runway declares it in the format its reader
+expects (`FRAMEWORK_SECRETS`):
+
+| Name                          | Read by                                                     | Made as                                     |
+| ----------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
+| `STACKRA_EVENTS_SIGNING_KEY`  | `@stackra/outbox`, the cross-app relay's signer             | `ed25519-key-pair`                          |
+| `ACCESS_LOG_EXPORT_TOKEN`     | `@stackra/access-log`, the bearer of the HTTPS audit export | `random-32`                                 |
+| `STACKRA_ACCESS_LOG_SINK`     | `@stackra/access-log`, `access_log.sink`                    | `literal` `postgres` (or `outbox`)          |
+| `STACKRA_COMMAND_AUDIT_SCOPE` | `@stackra/access-log`, the operations tenant's id           | `public-id` with prefix `scp`               |
+| `STACKRA_MARKET_PACKS_SOURCE` | `@stackra/market-packs`, `market_packs.source`              | `literal` `store` (or `bundled`)            |
+| `ZITADEL_CLAIMS_SIGNING_KEY`  | a product's ZITADEL claims endpoint                         | issued by `runway identity apply`, not here |
+
+A product may still declare one of these, but only in that format: another format, a `literal` value outside the
+list, or any `generate` for the claims key is refused by `runway validate`. `memory` is never allowed, since a deployed
+environment refuses a memory store.
+
+### CI projects
+
+An entry may name the vault `name` it writes and another `project` it is made in, so one runway can make the same
+name in two projects. `runtimeFolders: false` skips the product folders, and `deploy: false` keeps `stackra deploy`
+from running the section, for a CI project the deploy job cannot reach. Core's own `runway.yaml` makes the turbo
+cache's tokens this way (ADR 0026, amendment of 9 Dec 2026):
+
+```yaml
+vault:
+  project: ci-build
+  runtimeFolders: false
+  deploy: false
+  secrets:
+    TURBO_TOKEN:
+      { generate: random-32, path: /ci/turbo, digest: sha256, environments: [production] }
+    TURBO_TOKEN_TRUSTED:
+      {
+        name: TURBO_TOKEN,
+        project: ci-production,
+        generate: random-32,
+        path: /ci/turbo,
+        digest: sha256,
+      }
+```
+
+`runway vault ensure production` then `runway secrets ensure production` print each token's SHA-256 for
+`TURBO_CACHE_TOKENS`, and never a token.
 
 An environment whose `defaults.service.config` selects the `secret` tenant-key driver
 (`tenancy.tenant_keys.driver: secret`), or whose Worker binds `STACKRA_TENANT_ROOT_KEYS` in the Secrets Store, gets
@@ -99,12 +165,22 @@ data key the old one wrapped, so rotation adds `r2` beside `r1`.
 3. A Worker member may bind the secret through the Secrets Store (`service.secretsStore`). Then the command copies it
    into the store under its store name for the environment, only if the store lacks that name.
 
-A name already in a folder or a store is never read, compared or replaced. Each line names an object and its status:
-`created`, `would-create`, `exists` or `blocked`.
+A name already in a folder or a store is never replaced, except on `--rotate`. A stored value is read only to derive
+something public: a key pair's missing public half, or a `digest`. Each line names an object and its status: `created`,
+`would-create`, `exists`, `replaced`, `read` (a digest) or `blocked`.
+
+### Rotation
+
+`secrets ensure <env> --rotate A,B` makes the named secrets anew, as a new version in the vault, and prints their new
+digest or public half. It is the only way a run replaces a value. Before it writes anything, it refuses a name that is
+not declared for the environment, a copied (`from`) name, a format made once (`tenant-root-keys`, `key-id`,
+`public-id`, `literal`), and a name with copies (consumers or the Secrets Store), since those would keep the old value.
+A name declared in two projects (`TURBO_TOKEN`) is rotated in both.
 
 ## In a deploy
 
-`stackra deploy --env <environment>` runs both commands first, whenever the deploy ships services or Workers. It runs
+`stackra deploy --env <environment>` runs both commands first, whenever the deploy ships services or Workers, unless
+the section says `deploy: false`. It runs
 them before [the data step](/runway/data), which writes data logins into these folders. A real run that leaves a copy
 `blocked` ships nothing, because a Worker refuses an empty binding at boot. A dry run lists the vault lines first.
 `stackra runway up` calls the same stage (`deployVault` from `@stackra/runway/node`).

@@ -1,0 +1,136 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+### Runway vault
+
+#### 1. The vault stage makes the names Stackra packages read
+
+**What changes.** `runway secrets ensure` (and the vault stage of `stackra deploy`) now declares, by
+itself, each name a Stackra package reads that a Worker member binds through
+`service.secretsStore` and the root `vault` section does not declare
+([vault ensure](/runway/vault-ensure#names-stackra-packages-read)):
+`STACKRA_EVENTS_SIGNING_KEY` (an Ed25519 key pair, its public half printed and stored as
+`STACKRA_EVENTS_SIGNING_KEY_PUBLIC_KEY`), `ACCESS_LOG_EXPORT_TOKEN`, `STACKRA_ACCESS_LOG_SINK`
+(`postgres`), `STACKRA_COMMAND_AUDIT_SCOPE` (a new `scp_` id) and `STACKRA_MARKET_PACKS_SOURCE`
+(`store`). A name already in the vault is kept. `runway validate` now refuses a declaration of
+these names in another format, a sink or source outside the allowed drivers (never `memory`), and
+any `generate` for `ZITADEL_CLAIMS_SIGNING_KEY`, which `runway identity apply` issues.
+
+**How to find it.**
+
+```bash
+git grep -n -E "STACKRA_EVENTS_SIGNING_KEY|ACCESS_LOG_EXPORT_TOKEN|STACKRA_ACCESS_LOG_SINK|STACKRA_COMMAND_AUDIT_SCOPE|STACKRA_MARKET_PACKS_SOURCE|ZITADEL_CLAIMS_SIGNING_KEY" -- runway.yaml
+```
+
+**The edit.**
+
+- Remove a hand-written note that these names wait on a format: run
+  `stackra runway secrets ensure <env> --names` and read what it would create.
+- For `STACKRA_EVENTS_SIGNING_KEY`, copy the printed line
+  `publish in the producer's events.keys: { id: …, publicKey: … }` into the producer's member
+  runway (`events.keys`) for that environment. Until it is listed, consumers refuse the producer's
+  signatures.
+- If `STACKRA_COMMAND_AUDIT_SCOPE` is new, mark the tenant with that id as the platform's operations
+  tenant, or set the variable to the operations tenant you already have by declaring it
+  (`generate: literal, value: scp_…`) before the first run.
+- Fix a declaration `runway validate` now refuses, as its message says.
+
+#### 2. `generateSecret` answers a promise of `{ value, publicKey? }`
+
+**What changes.** A generator may be async (a key pair's public half comes from Web Crypto), so
+`generateSecret(spec, context)` of `@stackra/runway` now answers `Promise<GeneratedSecret>`
+(`{ value, publicKey? }`) instead of a string, and `SecretGenerator.generate` may answer a string,
+a `GeneratedSecret` or a promise of either.
+
+**How to find it.**
+
+```bash
+git grep -n -E "generateSecret\(|SECRET_GENERATORS\[" -- ':!node_modules'
+```
+
+**The edit.** `const value = generateSecret(spec, context);` becomes
+`const { value } = await generateSecret(spec, context);`.
+
+#### 3. `VaultProvisioner` has `replaceSecret`
+
+**What changes.** `runway secrets ensure --rotate <names>` makes the named secrets anew, so the
+`VaultProvisioner` port gains `replaceSecret(project, environment, path, secret)`, answering
+`"replaced"` or `"missing"`. The `infisical` and `memory` drivers have it.
+
+**How to find it.**
+
+```bash
+git grep -n -E "extends (Driver\()?VaultProvisioner" -- ':!node_modules'
+```
+
+**The edit.** Implement `replaceSecret` in your own driver: write a new version of an existing
+name, and answer `"missing"` without writing when the name is absent.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Check the vault section">
+    Run `stackra runway validate`, fix each refused declaration, then run `stackra runway secrets
+    ensure staging --names` and publish each printed events public key in the producer's member
+    runway (Runway vault, change 1).
+  </Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+- `stackra runway secrets ensure staging` ends with no `blocked` line, and a second run creates
+  nothing; a cross-app event from each producer is accepted by its consumers.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
+
+0.37's root `vault` section is strict: take out any key it does not know (`name`, `project`,
+`prefix`, `digest`, `runtimeFolders`, `deploy`, and the `ed25519-key-pair` and `public-id`
+formats) with the pins. The values the vault stage made stay in the vault and the Secrets Store.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

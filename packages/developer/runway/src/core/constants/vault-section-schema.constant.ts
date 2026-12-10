@@ -11,16 +11,28 @@
  *          - `identities`: the machine identities (deploying box or job) that get a built-in role on the project;
  *          - `secrets`: each name's source: `generate` (a `SecretFormat`, made once when absent, never overwritten) or
  *            `from` (copied from the owning product's vault). `scope: platform` marks a name this product owns for
- *            others, copied into each of its `consumers`.
+ *            others, copied into each of its `consumers`. An entry may also name the vault `name` it writes (when its
+ *            key differs, so two folders can each hold a `TURBO_TOKEN`), another `project` it is made in (a CI project
+ *            this runway provisions, such as `ci-production`), a `public-id`'s `prefix`, and `digest: sha256` to
+ *            print the value's hash (STA-4008);
+ *          - `runtimeFolders: false`: the project is not a product's runtime project (a CI project), so the default
+ *            folders (`/runtime`, `/runtime/data`, `/runtime/deploy`, each Worker member's) are not made;
+ *          - `deploy: false`: `stackra deploy` does not run this section; only `runway vault ensure` and
+ *            `runway secrets ensure` do (a CI project the deploy job has no access to).
+ *          A name a Stackra package reads (`FRAMEWORK_SECRETS`) may only be declared in the format that package reads:
+ *          another format, a literal outside its allowed values, or a `generate` for a name another command issues
+ *          (`ZITADEL_CLAIMS_SIGNING_KEY`, issued by `runway identity apply`) is refused.
  * Boundary: names, formats and sizes only: a runway never holds a value (ADR 0173), and a `literal` is configuration,
  *           not a secret. Strict, so a misspelt key fails. Each entry holds exactly one of `generate` and `from`; the
  *           options a format does not read are refused rather than ignored.
  * Runtime: isomorphic
- * Governing contract: ADR 0525 (amendment of 2026-12-09: Runway provisions the vault); ADR 0173; STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09: Runway provisions the vault; framework secret formats);
+ *                     ADR 0173; STA-3858; STA-4008.
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
+import { FRAMEWORK_SECRETS } from "#core/constants/framework-secrets.constant";
 import { SecretFormat } from "#core/enums/secret-format.enum";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 
@@ -56,10 +68,20 @@ const BYTE_FORMATS: readonly string[] = [
   SecretFormat.KeySet,
 ];
 
+/** A SCREAMING_SNAKE secret name. */
+const SECRET_NAME = z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE secret name");
+
 /** One declared secret. */
 const SECRET_SCHEMA = z
   .strictObject({
+    name: SECRET_NAME.optional(),
+    project: NAME.optional(),
     generate: z.enum(Enum.values(SecretFormat) as [SecretFormat, ...SecretFormat[]]).optional(),
+    prefix: z
+      .string()
+      .regex(/^[a-z]{2,6}$/, "Expected 2 to 6 lower-case letters")
+      .optional(),
+    digest: z.literal("sha256").optional(),
     bytes: z.int().min(16).max(128).optional(),
     length: z.int().min(16).max(128).optional(),
     count: z.int().min(1).max(8).optional(),
@@ -94,7 +116,57 @@ const SECRET_SCHEMA = z
       issue("consumers", "Only a scope: platform secret is copied into consumers");
     if (entry.from !== undefined && entry.scope === "platform")
       issue("scope", "A secret copied from another product is not this product's to share");
+    if (format === SecretFormat.PublicId && entry.prefix === undefined)
+      issue("prefix", "A public-id needs its prefix (scp)");
+    if (entry.prefix !== undefined && format !== SecretFormat.PublicId)
+      issue("prefix", "prefix is read by public-id only");
+    if (entry.digest !== undefined && format === SecretFormat.Ed25519KeyPair)
+      issue("digest", "A key pair prints its public half, never a digest of the private key");
+    if (entry.project !== undefined && (entry.from !== undefined || entry.scope === "platform"))
+      issue("project", "Only a secret this runway makes may name another project");
   });
+
+/**
+ * Refuses a declaration that contradicts the framework row of its vault name: another format, a literal outside the
+ * allowed values, or a `generate` for a name another command issues.
+ */
+function checkFrameworkSecrets(
+  secrets: Readonly<Record<string, z.infer<typeof SECRET_SCHEMA>>>,
+  context: z.RefinementCtx,
+): void {
+  for (const [key, entry] of Object.entries(secrets)) {
+    const name = entry.name ?? key;
+    const row = FRAMEWORK_SECRETS[name];
+    if (row === undefined || entry.generate === undefined) continue;
+    const issue = (message: string): void =>
+      context.addIssue({ code: "custom", path: [key, "generate"], message });
+    if (row.issuedBy !== undefined)
+      issue(`${name} is issued by ${row.issuedBy} (${row.expects}); do not declare a generator`);
+    else if (row.format !== entry.generate)
+      issue(`${name} is read by ${row.reader} as ${row.expects}: declare generate: ${row.format}`);
+    else if (row.allowed !== undefined && !row.allowed.includes(entry.value ?? ""))
+      issue(`${name} takes one of ${row.allowed.join(", ")} (${row.reader})`);
+  }
+}
+
+/** Refuses two entries that write one vault name into one project and folder. */
+function checkUniqueTargets(
+  secrets: Readonly<Record<string, z.infer<typeof SECRET_SCHEMA>>>,
+  context: z.RefinementCtx,
+): void {
+  const seen = new Map<string, string>();
+  for (const [key, entry] of Object.entries(secrets)) {
+    const target = `${entry.project ?? ""}:${entry.path ?? ""}/${entry.name ?? key}`;
+    const held = seen.get(target);
+    if (held !== undefined)
+      context.addIssue({
+        code: "custom",
+        path: [key, "name"],
+        message: `${key} writes the same vault name and folder as ${held}`,
+      });
+    seen.set(target, key);
+  }
+}
 
 /** The root runway's `vault` section. */
 export const VAULT_SECTION_SCHEMA = z.strictObject({
@@ -116,10 +188,13 @@ export const VAULT_SECTION_SCHEMA = z.strictObject({
       }),
     )
     .optional(),
+  runtimeFolders: z.boolean().optional(),
+  deploy: z.boolean().optional(),
   secrets: z
-    .record(
-      z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE secret name"),
-      SECRET_SCHEMA,
-    )
+    .record(SECRET_NAME, SECRET_SCHEMA)
+    .superRefine((secrets, context) => {
+      checkFrameworkSecrets(secrets, context);
+      checkUniqueTargets(secrets, context);
+    })
     .optional(),
 });

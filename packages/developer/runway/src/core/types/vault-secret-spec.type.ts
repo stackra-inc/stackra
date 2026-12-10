@@ -16,7 +16,10 @@ import type { VaultLocation } from "#core/types/vault-location.type";
 export interface VaultSecretSpec {
   /** The secret's name, SCREAMING_SNAKE (`IDENTITY_LOGIN_DIRECTORY_KEY`). */
   readonly name: string;
-  /** Where this product's vault holds it. */
+  /**
+   * Where the vault holds it: this product's project, or the `project` the entry names (a CI project such as
+   * `ci-production`), in the layout's vault environment.
+   */
   readonly location: VaultLocation;
   /** The generator's format, when this product makes the value. */
   readonly generate?: SecretFormat;
@@ -28,6 +31,13 @@ export interface VaultSecretSpec {
   readonly count?: number;
   /** The template of a `literal`, over `{environment}` and `{project}`. */
   readonly value?: string;
+  /** The prefix of a `public-id` (`scp`), 2 to 6 lower-case letters. */
+  readonly prefix?: string;
+  /**
+   * `sha256`: after the run, print the value's SHA-256 (hex), never the value, so a reviewed file can pin a token by
+   * its hash (the turbo cache's `TURBO_CACHE_TOKENS`, STA-3969).
+   */
+  readonly digest?: "sha256";
   /** The note stored beside the value in the vault: where it came from (never the value). */
   readonly comment?: string;
   /** `platform`: one owner product makes it and every consumer gets a copy; `product` (default): this product's own. */

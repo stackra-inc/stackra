@@ -9,7 +9,7 @@
  *           driver exposes names (`secretKeys`, `calls`), never a value. A test checks a copy by piping both ends into
  *           its own comparison.
  * Runtime: node
- * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0173; ADR 0263; STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09); ADR 0173; ADR 0263; STA-3858; STA-4008.
  */
 import { Driver } from "@stackra/container";
 
@@ -220,6 +220,24 @@ export class MemoryVaultProvisionerDriver extends Driver(VaultProvisioner) {
     this.calls.push(`create secret ${project.name}/${environment}:${path}/${secret.name}`);
     this.values.set(key, secret.value);
     return "created";
+  }
+
+  /** Replaces a held value; `missing` when the name is absent. */
+  override async replaceSecret(
+    project: VaultProject,
+    environment: string,
+    path: string,
+    secret: {
+      readonly name: string;
+      readonly value: string;
+      readonly comment?: string | undefined;
+    },
+  ): Promise<"replaced" | "missing"> {
+    const key = this.key(project, environment, path, secret.name);
+    if (!this.values.has(key)) return "missing";
+    this.calls.push(`replace secret ${project.name}/${environment}:${path}/${secret.name}`);
+    this.values.set(key, secret.value);
+    return "replaced";
   }
 
   /** Hands the value to `into`; false when absent or empty. */

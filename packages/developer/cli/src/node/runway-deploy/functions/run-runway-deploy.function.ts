@@ -173,6 +173,8 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
           runway: root,
           environment,
           dryRun,
+          // a `vault.deploy: false` section (a CI project's, STA-4008) is run by `runway vault|secrets ensure` only
+          deploy: true,
           log: (line) => io.out(`${line}\n`),
         })
       : Promise.resolve(undefined);

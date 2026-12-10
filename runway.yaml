@@ -342,6 +342,61 @@ secrets:
     - REGISTRY_SIGNING_KEY
     - EDGE_SIGNING_SECRET
 
+# ── Vault: the turbo cache's tokens and signature keys (ADR 0026 amendment of 2026-12-09, STA-3969; STA-4008) ─────
+# `runway vault ensure production` then `runway secrets ensure production` make them, so no person runs openssl or pastes
+# a value. The pull-request pair lives in ci-build `/ci/turbo` (scope ci/build/turbo, namespace `pr`); the trusted pair,
+# with the cache's address and team, in ci-production `/ci/turbo` (scope ci/production/turbo, protected environments
+# only). Each token is printed as its SHA-256 only (`digest: sha256`), the value `workers/turbo-cache/wrangler.jsonc`'s
+# TURBO_CACHE_TOKENS pins by a reviewed pull request; no value is ever printed. A name the vault already holds is kept:
+# `--rotate TURBO_TOKEN,TURBO_REMOTE_CACHE_SIGNATURE_KEY` makes both pairs anew (the old shared token sat in ci-build).
+# `deploy: false`: these are CI projects, so `stackra deploy` never runs this section; `runtimeFolders: false`: no
+# product runtime folders are made in them.
+vault:
+  project: ci-build
+  runtimeFolders: false
+  deploy: false
+  secrets:
+    TURBO_TOKEN:
+      generate: random-32
+      path: /ci/turbo
+      digest: sha256
+      environments: [production]
+      comment: "turbo cache token, namespace pr (pull requests); pinned by its SHA-256 in TURBO_CACHE_TOKENS"
+    TURBO_REMOTE_CACHE_SIGNATURE_KEY:
+      generate: random-32
+      path: /ci/turbo
+      environments: [production]
+      comment: "turbo artifact signature key of the pr namespace"
+    TURBO_TOKEN_TRUSTED:
+      name: TURBO_TOKEN
+      project: ci-production
+      generate: random-32
+      path: /ci/turbo
+      digest: sha256
+      environments: [production]
+      comment: "turbo cache token, namespace trusted (release builds); pinned by its SHA-256 in TURBO_CACHE_TOKENS"
+    TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED:
+      name: TURBO_REMOTE_CACHE_SIGNATURE_KEY
+      project: ci-production
+      generate: random-32
+      path: /ci/turbo
+      environments: [production]
+      comment: "turbo artifact signature key of the trusted namespace; stored nowhere else"
+    TURBO_API_TRUSTED:
+      name: TURBO_API
+      project: ci-production
+      generate: literal
+      value: "https://turbo.figentra.com"
+      path: /ci/turbo
+      environments: [production]
+    TURBO_TEAM_TRUSTED:
+      name: TURBO_TEAM
+      project: ci-production
+      generate: literal
+      value: stackra
+      path: /ci/turbo
+      environments: [production]
+
 # ── Release policy (ADR 0170) ────────────────────────────────────────────────────────────────────────
 release:
   promote:

@@ -11,9 +11,13 @@
  *          `rootKeysSecret`) or a member binds it, and an explicit declaration is kept as written.
  *          The schema refuses an entry with both sources or neither, an option its format does not read, a value on
  *          a non-literal, consumers off `scope: platform`, and a short slug.
+ *          STA-4008: a bound framework name (`FRAMEWORK_SECRETS`) is declared in its reader's format unless declared,
+ *          an issued one never is, and a contradicting declaration is refused; an entry's `name` and `project` place
+ *          it in another project's folder; `runtimeFolders: false` drops the default folders; two entries may not
+ *          write one name into one folder; `prefix`, `digest` and `project` are refused where they do not apply.
  * Boundary: test only; pure functions over parsed runways, nothing is read or written.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0525 (amendment of 2026-12-09); STA-3858.
+ * Governing contract: ADR 0022 (test placement); ADR 0525 (amendments of 2026-12-09); STA-3858; STA-4008.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -255,6 +259,172 @@ describe("the vault section of the root runway", () => {
     );
     expect(declared?.secrets.map((spec) => [spec.name, spec.generate])).toEqual([
       ["STACKRA_TENANT_ROOT_KEYS", "random-32"],
+    ]);
+  });
+});
+
+/** A root whose Worker member `api` binds `names` through the Secrets Store, with `secrets` declared. */
+const binding = (names: readonly string[], secrets: Record<string, unknown> = {}) =>
+  rootWith(
+    { secrets },
+    {
+      targets: {
+        "cloudflare-workers": {
+          members: {
+            api: {
+              path: "workers/api",
+              smoke: [{ url: "https://api.example.test/health" }],
+              service: {
+                secretsStore: {
+                  storeId: "API_SECRETS_STORE_ID",
+                  secrets: Object.fromEntries(
+                    names.map((name) => [name, `acme_{environment}_${name.toLowerCase()}`]),
+                  ),
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  );
+
+/** The schema's messages for `secrets.<name>` = `entry`, empty when it is accepted. */
+const refused = (name: string, entry: unknown): string => {
+  try {
+    rootWith({ secrets: { [name]: entry } });
+  } catch (error) {
+    if (error instanceof RunwayInvalidError)
+      return error.issues.map((issue) => issue.message).join(" | ");
+    throw error;
+  }
+  return "";
+};
+
+describe("vaultLayoutOf, framework names and CI projects (STA-4008)", () => {
+  it("declares each bound framework name in the format its reader expects", () => {
+    const layout = vaultLayoutOf(
+      binding([
+        "STACKRA_EVENTS_SIGNING_KEY",
+        "STACKRA_MARKET_PACKS_SOURCE",
+        "STACKRA_ACCESS_LOG_SINK",
+        "ACCESS_LOG_EXPORT_TOKEN",
+        "STACKRA_COMMAND_AUDIT_SCOPE",
+        "ZITADEL_CLAIMS_SIGNING_KEY",
+        "SOME_PRODUCT_KEY",
+      ]),
+      "staging",
+    );
+    const byName = Object.fromEntries((layout?.secrets ?? []).map((spec) => [spec.name, spec]));
+    expect(byName["STACKRA_EVENTS_SIGNING_KEY"]?.generate).toBe("ed25519-key-pair");
+    expect(byName["STACKRA_MARKET_PACKS_SOURCE"]).toMatchObject({
+      generate: "literal",
+      value: "store",
+    });
+    expect(byName["STACKRA_ACCESS_LOG_SINK"]).toMatchObject({
+      generate: "literal",
+      value: "postgres",
+    });
+    expect(byName["ACCESS_LOG_EXPORT_TOKEN"]?.generate).toBe("random-32");
+    expect(byName["STACKRA_COMMAND_AUDIT_SCOPE"]).toMatchObject({
+      generate: "public-id",
+      prefix: "scp",
+    });
+    // Issued by runway identity apply, and a product's own name: neither is invented here.
+    expect(byName["ZITADEL_CLAIMS_SIGNING_KEY"]).toBeUndefined();
+    expect(byName["SOME_PRODUCT_KEY"]).toBeUndefined();
+    // Each declared one is copied into the store under its binding.
+    expect(layout?.stores.map((copy) => copy.secret)).toEqual([
+      "ACCESS_LOG_EXPORT_TOKEN",
+      "STACKRA_ACCESS_LOG_SINK",
+      "STACKRA_COMMAND_AUDIT_SCOPE",
+      "STACKRA_EVENTS_SIGNING_KEY",
+      "STACKRA_MARKET_PACKS_SOURCE",
+    ]);
+  });
+
+  it("keeps a product's own declaration of a framework name as written", () => {
+    const layout = vaultLayoutOf(
+      binding(["STACKRA_MARKET_PACKS_SOURCE"], {
+        STACKRA_MARKET_PACKS_SOURCE: { generate: "literal", value: "bundled" },
+      }),
+      "staging",
+    );
+    expect(layout?.secrets.filter((spec) => spec.name === "STACKRA_MARKET_PACKS_SOURCE")).toEqual([
+      expect.objectContaining({ value: "bundled" }),
+    ]);
+  });
+
+  it("refuses a declaration that contradicts the framework reader", () => {
+    expect(refused("STACKRA_EVENTS_SIGNING_KEY", { generate: "hmac-key" })).toMatch(
+      /declare generate: ed25519-key-pair/,
+    );
+    expect(refused("STACKRA_ACCESS_LOG_SINK", { generate: "literal", value: "memory" })).toMatch(
+      /takes one of postgres, outbox/,
+    );
+    expect(refused("ZITADEL_CLAIMS_SIGNING_KEY", { generate: "hmac-key" })).toMatch(
+      /issued by runway identity apply/,
+    );
+    // A renamed entry is checked by the vault name it writes.
+    expect(
+      refused("EVENTS_KEY", { name: "STACKRA_EVENTS_SIGNING_KEY", generate: "random-32" }),
+    ).toMatch(/ed25519-key-pair/);
+    expect(refused("STACKRA_COMMAND_AUDIT_SCOPE", { generate: "public-id", prefix: "scp" })).toBe(
+      "",
+    );
+  });
+
+  it("refuses the public-id, digest and project options where they do not apply", () => {
+    expect(refusal({ generate: "public-id" })).toMatch(/needs its prefix/);
+    expect(refusal({ generate: "hmac-key", prefix: "scp" })).toMatch(/public-id only/);
+    expect(refusal({ generate: "ed25519-key-pair", digest: "sha256" })).toMatch(/public half/);
+    expect(refusal({ from: { project: "os" }, project: "ci-build" })).toMatch(/Only a secret/);
+    expect(refusal({ generate: "random-32", digest: "sha256", project: "ci-production" })).toBe("");
+  });
+
+  it("refuses two entries that write one vault name into one folder", () => {
+    expect(() =>
+      rootWith({
+        secrets: {
+          TURBO_TOKEN: { generate: "random-32", path: "/ci/turbo" },
+          TURBO_TOKEN_AGAIN: { name: "TURBO_TOKEN", generate: "random-32", path: "/ci/turbo" },
+        },
+      }),
+    ).toThrow(/writes the same vault name and folder as TURBO_TOKEN/);
+  });
+
+  it("writes an entry's own name into another project, with no runtime folders for a CI project", () => {
+    const layout = vaultLayoutOf(
+      parseRunway("root", {
+        version: 3,
+        project: "stackra",
+        environments: { production: {} },
+        vault: {
+          project: "ci-build",
+          runtimeFolders: false,
+          deploy: false,
+          secrets: {
+            TURBO_TOKEN: { generate: "random-32", path: "/ci/turbo", digest: "sha256" },
+            TURBO_TOKEN_TRUSTED: {
+              name: "TURBO_TOKEN",
+              project: "ci-production",
+              generate: "random-32",
+              path: "/ci/turbo",
+              digest: "sha256",
+            },
+          },
+        },
+      }),
+      "production",
+    );
+    expect(layout?.folders).toEqual(["/ci", "/ci/turbo"]);
+    expect(layout?.secrets.map((spec) => [spec.name, spec.location, spec.digest])).toEqual([
+      ["TURBO_TOKEN", { project: "ci-build", environment: "prod", path: "/ci/turbo" }, "sha256"],
+      [
+        "TURBO_TOKEN",
+        { project: "ci-production", environment: "prod", path: "/ci/turbo" },
+        "sha256",
+      ],
     ]);
   });
 });

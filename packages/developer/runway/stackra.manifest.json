@@ -948,6 +948,8 @@
         "key-id",
         "password",
         "tenant-root-keys",
+        "ed25519-key-pair",
+        "public-id",
         "literal"
       ]
     },

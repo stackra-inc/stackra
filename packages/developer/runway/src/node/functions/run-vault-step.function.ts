@@ -7,7 +7,7 @@
  * Boundary: names only; the stage reads every credential by name from the process environment. A runway with no
  *           `vault` section prints so and answers 0.
  * Runtime: node
- * Governing contract: ADR 0525 (amendment of 2026-12-09); STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09); STA-3858; STA-4008.
  */
 import { join } from "node:path";
 
@@ -32,6 +32,8 @@ export async function runVaultStep(
     readonly names: boolean;
     readonly step: "project" | "secrets";
     readonly stage: typeof deployVault;
+    /** The names `--rotate` makes anew (the secrets step only; STA-4008). */
+    readonly rotate?: readonly string[];
   },
 ): Promise<number> {
   const environments = Enum.values(RunwayEnvironment) as readonly string[];
@@ -48,6 +50,7 @@ export async function runVaultStep(
     steps: [input.step],
     dryRun: input.names,
     log: (line) => io.output.line(line),
+    ...(input.rotate === undefined || input.rotate.length === 0 ? {} : { rotate: input.rotate }),
   });
   if (report.project === undefined) {
     io.output.warn("runway.yaml declares no vault section: nothing to provision");
@@ -62,7 +65,7 @@ export async function runVaultStep(
   io.output.success(
     input.names
       ? `${report.project}: ${count("would-create")} would be created, ${count("exists")} exist, ${count("blocked")} blocked (nothing written)`
-      : `${report.project}: ${count("created")} created, ${count("exists")} kept, ${count("blocked")} blocked`,
+      : `${report.project}: ${count("created")} created, ${count("replaced")} replaced, ${count("exists")} kept, ${count("blocked")} blocked`,
   );
   return 0;
 }

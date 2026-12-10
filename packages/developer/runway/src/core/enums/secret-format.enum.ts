@@ -6,7 +6,8 @@
  * Boundary: an `Enum.of` value plus the type of the same name; a code is a name, never a value. What each format makes
  *           is decided once, in `SECRET_GENERATORS`, never per caller.
  * Runtime: isomorphic
- * Governing contract: ADR 0525 (amendment of 2026-12-09: Runway provisions the vault); ADR 0231 (Enum.of); STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09: Runway provisions the vault; key pairs and public ids);
+ *                     ADR 0231 (Enum.of); STA-3858; STA-4008.
  */
 import { Enum } from "@stackra/contracts";
 
@@ -33,6 +34,18 @@ export const SecretFormat = Enum.of({
    * tenant data key the old one wrapped, so a later version is added by rotation, never by regenerating.
    */
   RootKeyRing: "tenant-root-keys",
+  /**
+   * An Ed25519 key pair (STA-4008), as `@stackra/outbox`'s `Ed25519EventSignerDriver` reads one: the secret is the
+   * private key as PKCS#8 DER, base64url; the public half (the raw 32-byte key, base64url, what a producer's
+   * `events.keys[].publicKey` lists) is stored beside it as `<NAME>_PUBLIC_KEY` and printed, since it is public.
+   */
+  Ed25519KeyPair: "ed25519-key-pair",
+  /**
+   * A public id (STA-4008): `prefix`, `_`, and the 26 lowercase Crockford base32 characters of a UUIDv7, the form
+   * `mintPublicId` of `@stackra/contracts` makes (`scp_01jab3k4m5n6p7q8r9s0t1v2w3`). Configuration, not a secret: the id
+   * a deployment names before the row exists, such as `STACKRA_COMMAND_AUDIT_SCOPE`.
+   */
+  PublicId: "public-id",
   /** A configured value, not a secret: `value` with `{environment}` and `{project}` replaced (`STACKRA_ENVIRONMENT`). */
   Literal: "literal",
 });

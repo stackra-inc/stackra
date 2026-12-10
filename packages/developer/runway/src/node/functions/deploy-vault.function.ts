@@ -7,13 +7,15 @@
  *             Secrets Store copies the Worker members bind (`ensureGeneratedSecrets`).
  *          `stackra deploy --env <env>` runs it before the data step, `runway vault ensure` runs step 1 and
  *          `runway secrets ensure` step 2; `stackra runway up` (G7) calls it as one stage. A dry run (`--names`) lists
- *          what it would create. A runway with no `vault` section runs nothing and lets the deploy go on.
+ *          what it would create. A runway with no `vault` section runs nothing and lets the deploy go on; nor does one
+ *          with `deploy: false` when `stackra deploy` runs it (`options.deploy`; a CI project's section, STA-4008).
+ *          `options.rotate` names the secrets `runway secrets ensure --rotate` makes anew.
  * Boundary: create only, idempotent, never deleting or overwriting; names only in every line. The vault credentials
  *           are checked by name before any call: a real run refuses without them, naming the variables; a dry run then
  *           lists the declared layout instead. A real run that leaves a secret blocked (a copy whose owner has not made
  *           it) answers `stop`, since a Worker refuses an empty binding at boot.
  * Runtime: node
- * Governing contract: ADR 0525 (amendment of 2026-12-09); ADR 0542 (decision 8); ADR 0173; STA-3858.
+ * Governing contract: ADR 0525 (amendments of 2026-12-09); ADR 0542 (decision 8); ADR 0173; STA-3858; STA-4008.
  */
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { ensureGeneratedSecrets } from "#core/functions/ensure-generated-secrets.function";
@@ -98,6 +100,13 @@ export async function deployVault(
   const steps = options.steps ?? ["project", "secrets"];
   const layout = vaultLayoutOf(options.runway, environment);
   if (layout === undefined) return { changes: [] };
+  // `deploy: false` (STA-4008): the section is a CI project's, run by `runway vault|secrets ensure` only.
+  if (options.deploy === true && options.runway.vault?.deploy === false) {
+    log(
+      `${environment}/vault/${layout.project}: skipped (vault.deploy: false; run runway vault ensure and runway secrets ensure)`,
+    );
+    return { changes: [] };
+  }
   const env = options.env ?? process.env;
   log(
     `${environment}/vault/${layout.project} → vault (${layout.project}/${layout.vaultEnvironment})`,
@@ -121,6 +130,7 @@ export async function deployVault(
     dryRun: options.dryRun,
     log: (line: string) => log(`  ${line}`),
     ...(options.context === undefined ? {} : { context: options.context }),
+    ...(options.rotate === undefined ? {} : { rotate: options.rotate }),
   };
   const changes: VaultChange[] = [
     ...(steps.includes("project") ? await provisionVault(layout, ports.provisioner, run) : []),
