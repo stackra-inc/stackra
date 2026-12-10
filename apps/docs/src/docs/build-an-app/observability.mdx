@@ -22,6 +22,11 @@ Read [Sign-in and permissions](/build-an-app/sign-in-and-permissions) first. The
   so a call's spans sit in the trace of the request that made it.
 - **Readiness.** `GET /readyz` runs every bound health check (database, cache, queue, search, storage and your own) and
   answers 503 when a critical one is down.
+- **Every error reported once.** Boot installs the process and page handlers: an uncaught exception, an unhandled
+  rejection, a script error and a React Native crash reach the `ErrorReporter` (Sentry), with the error's cause chain.
+  An HTTP call's unexpected error, a failed job attempt, a failed event receipt, a failed relay delivery and a failed
+  cron step are reported where they end, exactly once, however many layers see them. A refusal is an answer and is
+  never reported.
 - **Monitors.** The observability stack (`@stackra/infra-observability`) declares the log pipeline, an error-tracking
   project per app, a heartbeat monitor per cron, outbox relay and queue worker, and uptime monitors for the public URLs
   the runway lists.
@@ -142,6 +147,10 @@ expect(JSON.stringify(collector.logs())).not.toContain("ada@example.com");
 
 Add your own field names to `logger.logging.redaction.extraFields` when a module holds other personal fields.
 
+A refusal's details pass the same redaction before they reach a client, after an allow-list of shapes: a field named
+like a credential or personal data, or marked `@Classified`, reads `"[redacted]"`, and an error or a record set on a
+refusal is dropped. Put ids in a refusal, never people.
+
 ## 4. Tell the platform when you are ready
 
 A dependency your app cannot work without gets a health check. It is a `HealthIndicator` driver, which `/readyz`
@@ -222,6 +231,8 @@ ready. A deploy that checks `/readyz` then fails a release whose critical depend
 - Logs are events with fields, metrics and spans carry ids and codes, and nothing carries a person's data.
 - Code depends on the ports only; the drivers and where they send are configuration.
 - Every dependency the app cannot work without has a health check, and every check has a timeout.
-- Errors and crashes go to error tracking through the `ErrorReporter`, never a `console.log`.
+- Errors and crashes go to error tracking through the `ErrorReporter`, never a `console.log`. Code that catches an
+  unexpected error and carries on reports it with `reportOnce(reporter, error)` from `@stackra/errors`, so an error the
+  framework reported already is not sent twice.
 
 Back to the [Build an app](/build-an-app/models-and-migrations) guides.

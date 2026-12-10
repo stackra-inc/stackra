@@ -92,6 +92,45 @@ with `problemOf(...)` from `@stackra/errors`. Point any hand-written OpenAPI ref
 `#/components/responses/<Kind>` (such as `NotFound`). Run `stackra gen` so your routes, typed endpoints, OpenAPI and
 SDKs are written again. A client that accepts only `application/json` reads the same JSON: no edit.
 
+#### Every error is reported once; refusal details are redacted on the wire
+
+**What changes.** Each unexpected error reaches your `ErrorReporter` (Sentry) exactly once, at the boundary that ends
+it ([ADR 0232, amendment of 2026-12-09 (report once)](/adr/0232-stackra-errors-package)). Boot now installs the
+process and global handlers, so errors that were lost before are reported too.
+
+- A Node service reports an uncaught exception, flushes for up to 2 seconds and exits 1. It reports an unhandled
+  rejection and keeps serving. `createApp` installs this and `close()` removes it.
+- A web page reports script errors and unhandled rejections. A React Native app reports what reaches `ErrorUtils`
+  and Hermes's unhandled rejections. React Native's own handler still runs after the report.
+- The root error boundary and the native screen loader report an unexpected error. Encore cron jobs and topic
+  subscriptions report a failure. Failed job attempts, failed event receipts and failed relay deliveries are
+  reported. An outage of the relay or the queue worker is one report, not one a second.
+- A Workers cron step that fails is reported once, with its own error. Before, it was reported twice.
+- A refusal's `details` reach the client through an allow-list and the logger's `redact`. Fields named like a secret
+  or personal data (`password`, `token`, `email`, `phone`, `address`, ...) and `@Classified` fields read
+  `"[redacted]"`. Secret shapes inside strings are masked. Errors and class instances without `toJSON()` are
+  dropped. Dates and bigints become strings. `refusal.details` on the server is unchanged.
+- Sentry events carry the error's cause chain and a fingerprint from the refusal code. The Sentry driver counts lost
+  sends in `dropped`.
+- With no reporter bound, a deployed environment's console gets one `errors.unreported` line (name, code,
+  correlation id) instead of the raw error.
+- A refusal whose audit entry cannot be written still answers its refusal. The audit failure is logged as
+  `actions.refusal_audit_failed` and reported.
+
+**Find it.**
+
+```bash
+git grep -nE "\.report\(" -- ':!node_modules'                                        # your own reporter calls
+git grep -nE "on\(\"(uncaughtException|unhandledRejection)\"|ErrorUtils\.setGlobalHandler" -- ':!node_modules'
+git grep -nE "details: *\{" -- '*.test.ts' '*.test.tsx'                               # tests that compare refusal details
+```
+
+**Edit.** Report through `reportOnce(reporter, error, context)` from `@stackra/errors` instead of
+`reporter.report(...)`, so an error the framework already reported is not sent twice. Remove process or global error
+handlers you installed yourself: boot installs them now, and yours would report the same error again. A refusal
+detail a client must read should not be named like a secret or personal field, and should be a string, number,
+boolean, date or plain object; rename it or send an id. Update a test that compared such a detail on the wire.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and

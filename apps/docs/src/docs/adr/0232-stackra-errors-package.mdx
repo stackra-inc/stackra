@@ -122,6 +122,76 @@ Enforcement of this amendment:
 - The SDK test runs the emitted client against a problem, an envelope, Encore's body and an HTML 502.
 - The clients' `http-call` test checks the decoded `problem`.
 
+## Amendment of 2026-12-09 (report once): every error reaches the reporter exactly once
+
+The same audit (standard rows E4 and S1, theme T6) found errors reported zero times or twice. Decisions 5 and 6 were
+never built, so nothing caught an uncaught exception, an unhandled rejection or an error on a React Native screen. A
+Workers cron step was reported twice, and the relay, the inbox and the queue consumers only logged their failures. A
+refusal's `details` went to the client unredacted, Sentry got no cause chain and no fingerprint, a failed send was
+dropped silently, and the console fallback printed raw errors in production. Owner: STA-3953.
+
+1. **Report once.** Each boundary has one reporting point. The point is the layer that ends the error's journey: it
+   answers it, retries it, dead-letters it, swallows it or carries on past it. Framework code reports only through
+   `reportOnce(reporter, error, context)` of `@stackra/errors`. It skips an error that was reported already and marks
+   the error it reports. The mark is a process-wide `WeakSet` under a `Symbol.for` key on `globalThis`, so every bundle
+   shares it and the error itself is never changed. `isReported` also counts an `AggregateError` whose members were
+   all reported. A primitive cannot be marked, so it is reported wherever it is caught. A refusal is an answer, never
+   reported.
+2. **The reporting point of each boundary.**
+   - HTTP: `answerFailure`, the guarded call and the typed bridge report. A Worker's `fetch`, the bundle's router and
+     `handlers.run` around them skip the marked error.
+   - A run with no answer of its own (an Encore cron, a topic subscription): `handlers.run` reports a rejection that is
+     neither a refusal nor a client that went away.
+   - Jobs: `runClaimedJob` reports a failed attempt. The Workers consumer reports a store or broker failure around the
+     attempt. `queue` reports what the handler itself threw.
+   - Events: the Workers consumer reports a failed receipt (the inbox's store, not a refusal). The cross-app inbox
+     reports a fault before its 500, because the generated inbox route has no reporter of its own.
+   - The relay reports a failed delivery once. Its loop, the cross-app relay's loop and the queue worker's loop report
+     the first failure of a run of failed ticks, so an outage is one report.
+   - Workers cron: `dispatchScheduled` reports each failed step with its own error and throws them marked, so
+     `scheduled` adds nothing. This removes the cron double report.
+   - The action pipeline: a failed refusal-audit write is logged (`actions.refusal_audit_failed`) and reported once,
+     and the refusal still answers. A failed audit write never takes the refusal's place.
+3. **Decisions 5 and 6 are built, with a browser entry.** `@stackra/errors/node` exports
+   `installProcessErrorHandlers`. An uncaught exception is reported, the reporter is flushed for at most 2 seconds, and
+   the process exits 1. An unhandled rejection is reported and the service keeps serving. `@stackra/errors/browser`
+   exports `installWindowErrorHandlers` for `error` and `unhandledrejection`. `@stackra/errors/native` exports
+   `installNativeErrorHandlers` for `ErrorUtils` (the previous handler still runs) and for Hermes's rejection tracker.
+   `@stackra/app` boot installs them: the server `createApp` (removed by `close()`), the browser `createApp` and
+   `hydrateRoute`, and the native `createApp`. Each install also sets the process's reporter, which `reportUnhandled`
+   reaches. The root error boundary of `@stackra/navigation` and the native screen loader use it to report an
+   unexpected error. This supersedes the 2026-10-24 note's "the root boundary never reports".
+4. **Details are redacted before they leave.** `Refusal.toEnvelope`, and so `problemOf` and every transport, send
+   `details` through an allow-list of shapes and then `redact`.
+   - Kept: strings, booleans, finite numbers, `null`, bigints and dates as strings, a value object's `toJSON()`, and
+     arrays and plain objects of these, four levels deep.
+   - Dropped: errors, class instances without `toJSON()`, functions and anything deeper.
+   - Masked: fields named like secrets or personal data (the logger's list), the class's `@Classified` fields, and
+     secret shapes inside strings.
+     `refusal.details` stays raw for server code.
+5. **Sentry and the console.** A Sentry event carries the error's `cause` chain, up to five errors, as chained
+   exception values. A refusal's code, or an error's string `code`, is its `fingerprint`. A failed or refused send is
+   counted in `dropped`, and the first loss writes one `errors.sentry_report_dropped` line that never holds the error.
+   The console fallback writes the whole error only in `dev` or `test` in a non-production bundle. Anywhere else it
+   writes one `errors.unreported` line with the name, the code and the correlation id, never the message or stack.
+6. **Still open (follow-ups of STA-3953).**
+   - A Workers isolate installs no global handler: `unhandledrejection` on `globalThis` is not wired yet.
+   - The Electron main process reports once but installs no process handlers.
+   - The generated inbox route still carries the old "not reported here" comment. Changing it needs the gen goldens.
+   - A dropped-send metric on the `Metrics` port waits for an optional-port seam on drivers.
+
+Enforcement of this amendment:
+
+- `create-worker-service.report-once.test.ts` (`@stackra/app`) counts reports per thrown error across HTTP on Workers
+  and in a bundle, HTTP on Encore inside and around the call, an Encore cron or subscription, a Workers queue
+  consumer and a Workers cron firing. Each must be exactly 1.
+- The relay, the Workers job and event consumers and `dispatchScheduled` prove their own side in their tests.
+- `envelope-details.function.test.ts` is the envelope redaction guard, through `toEnvelope` and `problemOf`.
+- `report-once.function.test.ts`, the three installer tests, `sentry-envelope.function.test.ts` and
+  `console-error-reporter.driver.test.ts` cover the rest.
+- What an app does about it: the 0.38 upgrade note, [Every error is reported once; refusal details are redacted on the
+  wire](/customers/upgrading/0-38).
+
 ## Alternatives
 
 - Keep raw `Error` objects and strings: rejected; the envelope could not be generated from them.
