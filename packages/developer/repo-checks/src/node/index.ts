@@ -94,6 +94,7 @@ export { checkPublicIdPrefixes } from "#node/functions/check-public-id-prefixes.
 export { checkRawSql } from "#node/functions/check-raw-sql.function";
 export { checkSystemActorFallback } from "#node/functions/check-system-actor-fallback.function";
 export { checkWorkerDriverClosure } from "#node/functions/check-worker-driver-closure.function";
+export { checkTestOnlyDependencies } from "#node/functions/check-test-only-dependencies.function";
 export { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 export { checkReleaseNotes } from "#node/functions/check-release-notes.function";
 export { checkWranglerOperationalKeys } from "#node/functions/check-wrangler-operational-keys.function";
