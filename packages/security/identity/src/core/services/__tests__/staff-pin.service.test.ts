@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `StaffPinService` over `MemoryStaffPinStoreDriver`: a PIN of the configured length enrols as a
  *          salted hash; the right PIN switches the staff member in; wrong PINs lock them out after the configured
- *          attempts until the lockout ends; a manager override needs the manager's PIN and the permission.
+ *          attempts until the lockout ends; a manager override needs the manager's PIN and the permission. Parallel
+ *          wrong guesses get no more tries than the attempts allow (STA-3978), and a new PIN is six digits by default.
  * Boundary: test only; a movable clock, the IAM memory policy source, and the lowest allowed hash cost so the test stays
  *           quick.
  * Runtime: node (vitest)
@@ -59,50 +60,74 @@ describe("StaffPinService", () => {
   });
 
   it("enrols a salted hash and refuses a PIN outside the rules", async () => {
-    await pins.enrol(TILL, CASHIER, "2468");
+    await pins.enrol(TILL, CASHIER, "246810");
     const credential = await store.get(TILL, CASHIER);
-    expect(credential?.hash).not.toContain("2468");
+    expect(credential?.hash).not.toContain("246810");
+    // four digits are no longer enough by default (STA-3978)
+    await expect(pins.enrol(TILL, CASHIER, "2468")).rejects.toThrow(RangeError);
     expect(credential?.iterations).toBe(100_000);
     await expect(pins.enrol(TILL, CASHIER, "12")).rejects.toThrow(RangeError);
     await expect(pins.enrol(TILL, CASHIER, "12ab")).rejects.toThrow(RangeError);
   });
 
   it("switches in with the right PIN and locks out after the attempts", async () => {
-    await pins.enrol(TILL, CASHIER, "2468");
-    expect(await pins.switchTo(TILL, CASHIER, "2468")).toEqual({
+    await pins.enrol(TILL, CASHIER, "246810");
+    expect(await pins.switchTo(TILL, CASHIER, "246810")).toEqual({
       device: TILL,
       staff: CASHIER,
       at: clock.at,
     });
-    await expect(pins.switchTo(TILL, CASHIER, "0000")).rejects.toBeInstanceOf(
+    await expect(pins.switchTo(TILL, CASHIER, "000000")).rejects.toBeInstanceOf(
       StaffPinRejectedError,
     );
-    await expect(pins.switchTo(TILL, CASHIER, "0000")).rejects.toBeInstanceOf(
+    await expect(pins.switchTo(TILL, CASHIER, "000000")).rejects.toBeInstanceOf(
       StaffPinRejectedError,
     );
-    await expect(pins.switchTo(TILL, CASHIER, "0000")).rejects.toBeInstanceOf(StaffPinLockedError);
-    await expect(pins.switchTo(TILL, CASHIER, "2468")).rejects.toBeInstanceOf(StaffPinLockedError);
+    await expect(pins.switchTo(TILL, CASHIER, "000000")).rejects.toBeInstanceOf(
+      StaffPinLockedError,
+    );
+    await expect(pins.switchTo(TILL, CASHIER, "246810")).rejects.toBeInstanceOf(
+      StaffPinLockedError,
+    );
     clock.at = new Date("2026-10-25T09:16:00Z");
-    await expect(pins.switchTo(TILL, CASHIER, "2468")).resolves.toMatchObject({ staff: CASHIER });
+    await expect(pins.switchTo(TILL, CASHIER, "246810")).resolves.toMatchObject({ staff: CASHIER });
     expect((await store.get(TILL, CASHIER))?.failures).toBe(0);
   });
 
+  it("counts parallel guesses one at a time, so they get no more tries than the attempts (STA-3978)", async () => {
+    await pins.enrol(TILL, CASHIER, "246810");
+    const guesses = await Promise.allSettled(
+      Array.from({ length: 10 }, (_, index) =>
+        pins.switchTo(TILL, CASHIER, String(100_000 + index)),
+      ),
+    );
+    const reasons = guesses.map((guess) =>
+      guess.status === "rejected" ? (guess.reason as object).constructor : undefined,
+    );
+    // two plain refusals, then the third locks, and every later guess meets the lock
+    expect(reasons.filter((reason) => reason === StaffPinRejectedError)).toHaveLength(2);
+    expect(reasons.filter((reason) => reason === StaffPinLockedError)).toHaveLength(8);
+    await expect(pins.switchTo(TILL, CASHIER, "246810")).rejects.toBeInstanceOf(
+      StaffPinLockedError,
+    );
+  });
+
   it("refuses a staff member with no PIN on the device", async () => {
-    await expect(pins.switchTo(TILL, CASHIER, "2468")).rejects.toBeInstanceOf(
+    await expect(pins.switchTo(TILL, CASHIER, "246810")).rejects.toBeInstanceOf(
       StaffPinRejectedError,
     );
   });
 
   it("approves an override with the manager's PIN and permission only", async () => {
-    await pins.enrol(TILL, manager.id, "1357");
-    const override = await pins.override(TILL, manager, "1357", "sales.sale.refund");
+    await pins.enrol(TILL, manager.id, "135791");
+    const override = await pins.override(TILL, manager, "135791", "sales.sale.refund");
     expect(override.manager).toBe(manager.id);
     expect(override.expiresAt.getTime() - override.at.getTime()).toBe(120_000);
-    await expect(pins.override(TILL, manager, "1357", "sales.sale.void")).rejects.toBeInstanceOf(
+    await expect(pins.override(TILL, manager, "135791", "sales.sale.void")).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(pins.override(TILL, manager, "9999", "sales.sale.refund")).rejects.toBeInstanceOf(
-      StaffPinRejectedError,
-    );
+    await expect(
+      pins.override(TILL, manager, "999999", "sales.sale.refund"),
+    ).rejects.toBeInstanceOf(StaffPinRejectedError);
   });
 });

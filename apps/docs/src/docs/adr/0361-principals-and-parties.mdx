@@ -126,3 +126,17 @@ questions are answered, and decision 6 changes. Source: the owner's decision and
    2026-11-08). Its users keep one login and can still be invited to other merchants.
 4. **Customer realm** (the open question) is answered by 1. Per-merchant branding is the customer organisation's label
    policy; a custom login domain is a paid-tier option; free and basic plans use the branded Figentra login page.
+
+## Amendment 2026-12-09 (STA-3978): staff PIN attempts are counted one at a time, and a PIN has six digits
+
+**Context.** The 9 December security audit (authentication lane, F7) found that `StaffPinService` read, compared and
+wrote the failure count without holding it, so parallel wrong guesses on one till could each read the same count and
+get more tries than `IdentityConfig.pinMaxAttempts`; and the default PIN was four digits.
+
+**Decision.** The checks of one device run one at a time (read, compare, count, write), so no guess starts before the
+one before it is counted. `IdentityConfig.pinMinLength` defaults to 6; a product may still choose 4. The count stays
+with the device's store, as the PINs do; a server-side count per principal across tills needs a server store and is a
+follow-up. The identity provider's own lockout and password policy (ZITADEL) is set by runway, also a follow-up.
+
+**Enforcement.** `packages/security/identity/src/core/services/__tests__/staff-pin.service.test.ts` (ten parallel
+guesses: two refusals, then the lock).
