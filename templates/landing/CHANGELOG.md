@@ -1,5 +1,16 @@
 # @stackra/stackra-landing
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+  - @stackra/ui@0.38.0
+  - @stackra/experience@0.38.0
+  - @stackra/i18n@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/tokens@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes
