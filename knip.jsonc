@@ -559,6 +559,9 @@
     "packages/design-system/ui/src/**/*.returns.ts",
     // A build box's untracked leftover, not a file of this repository.
     "workers/registry/src/http/handle-landing.ts",
+    // The mobile line's stylesheet declaration (STA-4057): only TypeScript's resolver reaches it, through the entry's
+    // side-effect `import "./styles/global.css"`, so knip sees no import of it.
+    "templates/mobile/src/styles/global.d.css.ts",
   ],
   // Unlisted dependencies in gen's output only (stackra-247, ADR 0295 decision 5, ADR 0261): gen's
   // generated_dependency_missing and schema_dependency_missing already hold every @stackra/* (and a schemas file's
