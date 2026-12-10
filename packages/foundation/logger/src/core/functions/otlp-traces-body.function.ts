@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `otlpTracesBody(spans, serviceName)`, the OTLP/JSON `ExportTraceServiceRequest` for a batch of ended spans:
- *          one resource, one scope (`@stackra/logger`), and per span its ids, parent, kind, times in nanoseconds,
+ * Purpose: `otlpTracesBody(spans, serviceName, serviceVersion?, environment?)`, the OTLP/JSON `ExportTraceServiceRequest`
+ *          for a batch of ended spans: one resource (`otlpResource`), one scope (`@stackra/logger`), and per span its ids, parent, kind, times in nanoseconds,
  *          attributes, status and, for a failed span, an `exception` event with the error's type.
  * Boundary: pure. Ids are hex strings, as OTLP/JSON requires; attributes are ids and codes only (ADR 0147 decision 3).
  * Runtime: isomorphic
@@ -23,11 +23,16 @@ const nanos = (ms: number): string => `${BigInt(Math.round(ms)) * 1_000_000n}`;
  * @example
  * await fetch(`${endpoint}/v1/traces`, { method: "POST", body: JSON.stringify(otlpTracesBody(batch, "orders")) });
  */
-export function otlpTracesBody(spans: readonly FinishedSpan[], serviceName: string): object {
+export function otlpTracesBody(
+  spans: readonly FinishedSpan[],
+  serviceName: string,
+  serviceVersion = "",
+  environment = "",
+): object {
   return {
     resourceSpans: [
       {
-        resource: otlpResource(serviceName),
+        resource: otlpResource(serviceName, serviceVersion, environment),
         scopeSpans: [
           {
             scope: { name: "@stackra/logger" },

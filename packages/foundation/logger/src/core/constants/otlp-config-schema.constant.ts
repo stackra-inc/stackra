@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `OTLP_CONFIG_SCHEMA`, the zod schema this package ships for `OtlpConfig` (exported as `OtlpConfig$`): the
- *          collector endpoint, the service name, the headers secret's name, the batching bounds, the trace sample ratio
+ *          collector endpoint, the service name, version and deployment environment, the headers secret's name, the batching bounds, the trace sample ratio
  *          and the metric export interval.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults; the defaults equal `OtlpOptions`' initializers (tested). No secret value: only its name.
@@ -17,6 +17,8 @@ export const OTLP_CONFIG_SCHEMA = z.object({
   // `collectorEndpoint` ignores one with a warning.
   fallbackEndpoint: z.string().default(""),
   serviceName: z.string().default(""),
+  serviceVersion: z.string().max(128).default(""),
+  environment: z.string().max(64).default(""),
   headersSecret: z
     .string()
     .regex(/^[A-Z][A-Z0-9_]*$/)

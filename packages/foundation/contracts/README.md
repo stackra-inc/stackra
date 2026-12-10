@@ -38,6 +38,8 @@ package may import it; it imports nothing.
 | `brand<B>()`                                                                                                                              | function  | the one constructor of a branded type                                                                     |
 | `capabilityGuard<M>()`                                                                                                                    | function  | the one capability-gateway guard (payments, shipping): narrows to a port                                  |
 | `mintPublicId(prefix, time?)`                                                                                                             | function  | the one public-id minter (UUIDv7, ADR 0135)                                                               |
+| `REQUEST_ID_HEADER`, `LEGACY_REQUEST_ID_HEADERS`, `requestIdOf(headers)`                                                                  | request   | the one request id header `x-request-id`; the old name read until 0.39.0                                  |
+| `TelemetryContext`, `withTelemetryContext`, `currentTelemetryContext`, `TraceIds`                                                         | context   | the ids of the running work (correlation, trace, span, tenant, actor) across `await`                      |
 | `StackraManifest`                                                                                                                         | type      | reading a committed `stackra.manifest.json`                                                               |
 | `defineApp`, `defineService`, `definePackage`, `defineWorker`                                                                             | functions | the one call in a member's `stackra.config.ts`                                                            |
 
@@ -127,8 +129,11 @@ host's wiring like any driver:
   leaves it. `verifySignature` checks a signature offline against a `SignerPublicKey`.
 - `NoopTracerDriver`: the default `Tracer`; `continueTrace` only runs the work and `traceparent()` is `undefined`. The
   OTLP tracer is `OtlpTracerDriver` in `@stackra/logger`. `Tracer.continueTrace(carrier, work)` joins an inbound W3C
-  trace (`TraceCarrier`: `traceparent` and the edge request id, read when the first span starts) and
-  `Tracer.traceparent()` names the current span for an outbound call (`traceContext` in `@stackra/transport`).
+  trace (`TraceCarrier`: `traceparent`, `tracestate` and the request id, read when the first span starts),
+  `Tracer.traceparent()` names the current span for an outbound call (`traceContext` in `@stackra/transport`), and
+  `Tracer.current()` names it for a log line or an error report. A request's one correlation id travels in
+  `x-request-id` and rides in the `TelemetryContext`, so the logger and the error reporters add it, the trace, the
+  span, the tenant and the actor to every line and report (ADR 0147, amendment of 2026-12-09).
 - `NoopMetricsDriver`: the default `Metrics` (counter, histogram, gauge; synchronous, never throws, attributes are ids
   and codes). A histogram may advise its unit and bucket bounds (`HistogramOptions`). `HTTP_SERVER_DURATION` names the
   stable HTTP server histogram (`http.server.request.duration`, seconds, the semantic-convention bounds) that the
