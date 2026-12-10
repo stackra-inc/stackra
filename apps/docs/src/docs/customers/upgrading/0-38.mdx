@@ -1,14 +1,17 @@
 ---
 title: "Upgrade to 0.38"
-description: "Move an app from 0.37.x to 0.38.0: what Runway's vault stage now makes on its own (Ed25519 key pairs, the names Stackra packages read, digests, CI projects and rotation), with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main. Each change that asks something of an app has its own section: what changes, how to find it and the exact edit; then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections so the release-note rule holds it. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later change of the 0.38 line adds its own section here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0525 (amendment of 2026-12-09: key pairs, framework names, digests and rotation); STA-4008. */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
 
 From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
 ([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
 move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
 
 ## What changes
 
@@ -16,11 +19,13 @@ Each change below says what changes, how to find it in your app, and the exact e
 `git grep` lines from your repository root; a hit means the change applies to you. A change with no
 hit needs nothing.
 
-| #   | Change                                                        | Who has work                                                           |
-| --- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 1   | The vault stage makes the names Stackra packages read         | apps whose Worker binds one of them through the Secrets Store          |
-| 2   | `generateSecret` answers a promise of `{ value, publicKey? }` | code that calls `generateSecret` or a `SECRET_GENERATORS` entry itself |
-| 3   | `VaultProvisioner` has `replaceSecret`                        | code with its own `VaultProvisioner` driver                            |
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
 
 ### Runway vault
 
@@ -102,15 +107,12 @@ Run them in order, on a branch of their own.
   </Step>
   <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
   <Step title="Check the vault section">
-    Run `stackra runway validate` and fix each refused declaration (change 1).
+    Run `stackra runway validate`, fix each refused declaration, then run `stackra runway secrets
+    ensure staging --names` and publish each printed events public key in the producer's member
+    runway (Runway vault, change 1).
   </Step>
-  <Step title="List what the vault stage will make">
-    Run `stackra runway secrets ensure staging --names`, then the same without `--names`, and
-    publish each printed events public key in the producer's member runway (change 1).
-  </Step>
-  <Step title="Fix your own code">
-    Await `generateSecret`, and add `replaceSecret` to your own `VaultProvisioner` driver (changes 2
-    and 3).
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
   </Step>
 </Steps>
 
@@ -120,16 +122,15 @@ Run them in order, on a branch of their own.
 - `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
   pass.
 - `stackra runway secrets ensure staging` ends with no `blocked` line, and a second run creates
-  nothing.
-- In staging, a cross-app event from each producer is accepted by its consumers.
+  nothing; a cross-app event from each producer is accepted by its consumers.
 
 ## Roll back
 
-Revert the commit that moved the pins and the lockfile, together with your edits, then run
-`pnpm install --frozen-lockfile`. 0.37's `vault` section is strict, so take out any key it does not
-know (`name`, `project`, `prefix`, `digest`, `runtimeFolders`, `deploy`, and the `ed25519-key-pair`
-and `public-id` formats) with the pins.
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
 
-The values the vault stage made stay in the vault and the Secrets Store; 0.37 neither reads nor
-removes them, so a later move to 0.38 keeps them. If 0.38.0 itself is the problem, report it. The
-fix ships as a new release; nothing is unpublished.
+0.37's root `vault` section is strict: take out any key it does not know (`name`, `project`,
+`prefix`, `digest`, `runtimeFolders`, `deploy`, and the `ed25519-key-pair` and `public-id`
+formats) with the pins. The values the vault stage made stay in the vault and the Secrets Store.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
