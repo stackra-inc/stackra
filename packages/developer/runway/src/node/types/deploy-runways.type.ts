@@ -39,6 +39,8 @@ export interface DeployRunways {
        * their reviewers), so it passes straight to `proveGithubJob` without a cast.
        */
       readonly github?: NonNullable<RootRunway["providers"]>["github"];
+      /** The Cloudflare block, for the tunnel hostnames whose records `runway plan` lists (STA-3856). */
+      readonly cloudflare?: NonNullable<RootRunway["providers"]>["cloudflare"];
     };
     /** The mobile apps, by app member folder name. */
     readonly mobile?: Readonly<Record<string, unknown>>;

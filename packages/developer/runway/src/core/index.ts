@@ -40,7 +40,10 @@
  *          `readDataLive`, rotation, the Pigsty inventory render and import, the restore plan; and, for the data step of
  *          a deploy, STA-3842: its targets, `dataTargetsOf`, and the words it needs before it writes data,
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
- *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the console's mobile settings text
+ *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), the DNS of
+ *          the hosts Runway provisions (STA-3856: the `DnsRecords` and `TunnelConfigs` ports, `tunnelHostsOf`,
+ *          `planDns`, `dnsPlanLines`, the `managed-by` mark of `dnsMarkOf` and `dnsOwnerOf`, `RUNWAY_DNS`,
+ *          `DnsChangeKind`), the console's mobile settings text
  *          on how a member's app reaches the stores (`WHITE_LABEL_PUBLISHING_WORDS`, ADR 0545 decision 7, STA-3734),
  *          the Compose target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`,
  *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
@@ -449,3 +452,21 @@ export type { VaultRunOptions } from "#core/types/vault-run-options.type";
 export type { VaultSecretSpec } from "#core/types/vault-secret-spec.type";
 export type { VaultStoreCopy } from "#core/types/vault-store-copy.type";
 export type { VaultFolderState } from "#core/types/vault-folder-state.type";
+
+// DNS of the hosts Runway provisions: tunnel hostnames' CNAMEs and ingress rules (STA-3856).
+export { RUNWAY_DNS } from "#core/constants/runway-dns.constant";
+export { DnsChangeKind } from "#core/enums/dns-change-kind.enum";
+export { dnsMarkOf } from "#core/functions/dns-mark-of.function";
+export { dnsOwnerOf } from "#core/functions/dns-owner-of.function";
+export { dnsPlanLines } from "#core/functions/dns-plan-lines.function";
+export { planDns } from "#core/functions/plan-dns.function";
+export { tunnelHostsOf } from "#core/functions/tunnel-hosts-of.function";
+export { DnsRecords } from "#core/ports/dns-records.port";
+export { TunnelConfigs } from "#core/ports/tunnel-configs.port";
+export type { DnsChange } from "#core/types/dns-change.type";
+export type { DnsLive } from "#core/types/dns-live.type";
+export type { DnsPlan } from "#core/types/dns-plan.type";
+export type { DnsRecord } from "#core/types/dns-record.type";
+export type { TunnelConfig } from "#core/types/tunnel-config.type";
+export type { TunnelHost } from "#core/types/tunnel-host.type";
+export type { TunnelIngressRule } from "#core/types/tunnel-ingress-rule.type";

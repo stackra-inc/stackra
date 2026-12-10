@@ -5,11 +5,16 @@
  *          `public` name is a build variable (EAS environment, Vite define, Worker var), never a server secret, so it
  *          is not in the secret sync; pushing it as a build variable is STA-2009's. The secret values of `env` live
  *          in one figentra/secrets scope, `products/<project>/<dev|staging|production>` (ADR 0525), and a preview
- *          reads dev's.
+ *          reads dev's. A root runway that declares tunnel hostnames (`providers.cloudflare.tunnels`, STA-3856) also lists
+ *          the record and ingress rule each hostname of `env` gets, so `runway plan` shows every record before
+ *          `runway dns apply` or `runway up` writes it.
  * Boundary: pure; names only, never a value (a member var's value is never copied).
  * Runtime: node
- * Governing contract: ADR 0170; ADR 0525 (sops scopes); STA-268 (the secret sync is STA-606).
+ * Governing contract: ADR 0170; ADR 0525 (sops scopes); STA-268 (the secret sync is STA-606); STA-3856.
  */
+import { RUNWAY_DNS } from "#core/constants/runway-dns.constant";
+import { dnsMarkOf } from "#core/functions/dns-mark-of.function";
+import { tunnelHostsOf } from "#core/functions/tunnel-hosts-of.function";
 import type { DeployPlan } from "#node/types/deploy-plan.type";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
 
@@ -28,6 +33,21 @@ export function deployPlan(env: string, { root, members }: DeployRunways): Deplo
   const environment = root.environments?.[env];
   if (!environment) throw new Error(`runway.yaml has no environment "${env}"`);
   const destinations = new Set(Object.values(environment.destinations ?? {}));
+  // Each tunnel hostname's record and rule, as `runway dns` declares them (the live diff is `runway dns plan`'s).
+  const dns =
+    root.providers?.cloudflare?.tunnels === undefined
+      ? undefined
+      : tunnelHostsOf(root, env).map((host) => ({
+          record: `CNAME ${host.hostname} → ${host.tunnelId}${RUNWAY_DNS.tunnelSuffix} (proxied)`,
+          ingress: `${host.hostname} → ${host.service}${
+            host.originRequest === undefined
+              ? ""
+              : ` (${Object.entries(host.originRequest)
+                  .map(([key, value]) => (value === true ? key : `${key}=${JSON.stringify(value)}`))
+                  .join(", ")})`
+          } on tunnel ${host.tunnel}`,
+          mark: dnsMarkOf(root.project ?? "", env),
+        }));
   return {
     environment: env,
     secretScope:
@@ -57,5 +77,6 @@ export function deployPlan(env: string, { root, members }: DeployRunways): Deplo
         ...Object.keys(own.vars ?? {}).map((name) => ({ member, kind: "var" as const, name })),
       ];
     }),
+    ...(dns === undefined ? {} : { dns }),
   };
 }
