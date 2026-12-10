@@ -54,12 +54,12 @@ export class AuditLogEntry extends Model.with(HasPublicId("aud"), BelongsToTenan
   @Str({ max: 64 })
   originId!: string | null;
 
-  /** ok, or refused. */
-  // reason: a two-value literal union kept as `AuditEntry` publishes it
-  @Field(z.enum(["ok", "refused"]))
-  outcome!: "ok" | "refused";
+  /** ok, refused, or failed (an internal failure, STA-3958). */
+  // reason: the literal union kept as `AuditEntry` publishes it
+  @Field(z.enum(["ok", "refused", "failed"]))
+  outcome!: "ok" | "refused" | "failed";
 
-  /** The refusal code of a refused call. */
+  /** The refusal code of a refused call, or `internal` for a failed one. */
   @Str({ max: 100 })
   code!: string | null;
 

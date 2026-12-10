@@ -47,6 +47,7 @@ describe("PLATFORM_BINDINGS", () => {
       "SecretStore",
       "EventOutbox",
       "Clock",
+      "Container",
     ]);
     expect(PLATFORM_BINDINGS["@stackra/media#MediaLibrary"]?.map(nameOf)).toEqual([
       "FileSystem",

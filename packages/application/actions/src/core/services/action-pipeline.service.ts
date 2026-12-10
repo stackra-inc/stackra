@@ -86,7 +86,8 @@
  *                     caching 13 (STA-1400: `QueryBudget` around `handle`, `ctx.memo`); ADR 0495 (note of 2026-11-26:
  *                     the idempotency completion commits with the call), STA-2797; ADR 0212 (decisions 1 and 4: no
  *                     action unaudited outside dev and test), STA-1571; ADR 0296 (amendment 2026-11-26: the
- *                     environment comes from the runtime only), STA-2844.
+ *                     environment comes from the runtime only), STA-2844; ADR 0212 (amendment 9 Dec 2026: an
+ *                     internal failure is audited as `failed`), STA-3958.
  */
 import { Cache } from "@stackra/cache/contracts";
 import { isDeployedEnvironment, readEnvironment } from "@stackra/config";
@@ -106,6 +107,7 @@ import {
   type Json,
   Logger,
   MeterKind,
+  Metrics,
   mintPublicId,
   RateLimitCapSource,
   type TraceAttributes,
@@ -176,7 +178,10 @@ import type { Precondition } from "#core/bases/precondition.base";
 import type { Query } from "#core/bases/query.base";
 import { ACTION_CALLED_EVENT } from "#core/constants/action-called-event.constant";
 import { ACTION_REGISTRY } from "#core/constants/action-registry.constant";
+import { ACTION_FAILED_AUDIT_EVENT } from "#core/constants/action-failed-audit-event.constant";
 import { AFTER_COMMIT_FAILED } from "#core/constants/after-commit-failed.constant";
+import { AUDIT_WRITE_FAILED } from "#core/constants/audit-write-failed.constant";
+import { AUDIT_WRITE_FAILED_METRIC } from "#core/constants/audit-write-failed-metric.constant";
 import { APPROVAL_PARK_FAILED } from "#core/constants/approval-park-failed.constant";
 import { ANALYTICS_CONSENT_CATEGORY } from "#core/constants/analytics-consent-category.constant";
 import { ANALYTICS_SKIPPED } from "#core/constants/analytics-skipped.constant";
@@ -1663,7 +1668,8 @@ export class ActionPipeline {
 
   /**
    * Runs `work` and writes the action's audit entry for what the unit of work did not: a refusal (its writes rolled
-   * back, so the entry is written after) and an idempotent replay (no unit of work ran). Queries are not audited.
+   * back, so the entry is written after), an internal failure (`failed`, code `internal`, STA-3958) and an idempotent
+   * replay (no unit of work ran). Queries are not audited.
    */
   private async audited(call: Call, work: () => Promise<unknown>): Promise<unknown> {
     if (call.kind === "query") return work();
@@ -1674,7 +1680,51 @@ export class ActionPipeline {
       return output;
     } catch (error) {
       if (isRefusal(error)) await trail?.record(this.auditEntry(call, "refused", error.code));
+      else await this.auditFailure(call, trail, error);
       throw error;
+    }
+  }
+
+  /**
+   * Audits an action that failed internally (an error that is not a refusal): one entry with outcome `failed`, code
+   * `internal` and the error's class name (never its message, which may quote input), and one on the `action.failed`
+   * counter labelled by the action's key (ADR 0212 decision 1 as amended by STA-3958). Its writes rolled back, so the
+   * entry is written after, like a refusal's. A trail that refuses it is logged and counted, never thrown: the caller
+   * gets the original error.
+   */
+  private async auditFailure(
+    call: Call,
+    trail: AuditTrail | undefined,
+    cause: unknown,
+  ): Promise<void> {
+    const name = ACTION_FAILED_AUDIT_EVENT.name;
+    try {
+      this.optional(Metrics)?.counter(name, 1, { key: call.descriptor.key });
+    } catch {
+      // why: a failing metrics sink never replaces the action's own error
+    }
+    if (trail === undefined) return;
+    const entry = this.auditEntry(call, "failed", "internal");
+    try {
+      await trail.record({
+        ...entry,
+        fields: Object.freeze({
+          ...entry.fields,
+          error: cause instanceof Error ? cause.name : typeof cause,
+        }),
+      });
+    } catch (error) {
+      this.optional(Logger)?.error(AUDIT_WRITE_FAILED, {
+        event: name,
+        key: call.descriptor.key,
+        callId: call.descriptor.callId,
+        error: error instanceof Error ? error.name : typeof error,
+      });
+      try {
+        this.optional(Metrics)?.counter(AUDIT_WRITE_FAILED_METRIC, 1, { event: name });
+      } catch {
+        // why: as above
+      }
     }
   }
 
@@ -1708,7 +1758,7 @@ export class ActionPipeline {
   }
 
   /** The action's audit entry with `outcome`, and the fields the handler added so far. */
-  private auditEntry(call: Call, outcome: "ok" | "refused", code?: string): AuditEntry {
+  private auditEntry(call: Call, outcome: "ok" | "refused" | "failed", code?: string): AuditEntry {
     return {
       call: call.descriptor,
       at: call.at,

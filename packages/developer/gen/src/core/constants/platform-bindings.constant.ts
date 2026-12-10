@@ -103,5 +103,7 @@ export const PLATFORM_BINDINGS: Readonly<Record<string, readonly (ClassRef | Tok
       { name: "SecretStore", from: "@stackra/config/contracts" },
       { name: "EventOutbox", from: "@stackra/events/contracts" },
       { name: "Clock", from: "@stackra/contracts" },
+      // where a rejected signature's audit ports are read from (STA-3958); the container builds itself
+      { name: "Container", from: "@stackra/container" },
     ],
   });

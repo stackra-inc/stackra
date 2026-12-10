@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `journalOver(model, entries)`, the `Journal` the tests share: a journal over `model` whose entries live in
- *          a `MemoryEntries`, with the real `Locks` on the memory lock driver.
+ *          a `MemoryEntries`, with the real `Locks` on the memory lock driver, and the container its posting audit reads
+ *          from when one is given (STA-3958).
  * Boundary: test fixture only; nothing here reaches a database.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0220 (decisions 4 and 5).
  */
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Container } from "@stackra/container";
 import { Clock } from "@stackra/contracts";
 import type { Repository } from "@stackra/database";
 import { Locks, MemoryLockDriver } from "@stackra/locking";
@@ -23,10 +24,11 @@ class HostClock extends Clock {
   }
 }
 
-/** A journal over `model` whose entries live in `entries`. */
+/** A journal over `model` whose entries live in `entries`, reading its audit ports from `container` when given. */
 export function journalOver<M extends object>(
   model: AnyClass<M>,
   entries: MemoryEntries,
+  container?: Container,
 ): Journal<M> {
   const clock = new HostClock();
   class MemoryJournal extends journalOf(model) {
@@ -38,5 +40,5 @@ export function journalOver<M extends object>(
       return entries as unknown as Repository<M>;
     }
   }
-  return new MemoryJournal(new Locks(new MemoryLockDriver(clock), clock));
+  return new MemoryJournal(new Locks(new MemoryLockDriver(clock), clock), container);
 }

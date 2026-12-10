@@ -15,14 +15,21 @@
  *           security of the model's table applies and the journal adds no scope filter of its own. The idempotency key
  *           is the model's unique index over its scope column, account and reference, which the model declares. The
  *           model comes from `journalOf(Model)`, the token gen wires for a `Journal<Model>` parameter; the platform
- *           name keeps no `Service` suffix (as `Locks` and `GraphQuery`).
+ *           name keeps no `Service` suffix (as `Locks` and `GraphQuery`). Every write that changed the ledger (a
+ *           posting, an entry, a set of reversals) is counted and audited as `ledger.posted` (STA-3958) through the
+ *           ports of the optional `container`, each only when bound: inside the caller's transaction and fail closed,
+ *           so the entry joins the tenant's audit hash chain (or the outbox) with the write, or the write rolls back.
+ *           The tenant and actor are the running call's; a duplicate or a floor refusal writes nothing, so it audits
+ *           nothing.
  * Runtime: node
  * Governing contract: ADR 0220 (decisions 4 and 5); ADR 0149 (decisions 1 and 2); ADR 0097 (decision 5.3); ADR 0294
  *                     (decisions 16, 17 and 25); ADR 0305 (rule 5: partner by type argument); STA-1240 (lines by
- *                     reference).
+ *                     reference); ADR 0212 (decisions 3 and 4, as amended 9 Dec 2026 by STA-3958: postings are audited
+ *                     on the tenant's chain in the same transaction).
  */
+import { recordAuditEvent } from "@stackra/actions";
 import { Service } from "@stackra/container";
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Container } from "@stackra/container";
 import { SortDirection } from "@stackra/contracts";
 import { repositoryOf, UniqueViolation } from "@stackra/database";
 import type { Repository } from "@stackra/database";
@@ -33,6 +40,7 @@ import type { CurrencyCode } from "@stackra/money";
 
 import { JOURNAL_FIELDS } from "#node/constants/journal-fields.constant";
 import { JOURNAL_LOCK_TTL } from "#node/constants/journal-lock-ttl.constant";
+import { LEDGER_POSTED } from "#node/constants/ledger-posted-audit-event.constant";
 import { Journaled } from "#core/decorators/journaled.decorator";
 import { UnbalancedPostingError } from "#core/errors/unbalanced-posting.error";
 import type { JournalEntry } from "#core/types/journal-entry.type";
@@ -211,12 +219,18 @@ export abstract class Journal<M extends object> extends Service {
   /** The account locks. */
   private readonly locks: Locks;
 
+  /** Where a posting's optional `Metrics`, `AuditTrail` and running call are read from, when bound. */
+  private readonly container: Container | undefined;
+
   /**
    * @param locks - the server's named locks; a write that lowers a balance holds its account's.
+   * @param container - where a posting's counter and audit ports are read from, each only when bound (STA-3958); a
+   *   test may leave it out, and a posting is then audited nowhere.
    */
-  constructor(locks: Locks) {
+  constructor(locks: Locks, container?: Container) {
     super();
     this.locks = locks;
+    this.container = container;
   }
 
   /**
@@ -295,7 +309,11 @@ export abstract class Journal<M extends object> extends Service {
     const fields = this.fields();
     const currency = currencyOf(entry, fields);
     extraOf(entry, fields); // refuse an unlisted extra field before any lock or read
-    if (entry.amount >= 0) return (await this.insertOnce(entry, fields)) ? WRITTEN : NOT_WRITTEN;
+    if (entry.amount >= 0) {
+      if (!(await this.insertOnce(entry, fields))) return NOT_WRITTEN;
+      await this.posted("entry", [entry]);
+      return WRITTEN;
+    }
     const floor = floorOf(options.floor, fields);
     return this.locked([entry.account], async () => {
       if ((await this.find(entry)) !== null) return NOT_WRITTEN;
@@ -308,7 +326,9 @@ export abstract class Journal<M extends object> extends Service {
         )
       )
         return BELOW_FLOOR;
-      return (await this.insertOnce(entry, fields)) ? WRITTEN : NOT_WRITTEN;
+      if (!(await this.insertOnce(entry, fields))) return NOT_WRITTEN;
+      await this.posted("entry", [entry]);
+      return WRITTEN;
     });
   }
 
@@ -405,6 +425,17 @@ export abstract class Journal<M extends object> extends Service {
         balances.set(entry.currency, balance + cut);
         reversed.push({ ...entry, amount: -amount || 0 }); // `|| 0`: a cut-to-nothing reversal reports 0, never -0
       }
+      if (reversed.length > 0)
+        await this.posted(
+          "reversal",
+          reversed.map((entry) => ({
+            ...entry,
+            amount: -entry.amount || 0,
+            kind: reversal.kind,
+            reference: reversal.referencePrefix + entry.reference,
+            at: reversal.at,
+          })),
+        );
       return reversed;
     });
   }
@@ -480,6 +511,7 @@ export abstract class Journal<M extends object> extends Service {
         for (const line of lines)
           // oxlint-disable-next-line no-await-in-loop -- the lines are written in order on the caller's connection
           await this.entries().insert(rowOf<M>(line, fields));
+        await this.posted("posting", lines);
         return WRITTEN;
       },
     );
@@ -525,5 +557,40 @@ export abstract class Journal<M extends object> extends Service {
       if (error instanceof UniqueViolation && (await this.find(entry)) !== null) return false;
       throw error;
     }
+  }
+
+  /**
+   * Counts and audits one write that changed the ledger (`ledger.posted`, STA-3958): the model, the write's shape and
+   * each line's account, amount, kind, reference and currency. Fail closed, in the caller's transaction: a write whose
+   * evidence is refused rejects and rolls back with it (ADR 0212 decision 4). The entry takes the running call's
+   * tenant and actor, so it joins that tenant's hash chain.
+   */
+  private async posted(
+    shape: "posting" | "entry" | "reversal",
+    lines: readonly JournalEntry<M>[],
+  ): Promise<void> {
+    const model = this.model.name;
+    const currency = lines.find((line) => line.currency !== undefined)?.currency;
+    await recordAuditEvent(
+      this.container,
+      {
+        event: LEDGER_POSTED,
+        source: this.constructor as AnyClass,
+        outcome: "ok",
+        fields: {
+          model,
+          shape,
+          ...(currency === undefined ? {} : { currency }),
+          lines: lines.map((line) => ({
+            account: line.account,
+            amount: line.amount,
+            kind: String(line.kind),
+            reference: line.reference,
+          })),
+        },
+        labels: { model, shape },
+      },
+      { failClosed: true },
+    );
   }
 }

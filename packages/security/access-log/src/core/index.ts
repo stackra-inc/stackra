@@ -12,7 +12,9 @@
 export { AccessLogConfig } from "#config/access-log.config";
 export { ACCESS_LOG_CONFIG_SCHEMA as AccessLogConfig$ } from "#core/constants/access-log-config-schema.constant";
 export { ACCESS_LOG_WRITE_FAILED } from "#core/constants/access-log-write-failed.constant";
+export { ACCESS_LOG_WRITE_FAILED_METRIC } from "#core/constants/access-log-write-failed-metric.constant";
 export { AUDIT_WRITE_SKIPPED } from "#core/constants/audit-write-skipped.constant";
+export { PLATFORM_AUDIT_SCOPE_ID } from "#core/constants/platform-audit-scope-id.constant";
 export { AccessLogged } from "#core/decorators/access-logged.decorator";
 export { MemoryAccessLogSinkDriver } from "#core/drivers/memory-access-log-sink.driver";
 export { OutboxAccessLogSinkDriver } from "#core/drivers/outbox-access-log-sink.driver";

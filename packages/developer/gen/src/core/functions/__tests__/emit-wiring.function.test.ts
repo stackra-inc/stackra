@@ -678,10 +678,10 @@ describe("emitWiring", () => {
       '    { module: "billing", kind: "controller", provide: InboundWebhooksController, deps: [WebhookReceiver] },',
       '    { module: "billing", kind: "service", provide: IntegrationRuntime, deps: [SecretStore, RateLimitStore, Clock] },',
       '    { module: "billing", kind: "service", provide: repositoryOf(Invoice), deps: [] },',
-      '    { module: "billing", kind: "service", provide: journalOf(Invoice), deps: [Locks] },',
+      '    { module: "billing", kind: "service", provide: journalOf(Invoice), deps: [Locks, Container] },',
       '    { module: "billing", kind: "service", provide: Locks, deps: [LockDriver, Clock] },',
       '    { module: "billing", kind: "service", provide: RequestContext, deps: [ContextStorage] },',
-      '    { module: "billing", kind: "service", provide: WebhookReceiver, deps: [ConnectionStore, SecretStore, EventOutbox, Clock] },',
+      '    { module: "billing", kind: "service", provide: WebhookReceiver, deps: [ConnectionStore, SecretStore, EventOutbox, Clock, Container] },',
     ])
       expect(billing).toContain(line);
     expect(billing).toContain('import { InboundWebhooksController } from "#stackra/webhooks";');

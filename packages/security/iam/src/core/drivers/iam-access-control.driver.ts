@@ -11,19 +11,27 @@
  *           record whose policy cannot be resolved (`connectPolicies` not called) or a policy that answers something
  *           other than a `Decision` is an error, never an allowed call. Any deny wins; `Allow` and `Abstain` leave the
  *           permission as the answer. The node is the call's `scope`; only a call without one reads the caller's node
- *           from `ScopeTree`.
+ *           from `ScopeTree`. Every denial is recorded before it is thrown (STA-3958): one on the `iam.denied` counter
+ *           labelled by `IamDenialReason`, and an `iam.denied@1` audit entry (the permission, the reason, the scope),
+ *           sampled by `AuditConfig.sampling`, through the ports of the optional `container`, each only when bound.
+ *           Recording never changes the answer.
  * Runtime: isomorphic
  * Governing contract: ADR 0138 (as amended: permission is the second step, the record policy runs inside `handle`);
- *                     ADR 0132 (as amended by 0294 and 0263); ADR 0208 (decision 3); ADR 0327 (decision 7).
+ *                     ADR 0132 (as amended by 0294 and 0263); ADR 0208 (decision 3); ADR 0327 (decision 7); ADR 0212
+ *                     (decision 1, as amended 9 Dec 2026 by STA-3958: denials are audited).
  */
+import { recordAuditEvent } from "@stackra/actions";
 import { AccessControl, type CallDescriptor } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
+import type { Container } from "@stackra/container";
 import { ActorKind, actingScopeId, type PublicId, type ScopeRef } from "@stackra/contracts";
 import { ForbiddenError } from "@stackra/errors";
 import type { RuleFacts } from "@stackra/rules";
 import type { ScopeTree } from "@stackra/scope/contracts";
 
+import { IAM_DENIED_AUDIT_EVENT } from "#core/constants/iam-denied-audit-event.constant";
 import { Decision } from "#core/enums/decision.enum";
+import { IamDenialReason } from "#core/enums/iam-denial-reason.enum";
 import { decidePolicy } from "#core/functions/decide-policy.function";
 import { isAnonymousCall } from "#core/functions/is-anonymous-call.function";
 import { keyCovers } from "#core/functions/key-covers.function";
@@ -45,14 +53,20 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
   /** Turns the caller's scope id into its node when the call carries no `scope`. */
   private readonly tree: ScopeTree;
 
+  /** Where a denial's optional `Metrics`, `AuditTrail`, `Logger` and `AuditConfig` are read from, when bound. */
+  private readonly container: Container | undefined;
+
   /**
    * @param pdp - the decision point.
    * @param tree - the scope tree, for the caller's node when the call carries no `scope`.
+   * @param container - where a denial's counter and audit ports are read from, each only when bound (STA-3958); a
+   *   test may leave it out, and a denial is then only thrown.
    */
-  constructor(pdp: PolicyDecisionPointService, tree: ScopeTree) {
+  constructor(pdp: PolicyDecisionPointService, tree: ScopeTree, container?: Container) {
     super();
     this.pdp = pdp;
     this.tree = tree;
+    this.container = container;
   }
 
   /**
@@ -62,17 +76,17 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
    */
   async require(call: CallDescriptor): Promise<void> {
     if (call.actor.kind === ActorKind.ApiClient) {
-      if (!keyCovers(call)) throw ForbiddenError.create();
+      if (!keyCovers(call)) throw await this.denied(call, IamDenialReason.KeyScope);
       const scope = await this.scopeOf(call);
       if (await this.keyDenied(call, scope === undefined ? {} : { scope }))
-        throw ForbiddenError.create();
+        throw await this.denied(call, IamDenialReason.DenyRule);
       return;
     }
-    if (call.permission === undefined) throw ForbiddenError.create();
+    if (call.permission === undefined) throw await this.denied(call, IamDenialReason.NoPermission);
     if (isAnonymousCall(call)) return;
     const scope = await this.scopeOf(call);
     if (!(await this.pdp.check(call.actor, call.permission, scope === undefined ? {} : { scope })))
-      throw ForbiddenError.create();
+      throw await this.denied(call, IamDenialReason.NoGrant);
   }
 
   /**
@@ -83,16 +97,16 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
    */
   async authorize(call: CallDescriptor, record: object): Promise<void> {
     const { permission } = call;
-    if (permission === undefined) throw ForbiddenError.create();
+    if (permission === undefined) throw await this.denied(call, IamDenialReason.NoPermission);
     if (isAnonymousCall(call)) return;
     const viaKey = call.actor.kind === ActorKind.ApiClient;
-    if (viaKey && !keyCovers(call)) throw ForbiddenError.create();
+    if (viaKey && !keyCovers(call)) throw await this.denied(call, IamDenialReason.KeyScope);
     const row = policyRowOf(record);
     if (
       row !== undefined &&
       (await decidePolicy(row, permission, call.actor, record)) === Decision.Deny
     )
-      throw ForbiddenError.create();
+      throw await this.denied(call, IamDenialReason.PolicyDeny);
     const scope = await this.scopeOf(call);
     const facts =
       row?.rules === undefined
@@ -101,10 +115,38 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
     const options = scope === undefined ? { record: facts } : { scope, record: facts };
     // an API key's grants are its scopes (checked above); its tenant's deny rules still bind it, against the record
     if (viaKey) {
-      if (await this.keyDenied(call, options)) throw ForbiddenError.create();
+      if (await this.keyDenied(call, options))
+        throw await this.denied(call, IamDenialReason.DenyRule);
       return;
     }
-    if (!(await this.pdp.check(call.actor, permission, options))) throw ForbiddenError.create();
+    if (!(await this.pdp.check(call.actor, permission, options)))
+      throw await this.denied(call, IamDenialReason.NoGrant);
+  }
+
+  /**
+   * Records one denial of `call` (the `iam.denied` counter and, sampled, its audit entry) and returns the bare
+   * `ForbiddenError` to throw: the reason is for the audit, never for the caller. Recording never throws.
+   */
+  private async denied(call: CallDescriptor, reason: IamDenialReason): Promise<ForbiddenError> {
+    await recordAuditEvent(this.container, {
+      event: IAM_DENIED_AUDIT_EVENT,
+      source: IamAccessControlDriver,
+      outcome: "refused",
+      code: "forbidden",
+      actor: call.actor,
+      area: call.area,
+      ...(call.scopeId === undefined ? {} : { scopeId: call.scopeId }),
+      fields: {
+        callId: call.callId,
+        key: call.key,
+        kind: call.kind,
+        reason,
+        ...(call.permission === undefined ? {} : { permission: call.permission }),
+        ...(call.scope === undefined ? {} : { scopeId: call.scope.id, scopePath: call.scope.path }),
+      },
+      labels: { reason },
+    }).catch(() => false);
+    return ForbiddenError.create();
   }
 
   /**
@@ -130,7 +172,7 @@ export class IamAccessControlDriver extends Driver(AccessControl) {
     const id = actingScopeId(call.actor);
     if (id === undefined) return undefined;
     const node = await this.tree.node(id as PublicId<"scp">);
-    if (node === undefined) throw ForbiddenError.create();
+    if (node === undefined) throw await this.denied(call, IamDenialReason.UnknownScope);
     return { id: node.id, path: node.path };
   }
 }

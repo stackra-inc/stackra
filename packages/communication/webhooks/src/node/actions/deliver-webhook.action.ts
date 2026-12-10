@@ -12,12 +12,17 @@
  *           is the attempt's. An endpoint removed or disabled since the job was queued is skipped. The attempt is logged
  *           in its own transaction before the refusal, so the log keeps it when the attempt rolls back. An object is keyed
  *           by the event id and the body's occurrence day, so a retry rewrites it; its metadata is the signed headers,
- *           and its log row has no HTTP status.
+ *           and its log row has no HTTP status. A receiver the dead letter disables is recorded (STA-3958): one on the
+ *           `webhook.endpoint_disabled` counter and a `webhook.endpoint_disabled@1` audit entry with the receiver, the
+ *           event and its type, through the ports of the optional `container`, each only when bound; it fails closed,
+ *           so a disable whose evidence cannot be written rolls back and the queue retries the hook.
  * Runtime: node
  * Governing contract: ADR 0224 (decisions 2 and 3); ADR 0305 (rules 28 and 30); ADR 0148 (decision 1); ADR 0173; ADR
- *                     0422 (decision 4); ADR 0306 (rule 9).
+ *                     0422 (decision 4); ADR 0306 (rule 9); ADR 0212 (decision 1, as amended 9 Dec 2026 by
+ *                     STA-3958: an auto-disabled endpoint is audited).
  */
-import { Action, type ActionContext } from "@stackra/actions";
+import { Action, recordAuditEvent, type ActionContext } from "@stackra/actions";
+import type { Container } from "@stackra/container";
 import { ActorKind } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { Backoff } from "@stackra/queue";
@@ -28,6 +33,7 @@ import type {
   WebhookObjectSink,
   WebhookSender,
 } from "#contracts/index";
+import { WEBHOOK_ENDPOINT_DISABLED } from "#core/constants/webhook-endpoint-disabled.constant";
 import { attemptWebhook, WebhookDeliveryFailedError } from "#core/index";
 import type { DeliverWebhookInput } from "#node/schemas/deliver-webhook-input.schema";
 
@@ -59,12 +65,17 @@ export class DeliverWebhookAction extends Action({
   /** The disable time of a dead letter. */
   private readonly clock: Clock;
 
+  /** Where a disable's optional `Metrics` and `AuditTrail` are read from, when bound. */
+  private readonly container: Container | undefined;
+
   /**
    * @param endpoints - the endpoint store.
    * @param deliveries - the delivery log.
    * @param sender - the webhook sender.
    * @param clock - the clock.
    * @param objects - the object sink of S3 receivers.
+   * @param container - where a disable's counter and audit ports are read from, each only when bound (STA-3958); a
+   *   test may leave it out.
    */
   constructor(
     endpoints: WebhookEndpointStore,
@@ -72,6 +83,7 @@ export class DeliverWebhookAction extends Action({
     sender: WebhookSender,
     clock: Clock,
     objects: WebhookObjectSink,
+    container?: Container,
   ) {
     super();
     this.endpoints = endpoints;
@@ -79,6 +91,7 @@ export class DeliverWebhookAction extends Action({
     this.sender = sender;
     this.objects = objects;
     this.clock = clock;
+    this.container = container;
   }
 
   /**
@@ -119,8 +132,30 @@ export class DeliverWebhookAction extends Action({
       );
   }
 
-  /** Called once by the queue after the last retry: the receiver has failed for about three days, so it stops. */
+  /**
+   * Called once by the queue after the last retry: the receiver has failed for about three days, so it stops, and the
+   * stop is audited (STA-3958). The entry belongs to the job's tenant when the hook runs inside its call, else to the
+   * platform chain; it fails closed, so a disable without its evidence is retried by the queue.
+   */
   async disableEndpoint(input: DeliverWebhookInput): Promise<void> {
-    await this.endpoints.disable(input.endpointId, this.clock.now());
+    const at = this.clock.now();
+    await this.endpoints.disable(input.endpointId, at);
+    await recordAuditEvent(
+      this.container,
+      {
+        event: WEBHOOK_ENDPOINT_DISABLED,
+        source: DeliverWebhookAction,
+        outcome: "ok",
+        at,
+        fields: {
+          endpointId: input.endpointId,
+          eventId: input.eventId,
+          eventType: input.type,
+          reason: "dead_letter",
+        },
+        labels: { reason: "dead_letter" },
+      },
+      { failClosed: true },
+    );
   }
 }

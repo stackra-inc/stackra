@@ -24,14 +24,18 @@
  *           merchant reference: a retried charge or terminal session with a used reference returns the record.
  *           `Logger`, `Metrics` and `AuditTrail` are read from the optional `Container` at call time, each only when
  *           the host binds it, so a container that binds none skips that signal and still boots. No
- *           card, token, body or customer detail reaches a log field, a counter label or an audit entry.
+ *           card, token, body or customer detail reaches a log field, a counter label or an audit entry. Every stored
+ *           status change is counted and audited as `payment.status_changed` (STA-3958), fail closed except on a provider
+ *           call's error path, so a money change never commits without its evidence.
  * Runtime: isomorphic
  * Governing contract: ADR 0357 (decisions 1, 2, 5 and 6); ADR 0356 (decision 2); ADR 0294 (decisions 15 to 17);
  *                     R4-6 (the cap and the hold apply to connected accounts only); R4-4 (methods from the account);
  *                     ADR 0445 (restricted tenders and the PIN step); ADR 0446 (agent payments and SoftPos);
  *                     STA-1024 (pre-authorisation and incremental authorisation); ADR 0212 (decision 1: the manual
- *                     resolution is audited); ADR 0184 (the unknown signal); STA-3964.
+ *                     resolution is audited); ADR 0184 (the unknown signal); STA-3964; ADR 0212 (amendment 9 Dec
+ *                     2026: every status change is audited), STA-3958.
  */
+import { recordAuditEvent } from "@stackra/actions";
 import { AuditTrail } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { AnyClass, Container } from "@stackra/container";
@@ -66,6 +70,7 @@ import type { TerminalSession } from "#contracts/types/terminal-session.type";
 import type { TokenCharge } from "#contracts/types/token-charge.type";
 import type { TransferResult } from "#contracts/types/transfer-result.type";
 import { PAYMENT_RESOLVE_AUDIT_KEY } from "#core/constants/payment-resolve-audit-key.constant";
+import { PAYMENT_STATUS_CHANGED } from "#core/constants/payment-status-changed-audit-event.constant";
 import { PAYMENT_UNKNOWN_EVENT } from "#core/constants/payment-unknown-event.constant";
 import { PAYMENT_UNKNOWN_METRIC } from "#core/constants/payment-unknown-metric.constant";
 import { AgentConfirmationRefusedError } from "#core/errors/agent-confirmation-refused.error";
@@ -185,7 +190,7 @@ export class PaymentService extends Service {
       this.fresh(gateway, request.reference, request.amount, request.tip),
     );
     const session = await this.guard(record, "checkout", () => gateway.checkout(request), true);
-    await this.save({ ...record, providerRef: session.providerRef, session });
+    await this.save({ ...record, providerRef: session.providerRef, session }, record.status);
     return session;
   }
 
@@ -270,12 +275,15 @@ export class PaymentService extends Service {
       reference: incrementReference,
     };
     const result = await this.guard(record, "increment", () => raiser.increment(request), false);
-    return this.save({
-      ...record,
-      providerRef: result.providerRef,
-      status: result.status,
-      amount: record.tip === undefined ? result.amount : result.amount.minus(record.tip),
-    });
+    return this.save(
+      {
+        ...record,
+        providerRef: result.providerRef,
+        status: result.status,
+        amount: record.tip === undefined ? result.amount : result.amount.minus(record.tip),
+      },
+      record.status,
+    );
   }
 
   /**
@@ -307,10 +315,13 @@ export class PaymentService extends Service {
       ...(request.description === undefined ? {} : { description: request.description }),
     });
     if (record.agent !== undefined) return record;
-    return this.save({
-      ...record,
-      agent: { protocol: confirmation.protocol, agent: confirmation.agent },
-    });
+    return this.save(
+      {
+        ...record,
+        agent: { protocol: confirmation.protocol, agent: confirmation.agent },
+      },
+      record.status,
+    );
   }
 
   /**
@@ -350,7 +361,10 @@ export class PaymentService extends Service {
       () => terminal.startTerminal(request),
       true,
     );
-    await this.save({ ...record, providerRef: session.providerRef, status: session.status });
+    await this.save(
+      { ...record, providerRef: session.providerRef, status: session.status },
+      record.status,
+    );
     return session;
   }
 
@@ -391,15 +405,18 @@ export class PaymentService extends Service {
     const found = await gateway.lookup(this.targetOf(record));
     if (found === null)
       return record.status === PaymentStatus.Unknown
-        ? this.save({ ...record, status: PaymentStatus.Failed })
+        ? this.save({ ...record, status: PaymentStatus.Failed }, record.status)
         : record;
-    return this.save({
-      ...record,
-      providerRef: found.providerRef,
-      status: found.status,
-      ...(found.tip === undefined ? {} : { tip: found.tip }),
-      ...(found.method === undefined ? {} : { method: found.method }),
-    });
+    return this.save(
+      {
+        ...record,
+        providerRef: found.providerRef,
+        status: found.status,
+        ...(found.tip === undefined ? {} : { tip: found.tip }),
+        ...(found.method === undefined ? {} : { method: found.method }),
+      },
+      record.status,
+    );
   }
 
   /**
@@ -429,7 +446,10 @@ export class PaymentService extends Service {
         }),
       false,
     );
-    return this.save({ ...record, providerRef: result.providerRef, status: result.status });
+    return this.save(
+      { ...record, providerRef: result.providerRef, status: result.status },
+      record.status,
+    );
   }
 
   /**
@@ -448,7 +468,10 @@ export class PaymentService extends Service {
       () => voider.void(this.targetOf(record)),
       false,
     );
-    return this.save({ ...record, providerRef: result.providerRef, status: result.status });
+    return this.save(
+      { ...record, providerRef: result.providerRef, status: result.status },
+      record.status,
+    );
   }
 
   /**
@@ -487,12 +510,17 @@ export class PaymentService extends Service {
       false,
     );
     if (result.status !== TransferStatus.Failed)
-      await this.save({
-        ...record,
-        refunded,
-        status:
-          refunded.minor >= total.minor ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded,
-      });
+      await this.save(
+        {
+          ...record,
+          refunded,
+          status:
+            refunded.minor >= total.minor
+              ? PaymentStatus.Refunded
+              : PaymentStatus.PartiallyRefunded,
+        },
+        record.status,
+      );
     return result;
   }
 
@@ -553,11 +581,14 @@ export class PaymentService extends Service {
       });
     const reason = resolution.reason.trim();
     if (reason === "") throw ResolutionReasonRequiredError.create({ reference });
-    const resolved = await this.save({
-      ...record,
-      status,
-      resolution: { by: resolution.by, reason, at: this.clock.now() },
-    });
+    const resolved = await this.save(
+      {
+        ...record,
+        status,
+        resolution: { by: resolution.by, reason, at: this.clock.now() },
+      },
+      record.status,
+    );
     await this.auditResolution(record, resolved, resolution.actor);
     return resolved;
   }
@@ -639,7 +670,10 @@ export class PaymentService extends Service {
     await this.withinCap(gateway, request.reference, request.amount);
     const record = await this.save(this.fresh(gateway, request.reference, request.amount));
     const result = await this.guard(record, operation, () => call(port), true);
-    return this.save({ ...record, providerRef: result.providerRef, status: result.status });
+    return this.save(
+      { ...record, providerRef: result.providerRef, status: result.status },
+      record.status,
+    );
   }
 
   /** The refusal of an agent payment for `reason`. */
@@ -698,11 +732,12 @@ export class PaymentService extends Service {
       return await call();
     } catch (error) {
       if (isLostAnswer(error)) {
-        await this.save({ ...record, status: PaymentStatus.Unknown });
+        await this.save({ ...record, status: PaymentStatus.Unknown }, record.status, false);
         this.signalUnknown(record, operation);
         throw PaymentUnknownError.create({ reference: record.reference }, { cause: error });
       }
-      if (creates) await this.save({ ...record, status: PaymentStatus.Failed });
+      if (creates)
+        await this.save({ ...record, status: PaymentStatus.Failed }, record.status, false);
       throw error;
     }
   }
@@ -806,10 +841,52 @@ export class PaymentService extends Service {
     };
   }
 
-  /** Stamps and stores `record`, and returns it. */
-  private async save(record: PaymentRecord): Promise<PaymentRecord> {
+  /**
+   * Stamps and stores `record`, and returns it. When `from` is given and differs from the new status, the change is
+   * audited (`payment.status_changed`, STA-3958): fail closed, so a change whose evidence cannot be written rejects and
+   * the caller's unit of work rolls it back, except on a provider call's error path (`failClosed` false), where the
+   * provider's error must reach the caller.
+   */
+  private async save(
+    record: PaymentRecord,
+    from?: PaymentStatus,
+    failClosed = true,
+  ): Promise<PaymentRecord> {
     const stamped = { ...record, updatedAt: this.clock.now() };
     await this.records.save(stamped);
+    if (from !== undefined && from !== stamped.status)
+      await this.statusChanged(stamped, from, failClosed);
     return stamped;
+  }
+
+  /**
+   * Counts and audits one status change of `record` from `from`: the reference, provider, connection, both states and
+   * the amount; labelled by provider and both states (never an id).
+   */
+  private async statusChanged(
+    record: PaymentRecord,
+    from: PaymentStatus,
+    failClosed: boolean,
+  ): Promise<void> {
+    await recordAuditEvent(
+      this.container,
+      {
+        event: PAYMENT_STATUS_CHANGED,
+        source: PaymentService,
+        outcome: "ok",
+        at: record.updatedAt,
+        fields: {
+          reference: record.reference,
+          provider: record.provider,
+          connectionId: record.connectionId,
+          from,
+          to: record.status,
+          amountMinor: record.amount.minor,
+          currency: record.amount.currency,
+        },
+        labels: { provider: record.provider, from, to: record.status },
+      },
+      { failClosed },
+    );
   }
 }

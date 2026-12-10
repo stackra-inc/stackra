@@ -2232,6 +2232,9 @@ importers:
 
   packages/commerce/ledger:
     dependencies:
+      '@stackra/actions':
+        specifier: workspace:*
+        version: link:../../application/actions
       '@stackra/container':
         specifier: workspace:*
         version: link:../../foundation/container

@@ -1,0 +1,88 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+### Audit
+
+{/* Audit trail changes of the 0.38 line (STA-3958) go below this line. */}
+
+#### Security and money events are audited, and an entry may be `failed`
+
+From [ADR 0212](/adr/0212-audit-evidence-access-logs-hash-chain-and-retention)'s 9 Dec 2026 amendment
+(STA-3958). The pipeline now audits an action that fails internally, with the outcome `failed` and
+the code `internal`. Failed sign-ins, rejected webhook signatures, IAM denials, disabled webhook
+endpoints, payment status changes and ledger postings are written to your audit trail, with a
+counter each.
+
+Who has work: an app with its own `AuditTrail` driver or `audit_entry.recorded` consumer, and every
+app that runs `@stackra/access-log`.
+
+```bash
+git grep -n "extends Driver(AuditTrail)\|AuditEntryRecorded\|audit_write_skipped"
+```
+
+- A driver of your own for `AuditTrail`, or a consumer of `audit_entry.recorded`, must accept
+  `outcome: "failed"`. A column or check that lists `ok` and `refused` needs `failed` too.
+- `@stackra/access-log` adds the migration `access_log.0005`, which widens the outcome check. Run
+  `stackra gen` and deploy it. An entry with no tenant now joins the platform chain
+  (`PLATFORM_AUDIT_SCOPE_ID`) instead of being logged as `audit_write_skipped`, so move an alert rule
+  on that code to `audit_write_failed`.
+- To write fewer IAM denial entries, set `actions.audit.sampling` in runway, for example
+  `{ "iam.denied": 0.1 }`. The counter still counts every denial.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

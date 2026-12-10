@@ -1,0 +1,54 @@
+# Stackra file contract:
+# Purpose: the reviewed list of every surface ADR 0212 decision 1 (as amended 9 Dec 2026, STA-3958) names as a security
+#          or money event, the file that records it and the strings that prove it does: its event constant and the call
+#          that writes the audit entry (`recordAuditEvent(` or the trail's `.record(`), and what the file must no longer
+#          contain. `tools/scripts/__tests__/audit-surfaces.test.mjs` (run by `pnpm validate`) fails when a surface's
+#          file drops its marker, when an `AuditEventDefinition` constant anywhere in packages/ is not listed here, or
+#          when ADR 0212 does not name an event listed here. A new audited surface is added here and to the ADR.
+# Owner: release-operations · Secrets: forbidden
+surfaces:
+  - event: identity.sign_in.failed
+    key: identity.sign_in.failed@1
+    file: packages/security/identity/src/node/services/bff.service.ts
+    requires: [SIGN_IN_FAILED_AUDIT_KEY, SIGN_IN_FAILED_METRIC, "audit.record("]
+  - event: identity.sign_in.failed
+    key: identity.sign_in.failed@1
+    file: packages/security/identity/src/node/services/native-bff.service.ts
+    requires: ["extends BffService"]
+  - event: webhook.signature_rejected
+    key: webhook.signature_rejected@1
+    file: packages/communication/webhooks/src/core/services/webhook-receiver.service.ts
+    requires: [WEBHOOK_SIGNATURE_REJECTED, "recordAuditEvent("]
+  - event: iam.denied
+    key: iam.denied@1
+    file: packages/security/iam/src/core/drivers/iam-access-control.driver.ts
+    requires: [IAM_DENIED_AUDIT_EVENT, "recordAuditEvent("]
+  - event: webhook.endpoint_disabled
+    key: webhook.endpoint_disabled@1
+    file: packages/communication/webhooks/src/node/actions/deliver-webhook.action.ts
+    requires: [WEBHOOK_ENDPOINT_DISABLED, "recordAuditEvent(", "failClosed: true"]
+  - event: payment.resolved_manually
+    key: payments.payment.resolve@1
+    file: packages/commerce/payments/src/core/services/payment.service.ts
+    requires: [PAYMENT_RESOLVE_AUDIT_KEY, "audit.record("]
+  - event: payment.status_changed
+    key: payment.status_changed@1
+    file: packages/commerce/payments/src/core/services/payment.service.ts
+    requires: [PAYMENT_STATUS_CHANGED, "recordAuditEvent("]
+  - event: ledger.posted
+    key: ledger.posted@1
+    file: packages/commerce/ledger/src/node/services/journal.service.ts
+    requires: [LEDGER_POSTED, "recordAuditEvent(", "failClosed: true"]
+  - event: action.failed
+    key: action.failed@1
+    file: packages/application/actions/src/core/services/action-pipeline.service.ts
+    requires: [ACTION_FAILED_AUDIT_EVENT, '"failed", "internal"']
+  - event: audit.platform_chain
+    key: none
+    file: packages/security/access-log/src/node/drivers/postgres-audit-trail.driver.ts
+    requires: [PLATFORM_AUDIT_SCOPE_ID]
+    forbids: [AUDIT_WRITE_SKIPPED]
+  - event: access_log.write_failed
+    key: none
+    file: packages/security/access-log/src/core/services/access-log.service.ts
+    requires: [ACCESS_LOG_WRITE_FAILED_METRIC]

@@ -19,6 +19,8 @@ describe("@stackra/webhooks", () => {
       "HttpWebhookSenderDriver",
       "MemoryWebhookEntitlementSourceDriver",
       "SignatureScheme",
+      "WEBHOOK_ENDPOINT_DISABLED",
+      "WEBHOOK_SIGNATURE_REJECTED",
       "WebhookDeliveryFailedError",
       "WebhookReceiver",
       "attemptWebhook",

@@ -3,13 +3,17 @@
  * Purpose: unit tests of `PostgresAuditTrailDriver`: each entry is inserted under the call's tenant as the next
  *          verifiable link after the head; a lost race retries from a fresh savepoint; five lost races and any other
  *          failure propagate; an agent with no tenant of its own is written in its
- *          human's tenant; a branch user's entry is written in the call's tree tenant (`call.scopeId`); a call in no tenant (a platform agent too) is logged as `audit_write_skipped` and never fails.
+ *          human's tenant; a branch user's entry is written in the call's tree tenant (`call.scopeId`); an entry in no
+ *          tenant (a platform agent too) joins the platform chain under `PLATFORM_AUDIT_SCOPE_ID`, never dropped
+ *          (STA-3958); a write that gives up is logged as `audit_write_failed` before its error propagates.
  * Boundary: test only; the table stand-in refuses `findOne` with an empty where as MikroORM does, so the head is read
  *           with `find` and a limit of one, the query a real repository accepts; the table, tenant isolation and the
  *           logger are in-memory stand-ins of the calls the driver makes, so no Postgres runs.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3); ADR 0465 (decision 4); ADR 0239.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 3, as amended 9 Dec 2026 by STA-3958); ADR 0465
+ *                     (decision 4); ADR 0239.
  */
+import { AUDIT_WRITE_FAILED } from "@stackra/actions";
 import { AuditTrail } from "@stackra/actions/contracts";
 import type { AuditEntry } from "@stackra/actions/contracts";
 import { ActorKind, ApiArea, Realm } from "@stackra/contracts";
@@ -21,7 +25,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import type { AuditLink } from "#contracts/types/audit-link.type";
-import { AUDIT_WRITE_SKIPPED } from "#core/constants/audit-write-skipped.constant";
+import { PLATFORM_AUDIT_SCOPE_ID } from "#core/constants/platform-audit-scope-id.constant";
 import { findAuditChainBreak } from "#core/functions/find-audit-chain-break.function";
 import { PostgresAuditTrailDriver } from "#node/drivers/postgres-audit-trail.driver";
 import type { AuditLogEntry } from "#node/models/audit-log-entry.model";
@@ -97,7 +101,7 @@ describe("PostgresAuditTrailDriver", () => {
     await expect(findAuditChainBreak(rows)).resolves.toBeUndefined();
   });
 
-  it("writes an agent with no tenant of its own in its human's tenant, and skips a platform agent", async () => {
+  it("writes an agent with no tenant of its own in its human's tenant, and a platform agent on the platform chain", async () => {
     const scopeA = "scp_01j9z3k4m5n6p7q8r9s0t1v2wa";
     const human: Actor = { kind: ActorKind.User, id: "usr_1", realm: Realm.Staff };
     const background: Actor = {
@@ -127,11 +131,12 @@ describe("PostgresAuditTrailDriver", () => {
     await driver.record(
       entryOf("call_2", { kind: ActorKind.Agent, id: "agt_1", onBehalfOf: human }),
     );
-    expect(rows).toHaveLength(1);
-    expect(logger.warn).toHaveBeenCalledWith(AUDIT_WRITE_SKIPPED, {
-      callId: "call_2",
-      key: "orders.order.create@1",
-    });
+    expect(rows.map((row) => row.callId)).toEqual(["call_1", "call_2"]);
+    expect(execute).toHaveBeenCalledWith("select set_config(?, ?, true)", [
+      "app.tenant_id",
+      PLATFORM_AUDIT_SCOPE_ID,
+    ]);
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 
   it("writes a branch user's entry in the tenant the pipeline ran as, not the branch", async () => {
@@ -172,16 +177,23 @@ describe("PostgresAuditTrailDriver", () => {
     const failing = driverWith({ failure });
     await expect(failing.driver.record(entryOf("call_1"))).rejects.toBe(failure);
     expect(failing.entries.insert).toHaveBeenCalledTimes(1);
-  });
-
-  it("logs and skips a call in no tenant", async () => {
-    const { driver, rows, tenancy, logger } = driverWith();
-    await driver.record(entryOf("call_1", { kind: ActorKind.System, id: "sys_1" }));
-    expect(rows).toEqual([]);
-    expect(tenancy.withTenant).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith(AUDIT_WRITE_SKIPPED, {
+    expect(failing.logger.error).toHaveBeenCalledWith(AUDIT_WRITE_FAILED, {
       callId: "call_1",
       key: "orders.order.create@1",
+      attempts: 1,
+      error: "Error",
     });
+  });
+
+  it("files an entry in no tenant on the platform chain, never dropping it (STA-3958)", async () => {
+    const { driver, rows, tenancy, logger } = driverWith();
+    const system: Actor = { kind: ActorKind.System, id: "sys_1" };
+    await driver.record(entryOf("call_1", system));
+    expect(rows.map((row) => row.callId)).toEqual(["call_1"]);
+    expect(tenancy.withTenant).toHaveBeenCalledWith(
+      { ...system, scopeId: PLATFORM_AUDIT_SCOPE_ID },
+      expect.any(Function),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });

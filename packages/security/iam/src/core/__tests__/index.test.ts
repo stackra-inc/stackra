@@ -35,7 +35,9 @@ describe("@stackra/iam", () => {
     expect(Object.keys(iam).sort()).toEqual([
       "AccessReason",
       "Decision",
+      "IAM_DENIED_AUDIT_EVENT",
       "IamAccessControlDriver",
+      "IamDenialReason",
       "IamGrantedScopesDriver",
       "IamRolesAtNodeDriver",
       "IamStoresConfig",

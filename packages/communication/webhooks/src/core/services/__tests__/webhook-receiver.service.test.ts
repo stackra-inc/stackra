@@ -10,16 +10,21 @@
  *          keyed by the payload's numeric id; a `keyed_field_digest` Integration whose recipe reads a form-encoded body
  *          routes, keys and creates its event from the percent-decoded form fields, and a form body that fails
  *          verification is refused; an unknown event type is dropped; an unknown Integration, a connection URL of a platform-only
- *          Integration and a bad signature are refused before anything is written.
+ *          Integration and a bad signature are refused before anything is written; a bad signature is counted on
+ *          `webhook.signature_rejected` and audited (Integration, connection, scheme; never the body) when the ports are
+ *          bound, and the refusal is the same when the trail fails (STA-3958).
  * Boundary: test only; the connection store, the outbox and the clock are in-test fakes, the secret store a map of test
  *           values, and Web Crypto runs for real.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0308 (rules 15, 16 and 20); ADR 0078 (decision 4); stackra-223 (`tolerance`).
+ * Governing contract: ADR 0022; ADR 0308 (rules 15, 16 and 20); ADR 0078 (decision 4); stackra-223 (`tolerance`); ADR
+ *                     0212 (as amended 9 Dec 2026 by STA-3958).
  */
+import { AuditTrail, type AuditEntry } from "@stackra/actions/contracts";
 import { Secret } from "@stackra/config";
+import type { Container } from "@stackra/container";
 import { SecretStore } from "@stackra/config/contracts";
 import type { Clock } from "@stackra/contracts";
-import { Duration } from "@stackra/contracts";
+import { Duration, Metrics } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import { WebhookEvent } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
@@ -326,8 +331,31 @@ class TestSecretStore extends SecretStore {
   }
 }
 
+/** A container stand-in binding a recording `Metrics` and `AuditTrail` (failing when asked). */
+function recordingPorts(failing = false) {
+  const counted: unknown[][] = [];
+  const entries: AuditEntry[] = [];
+  const bindings = new Map<unknown, object>([
+    [Metrics, { counter: (...args: unknown[]) => counted.push(args) }],
+    [
+      AuditTrail,
+      {
+        record: async (entry: AuditEntry) => {
+          if (failing) throw new Error("trail down");
+          entries.push(entry);
+        },
+      },
+    ],
+  ]);
+  const container = {
+    has: (token: unknown) => bindings.has(token),
+    get: (token: unknown) => bindings.get(token),
+  } as unknown as Container;
+  return { container, counted, entries };
+}
+
 /** A receiver over fakes: one stored connection with its own secret, a recording outbox and a frozen clock. */
-function setup() {
+function setup(container?: Container) {
   const connections = {
     byId: vi.fn(async (_type: unknown, id: string) => {
       if (id !== CONNECTION_ID) throw NotFoundError.create();
@@ -341,6 +369,7 @@ function setup() {
     new TestSecretStore(),
     outbox as unknown as EventOutbox,
     clock as unknown as Clock,
+    container,
   );
   return { receiver, connections, outbox };
 }
@@ -700,5 +729,47 @@ describe(WebhookReceiver, () => {
         ...(await delivery("mail.arrived", PLATFORM_SECRET)),
       }),
     ).rejects.toThrow("SilentIntegration has no registered webhook event");
+  });
+
+  it("counts and audits a rejected signature without the body (STA-3958)", async () => {
+    const { container, counted, entries } = recordingPorts();
+    const { receiver } = setup(container);
+    await expect(
+      receiver.receive({
+        integration: InboxIntegration,
+        connectionId: CONNECTION_ID,
+        ...(await delivery("mail.arrived", PLATFORM_SECRET)),
+      }),
+    ).rejects.toBeInstanceOf(InvalidSignatureError);
+    expect(counted).toEqual([
+      ["webhook.signature_rejected", 1, { integration: "InboxIntegration" }],
+    ]);
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry?.call.key).toBe("webhook.signature_rejected@1");
+    expect(entry?.outcome).toBe("refused");
+    expect(entry?.code).toBe("invalid_signature");
+    expect(entry?.fields).toEqual({
+      integration: "InboxIntegration",
+      scheme: expect.any(String),
+      connectionId: CONNECTION_ID,
+    });
+    expect(JSON.stringify(entry)).not.toContain("mail_1");
+  });
+
+  it("records nothing for a verified delivery, and refuses the same when the trail fails", async () => {
+    const quiet = recordingPorts();
+    await setup(quiet.container).receiver.receive({
+      integration: InboxIntegration,
+      ...(await delivery("mail.arrived", PLATFORM_SECRET)),
+    });
+    expect(quiet.counted).toEqual([]);
+    const failing = recordingPorts(true);
+    await expect(
+      setup(failing.container).receiver.receive({
+        integration: InboxIntegration,
+        ...(await delivery("mail.arrived", CONNECTION_SECRET)),
+      }),
+    ).rejects.toBeInstanceOf(InvalidSignatureError);
   });
 });

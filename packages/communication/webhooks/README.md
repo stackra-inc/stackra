@@ -184,6 +184,18 @@ A registration row may name the entitlement a subscriber needs:
 through `WebhookEntitlementSource`; a deployment binds a driver over its plan or licence, and with none every gate stays
 shut.
 
+## Audited events (STA-3958)
+
+- A delivery that fails verification adds one to `webhook.signature_rejected` (labelled by Integration) and writes a
+  `webhook.signature_rejected@1` audit entry with the Integration, connection and scheme, never the body or the
+  signature. The refusal is unchanged.
+- A receiver the dead letter disables adds one to `webhook.endpoint_disabled` and writes a
+  `webhook.endpoint_disabled@1` entry with the receiver, event and type. It fails closed, so the queue retries a disable
+  whose evidence was refused.
+
+Both read `Metrics` and `AuditTrail` from the optional `Container` that `WebhookReceiver` and `DeliverWebhookAction`
+take last.
+
 ## Testing
 
 ```ts

@@ -110,6 +110,12 @@ The checks of [0437](/adr/0437-the-edge-worker-its-kv-copy-and-the-server-checks
   and gen refuses a service that would boot without the generated environment file. So a generated deployment cannot
   write unaudited by leaving the audit driver out. The audit trail is optional only in `dev` and `test`: a developer
   machine (`encore run`), tests and developer tools.
+- Security and money events are audited, not only logged (STA-3958): a failed sign-in, a rejected webhook signature,
+  an IAM denial, a disabled webhook endpoint, a manual payment resolution, every payment status change, every ledger
+  posting and every action that fails internally. Each has a counter beside it, and a money event's entry is written
+  in the same transaction as the change. An entry with no tenant joins the platform's own chain instead of being
+  dropped. `tools/scripts/audit-surfaces.yaml` lists every surface, and a repository check fails when one stops
+  recording its event.
 - `@stackra/access-log` keeps each tenant's records in a SHA-256 hash chain: a changed, removed or reordered record
   breaks verification. `stackra audit:verify` checks an exported proof bundle offline (the chain and its checkpoints).
 - Built (STA-1579): `ExportAuditAction` streams a tenant's write audit as NDJSON (chain fields included, so the

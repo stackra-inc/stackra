@@ -129,6 +129,15 @@ with its original's extra fields. An `extra` key the facet does not list is a `T
 the facet refuses an extra name that repeats one of the journal's own fields. Balances and floors stay per account
 (and currency): an extra field is carried, never summed by.
 
+## Audited postings (STA-3958)
+
+Every write that changes a ledger (a `post`, an `append` that wrote, a `reverseWhere` that reversed something) adds one
+to `ledger.posted` (labels `model` and `shape`) and writes a `ledger.posted@1` audit entry with each line's account,
+amount, kind and reference. It runs in the caller's transaction and fails closed, so a posting never commits without
+its evidence, and the entry takes the running call's tenant and actor, so it joins that tenant's audit hash chain (ADR
+0212). A duplicate or a floor refusal writes nothing and audits nothing. The ports are read from the `Container` that
+`journalOf(Model)` now takes after `Locks`; a journal built without one posts as before.
+
 ## Scope and isolation
 
 The journal runs in the caller's transaction and scope session and adds no filter: the entry table's own row-level

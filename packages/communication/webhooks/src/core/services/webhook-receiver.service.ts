@@ -16,15 +16,24 @@
  *           is the payload's `eventId` path and the event occurred when it was received). An `eventId` of several
  *           parts (payload paths and headers) is joined with `:`; an event whose id header and id parts are missing
  *           (or whose Integration names neither) is refused before its class is built or anything is written. The verified body is parsed as JSON, or as an
- *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`.
+ *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`. A delivery that fails
+ *           verification is recorded before it is refused (STA-3958): one on the `webhook.signature_rejected` counter
+ *           labelled by Integration, and a `webhook.signature_rejected@1` audit entry (the Integration, the
+ *           connection, the scheme; never the body or the signature) on the platform chain, through the ports of the
+ *           optional `container`, each only when bound. The generated route has no verification of its own, so this is
+ *           the one place a rejection happens.
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 15, 16 and 20); ADR 0224 (decision 4, as amended); ADR 0078 (decision 4: inbox
  *                     dedup); ADR 0173 (secrets read blind); STA-1357 (the regional gateway schemes); STA-2647 (a
- *                     composite event id).
+ *                     composite event id); ADR 0212 (decision 1, as amended 9 Dec 2026 by STA-3958: a rejected
+ *                     signature is audited).
  */
+import { recordAuditEvent } from "@stackra/actions";
 import { Secret } from "@stackra/config";
 import type { SecretStore } from "@stackra/config/contracts";
 import { Service } from "@stackra/container";
+import type { Container } from "@stackra/container";
+import { ActorKind, ApiArea } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import type { Event } from "@stackra/events";
@@ -36,6 +45,7 @@ import {
   type ConnectionStore,
 } from "@stackra/integrations";
 
+import { WEBHOOK_SIGNATURE_REJECTED } from "#core/constants/webhook-signature-rejected.constant";
 import { WEBHOOK_EVENTS } from "#core/constants/webhook-events.constant";
 import { SignatureScheme } from "#core/enums/signature-scheme.enum";
 import { authenticBody } from "#core/functions/authentic-body.function";
@@ -65,23 +75,30 @@ export class WebhookReceiver extends Service {
   /** The tolerance window's now. */
   private readonly clock: Clock;
 
+  /** Where a rejection's optional `Metrics` and `AuditTrail` are read from, when bound. */
+  private readonly container: Container | undefined;
+
   /**
    * @param connections - the connection store.
    * @param secrets - the secret store.
    * @param outbox - the event outbox.
    * @param clock - the clock.
+   * @param container - where a rejected signature's counter and audit ports are read from, each only when bound
+   *   (STA-3958); a test may leave it out.
    */
   constructor(
     connections: ConnectionStore,
     secrets: SecretStore,
     outbox: EventOutbox,
     clock: Clock,
+    container?: Container,
   ) {
     super();
     this.connections = connections;
     this.secrets = secrets;
     this.outbox = outbox;
     this.clock = clock;
+    this.container = container;
   }
 
   /**
@@ -116,7 +133,10 @@ export class WebhookReceiver extends Service {
     const secret = resolvePlaceholders(webhooks.secret, lookup);
     const now = this.clock.now();
     const text = await authenticBody(request, webhooks, [secret], now);
-    if (text === undefined) throw InvalidSignatureError.create();
+    if (text === undefined) {
+      await this.rejected(request, webhooks.scheme);
+      throw InvalidSignatureError.create();
+    }
     // a form body is parsed as its verifier read it: keys to percent-decoded string values
     const payload: unknown =
       webhooks.recipe?.bodyFormat === "form"
@@ -167,5 +187,28 @@ export class WebhookReceiver extends Service {
       },
     ]);
     return event;
+  }
+
+  /**
+   * Records one delivery that failed verification: the counter, labelled by Integration, and its audit entry on the
+   * platform chain (a connection names no tenant). It holds the Integration, the connection id and the scheme; never
+   * the body, a header or the signature. Recording never changes the refusal.
+   */
+  private async rejected(request: InboundWebhook, scheme: string): Promise<void> {
+    const integration = request.integration.name;
+    await recordAuditEvent(this.container, {
+      event: WEBHOOK_SIGNATURE_REJECTED,
+      source: WebhookReceiver,
+      outcome: "refused",
+      code: "invalid_signature",
+      actor: { kind: ActorKind.Webhook, id: "whk_unverified" },
+      area: ApiArea.Public,
+      fields: {
+        integration,
+        scheme,
+        ...(request.connectionId === undefined ? {} : { connectionId: request.connectionId }),
+      },
+      labels: { integration },
+    }).catch(() => false);
   }
 }

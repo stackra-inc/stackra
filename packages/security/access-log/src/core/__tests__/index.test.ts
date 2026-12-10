@@ -18,6 +18,7 @@ describe("@stackra/access-log", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(accessLog).sort()).toEqual([
       "ACCESS_LOG_WRITE_FAILED",
+      "ACCESS_LOG_WRITE_FAILED_METRIC",
       "AUDIT_WRITE_SKIPPED",
       "AccessLogConfig",
       "AccessLogConfig$",
@@ -31,6 +32,7 @@ describe("@stackra/access-log", () => {
       "CommandAuditScopeMissingError",
       "MemoryAccessLogSinkDriver",
       "OutboxAccessLogSinkDriver",
+      "PLATFORM_AUDIT_SCOPE_ID",
       "findAuditChainBreak",
       "findChainBreak",
       "linkAccessRecord",

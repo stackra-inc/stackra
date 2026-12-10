@@ -240,6 +240,14 @@ the IAM service's action checks the grantor's rank and step-up first (ADR 0208).
 
 `PolicySnapshotStore` has a `postgres` driver too, but is not in `IamStoresConfig` yet.
 
+## Denials are audited (STA-3958)
+
+Every denial of `IamAccessControlDriver` adds one to the `iam.denied` counter, labelled by `IamDenialReason`
+(`no_permission`, `no_grant`, `key_scope`, `deny_rule`, `policy_deny`, `unknown_scope`), and writes an `iam.denied@1`
+audit entry with the call, the permission, the reason and the scope. The caller still gets a bare `ForbiddenError`. The
+share of entries written is `AuditConfig.sampling["iam.denied"]`, default 1 (`IAM_DENIED_AUDIT_EVENT`); the counter is
+never sampled. The ports are read from the optional `Container` the driver takes last.
+
 ## Wiring
 
 Gen's entry calls `registerPermissions`, `registerRoles` (after the permissions), `registerPolicies` and, on the

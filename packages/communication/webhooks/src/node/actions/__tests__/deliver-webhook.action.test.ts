@@ -5,16 +5,18 @@
  *          with the exact body and logged as delivered; a failure status or no answer is logged and refused as
  *          retryable; a removed or disabled receiver is skipped; a store that cannot resolve a secret posts nothing; a
  *          dead letter disables the receiver; an `s3:` receiver gets one signed object, and a refused write is logged
- *          and retried; a host store's receiver (a partner lead target) runs through the same job.
+ *          and retried; a host store's receiver (a partner lead target) runs through the same job; a disable is counted
+ *          and audited, and a trail that refuses it fails the hook so the queue retries it (STA-3958).
  * Boundary: test only; the endpoint store, the delivery log, the sender and the clock are in-test fakes, and Web
  *           Crypto runs for real, so the posted signature is verified as a receiver would.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0224 (decisions 2 and 3); ADR 0305 (rules 28 and 30); ADR 0173; ADR 0422
- *                     (decision 4).
+ *                     (decision 4); ADR 0212 (as amended 9 Dec 2026 by STA-3958).
  */
 import type { ActionContext } from "@stackra/actions";
-import { kindOf } from "@stackra/container";
-import { ActorKind } from "@stackra/contracts";
+import { AuditTrail, type AuditEntry } from "@stackra/actions/contracts";
+import { type Container, kindOf } from "@stackra/container";
+import { ActorKind, Metrics } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { Backoff } from "@stackra/queue";
 import { describe, expect, it } from "@stackra/testing";
@@ -51,6 +53,7 @@ function setup(
   target: WebhookDeliveryTarget | null | Error,
   answer: number | Error = 204,
   objects = new WebhookObjectSinkFake(),
+  container?: Container,
 ) {
   const sent: WebhookRequest[] = [];
   const endpoints = {
@@ -74,6 +77,7 @@ function setup(
     sender as unknown as WebhookSender,
     { now: () => AT } as unknown as Clock,
     objects,
+    container,
   );
   return { action, endpoints, deliveries, sent, objects };
 }
@@ -175,6 +179,42 @@ describe(DeliverWebhookAction, () => {
     const { action, endpoints } = setup(targetOf());
     await action.disableEndpoint(inputFor());
     expect(endpoints.disable).toHaveBeenCalledWith(targetOf().id, AT);
+  });
+
+  it("counts and audits the disable, and fails the hook when the trail refuses it (STA-3958)", async () => {
+    const counted: unknown[][] = [];
+    const entries: AuditEntry[] = [];
+    let failing = false;
+    const bindings = new Map<unknown, object>([
+      [Metrics, { counter: (...args: unknown[]) => counted.push(args) }],
+      [
+        AuditTrail,
+        {
+          record: async (entry: AuditEntry) => {
+            if (failing) throw new Error("trail down");
+            entries.push(entry);
+          },
+        },
+      ],
+    ]);
+    const container = {
+      has: (token: unknown) => bindings.has(token),
+      get: (token: unknown) => bindings.get(token),
+    } as unknown as Container;
+    const { action } = setup(targetOf(), 204, new WebhookObjectSinkFake(), container);
+    await action.disableEndpoint(inputFor());
+    expect(counted).toEqual([["webhook.endpoint_disabled", 1, { reason: "dead_letter" }]]);
+    expect(entries.map((entry) => [entry.call.key, entry.outcome, entry.at])).toEqual([
+      ["webhook.endpoint_disabled@1", "ok", AT],
+    ]);
+    expect(entries[0]?.fields).toEqual({
+      endpointId: targetOf().id,
+      eventId: "evt_1",
+      eventType: "orders.order.paid.v1",
+      reason: "dead_letter",
+    });
+    failing = true;
+    await expect(action.disableEndpoint(inputFor())).rejects.toThrow("trail down");
   });
 
   it("writes an s3 receiver's delivery as one signed object", async () => {

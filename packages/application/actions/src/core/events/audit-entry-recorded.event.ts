@@ -25,10 +25,10 @@ import { z } from "zod";
  * AuditEntryRecorded.create({ callId, key, effects: [], actor, outcome: "ok", fields: {} });
  */
 export class AuditEntryRecorded extends IntegrationEvent({ name: "audit_entry.recorded" }) {
-  /** `ok`, or `refused`. */
-  // reason: a two-value literal union kept as published, so `AuditEntry` consumers see the same type
-  @Field(z.enum(["ok", "refused"]))
-  outcome!: "ok" | "refused";
+  /** `ok`, `refused`, or `failed` for an internal failure (STA-3958: added, so an older consumer must accept it). */
+  // reason: the literal union kept as published, so `AuditEntry` consumers see the same type
+  @Field(z.enum(["ok", "refused", "failed"]))
+  outcome!: "ok" | "refused" | "failed";
 
   /** The call's id. */
   callId!: string;
@@ -82,7 +82,7 @@ registerSchemas([
       scopePath: z.string().optional(),
       originKind: z.string().optional(),
       originId: z.string().optional(),
-      outcome: z.enum(["ok", "refused"]),
+      outcome: z.enum(["ok", "refused", "failed"]),
       code: z.string().optional(),
       fields: z.record(
         z.string(),

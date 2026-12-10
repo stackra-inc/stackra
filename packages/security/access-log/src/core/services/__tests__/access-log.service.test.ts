@@ -4,19 +4,22 @@
  *          of every record among the arguments and the result otherwise; nothing is written when no subject was
  *          touched; a failing sink is logged as `access_log_write_failed` and reaches the caller only for a class that
  *          fails closed: a configured classification (financial, health and regulated by default) or a `failClosed` facet;
- *          the call's tenant, when named, rides on the record.
+ *          the call's tenant, when named, rides on the record; a sink failure is also counted on
+ *          `access_log.write_failed` when `Metrics` is bound, and a failing counter never changes the answer (STA-3958).
  * Boundary: test only; the service is built with the package's sink fake, a fixed clock and a logger fake.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0212 (decision 5 and open question 1); ADR 0134; ADR 0409 (STA-821);
- *                     ADR 0494 (a credential read always fails closed).
+ *                     ADR 0494 (a credential read always fails closed); STA-3958.
  */
 import { buildConfig } from "@stackra/config";
-import { ActorKind, Clock, DataClassification, Logger, Realm } from "@stackra/contracts";
+import type { Container } from "@stackra/container";
+import { ActorKind, Clock, DataClassification, Logger, Metrics, Realm } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import { describe, expect, Fake, it } from "@stackra/testing";
 
 import { AccessLogConfig } from "#config/access-log.config";
 import { ACCESS_LOG_WRITE_FAILED } from "#core/constants/access-log-write-failed.constant";
+import { ACCESS_LOG_WRITE_FAILED_METRIC } from "#core/constants/access-log-write-failed-metric.constant";
 import { AccessLogWriteFailedError } from "#core/errors/access-log-write-failed.error";
 import { AccessLogService } from "#core/services/access-log.service";
 import { AccessLogSinkFake } from "#testing/access-log-sink.fake";
@@ -192,5 +195,69 @@ describe("AccessLogService", () => {
       ),
     ).resolves.toBeUndefined();
     expect(open.failsClosed({ classification: DataClassification.Financial })).toBe(false);
+  });
+
+  it("counts a sink failure by classification and fail mode when Metrics is bound (STA-3958)", async () => {
+    const counted: unknown[][] = [];
+    const metrics = { counter: (...args: unknown[]) => counted.push(args) };
+    const container = {
+      has: (token: unknown) => token === Metrics,
+      get: () => metrics,
+    } as unknown as Container;
+    const config = buildConfig(AccessLogConfig, {});
+    const service = new AccessLogService(
+      AccessLogSinkFake.with({ failing: true }),
+      new LoggerFake(),
+      new FixedClock(),
+      config,
+      container,
+    );
+    await service.record(
+      "call_1",
+      STAFF,
+      "Reads.view",
+      { classification: DataClassification.Personal },
+      [],
+    );
+    await expect(
+      service.record(
+        "call_2",
+        STAFF,
+        "Keys.read",
+        { classification: DataClassification.Credential },
+        [],
+      ),
+    ).rejects.toBeInstanceOf(AccessLogWriteFailedError);
+    expect(counted).toEqual([
+      [ACCESS_LOG_WRITE_FAILED_METRIC, 1, { classification: "personal", failClosed: false }],
+      [ACCESS_LOG_WRITE_FAILED_METRIC, 1, { classification: "credential", failClosed: true }],
+    ]);
+  });
+
+  it("serves a fail-open read when the counter itself throws", async () => {
+    const container = {
+      has: () => true,
+      get: () => ({
+        counter: () => {
+          throw new Error("metrics down");
+        },
+      }),
+    } as unknown as Container;
+    const service = new AccessLogService(
+      AccessLogSinkFake.with({ failing: true }),
+      new LoggerFake(),
+      new FixedClock(),
+      buildConfig(AccessLogConfig, {}),
+      container,
+    );
+    await expect(
+      service.record(
+        "call_1",
+        STAFF,
+        "Reads.view",
+        { classification: DataClassification.Personal },
+        [],
+      ),
+    ).resolves.toBeUndefined();
   });
 });

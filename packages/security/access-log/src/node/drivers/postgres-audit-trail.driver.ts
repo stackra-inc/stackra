@@ -10,22 +10,25 @@
  *           back with the call's writes, and a refusal's entry (written after the rollback) gets a transaction of its
  *           own. The chain head is the tenant's highest sequence; two writers that read the same head collide on the
  *           unique (tenant, sequence) index, and the loser retries from a fresh savepoint with the new head, up to five
- *           times, then lets the violation through. A call in no tenant cannot be stored (the tenant column is NOT
- *           NULL): it is logged as `audit_write_skipped` and the call goes on. The generated wiring loads this driver
+ *           times, then lets the violation through. An entry in no tenant (a failed sign-in, a webhook rejected at the
+ *           platform's URL, a platform call) is never dropped: it joins the platform's own chain under
+ *           `PLATFORM_AUDIT_SCOPE_ID`, which no tenant can read (STA-3958). The generated wiring loads this driver
  *           lazily, so it never reaches a browser bundle.
  * Runtime: node
  * Governing contract: ADR 0136 (decision 5); ADR 0212 (decisions 3 and 4); ADR 0465 (decision 4); ADR 0239 (equality
- *                     on `tenant_id`); ADR 0294 (decisions 15 and 16); ADR 0263.
+ *                     on `tenant_id`); ADR 0294 (decisions 15 and 16); ADR 0263; ADR 0212 (amendment 9 Dec 2026,
+ *                     STA-3958: scope-less entries are kept on the platform chain).
  */
+import { AUDIT_WRITE_FAILED } from "@stackra/actions";
 import { AuditTrail, type AuditEntry } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
 import { actingScopeId } from "@stackra/contracts";
-import type { Logger } from "@stackra/contracts";
+import type { Logger, PublicId } from "@stackra/contracts";
 import { UniqueViolation } from "@stackra/database";
 import type { Repository } from "@stackra/database";
 import type { TenantIsolationService } from "@stackra/tenancy/node";
 
-import { AUDIT_WRITE_SKIPPED } from "#core/constants/audit-write-skipped.constant";
+import { PLATFORM_AUDIT_SCOPE_ID } from "#core/constants/platform-audit-scope-id.constant";
 import { linkAuditEntry } from "#core/functions/link-audit-entry.function";
 import type { AuditLogEntry } from "#node/models/audit-log-entry.model";
 
@@ -45,13 +48,13 @@ export class PostgresAuditTrailDriver extends Driver(AuditTrail) {
   /** Sets the call's tenant on the write's savepoint or transaction. */
   private readonly tenancy: TenantIsolationService;
 
-  /** Where a skipped entry is reported. */
+  /** Where an entry that could not be chained is reported before its error is rethrown. */
   private readonly logger: Logger;
 
   /**
    * @param entries - the write audit table, tenant-scoped by its policy.
    * @param tenancy - tenant isolation, for the tenant setting of the write.
-   * @param logger - where an entry of a call in no tenant is reported.
+   * @param logger - where an entry that could not be chained is reported (`audit_write_failed`).
    */
   constructor(entries: Repository<AuditLogEntry>, tenancy: TenantIsolationService, logger: Logger) {
     super();
@@ -66,19 +69,26 @@ export class PostgresAuditTrailDriver extends Driver(AuditTrail) {
    * @throws UniqueViolation when the head kept moving under five concurrent writers.
    */
   async record(entry: AuditEntry): Promise<void> {
-    const { actor, callId, key } = entry.call;
-    const scopeId = entry.call.scopeId ?? actingScopeId(actor);
-    if (scopeId === undefined) {
-      this.logger.warn(AUDIT_WRITE_SKIPPED, { callId, key });
-      return;
-    }
+    const { actor } = entry.call;
+    // an entry in no tenant joins the platform's chain: kept and chained, never dropped (STA-3958)
+    const scopeId: PublicId =
+      entry.call.scopeId ?? actingScopeId(actor) ?? (PLATFORM_AUDIT_SCOPE_ID as PublicId);
     const writer = scopeId === actingScopeId(actor) ? actor : Object.freeze({ ...actor, scopeId });
     for (let attempt = 1; ; attempt++) {
       try {
         await this.tenancy.withTenant(writer, () => this.append(entry));
         return;
       } catch (error) {
-        if (!(error instanceof UniqueViolation) || attempt >= ATTEMPTS) throw error;
+        if (!(error instanceof UniqueViolation) || attempt >= ATTEMPTS) {
+          // the caller decides what a lost entry means; the log names it without the entry's fields
+          this.logger.error(AUDIT_WRITE_FAILED, {
+            callId: entry.call.callId,
+            key: entry.call.key,
+            attempts: attempt,
+            error: error instanceof Error ? error.name : typeof error,
+          });
+          throw error;
+        }
       }
     }
   }

@@ -6,12 +6,14 @@
  *          with the reference, the state it left and was given, the reason and who; with no container, or one that binds
  *          no `Logger`, `Metrics` or `AuditTrail` (the ports are read lazily from the optional `Container`, never
  *          injected, so a host that binds none still boots), the same paths run and nothing throws but the refusal
- *          itself.
+ *          itself. Every stored status change is counted on `payment.status_changed` (labelled by provider and both
+ *          states) and audited with the reference and both states (STA-3958); a trail that refuses it fails a normal
+ *          change, while the lost-answer path still answers `PaymentUnknownError`.
  * Boundary: test only; the service runs over the gateway fake, the gateways fake, the memory records, a fixed clock,
  *           a container stand-in and recording doubles of the three optional ports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0357 (decision 6: the unknown state); ADR 0212 (decision 1: the manual resolution is
- *                     audited); ADR 0184 (telemetry); STA-3964.
+ *                     audited); ADR 0184 (telemetry); STA-3964; ADR 0212 (as amended 9 Dec 2026 by STA-3958).
  */
 import type { AuditEntry } from "@stackra/actions/contracts";
 import type { AnyClass, Container } from "@stackra/container";
@@ -25,6 +27,7 @@ import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { ChargeInitiator } from "#contracts/enums/charge-initiator.enum";
 import { PaymentStatus } from "#contracts/enums/payment-status.enum";
 import { PAYMENT_RESOLVE_AUDIT_KEY } from "#core/constants/payment-resolve-audit-key.constant";
+import { PAYMENT_STATUS_CHANGED } from "#core/constants/payment-status-changed-audit-event.constant";
 import { PAYMENT_UNKNOWN_EVENT } from "#core/constants/payment-unknown-event.constant";
 import { PAYMENT_UNKNOWN_METRIC } from "#core/constants/payment-unknown-metric.constant";
 import { MemoryPaymentRecordsDriver } from "#core/drivers/memory-payment-records.driver";
@@ -187,7 +190,7 @@ describe("PaymentService signals", () => {
         },
       },
     ]);
-    expect(metrics.counters).toEqual([
+    expect(metrics.counters.filter((counter) => counter.name === PAYMENT_UNKNOWN_METRIC)).toEqual([
       { name: PAYMENT_UNKNOWN_METRIC, delta: 1, attributes: { provider: "fake" } },
     ]);
   });
@@ -200,7 +203,8 @@ describe("PaymentService signals", () => {
     expect(logger.lines).toHaveLength(1);
     expect(logger.lines[0]?.fields).toMatchObject({ reference: "inv_1", operation: "charge" });
     expect(JSON.stringify(logger.lines)).not.toContain("tok_1");
-    expect(Object.keys(metrics.counters[0]?.attributes ?? {})).toEqual(["provider"]);
+    const unknown = metrics.counters.find((counter) => counter.name === PAYMENT_UNKNOWN_METRIC);
+    expect(Object.keys(unknown?.attributes ?? {})).toEqual(["provider"]);
   });
 
   it("signals nothing when a call succeeds", async () => {
@@ -219,8 +223,11 @@ describe("PaymentService signals", () => {
       reason: " Receipt printed ",
       actor: manager,
     });
-    expect(audit.entries).toHaveLength(1);
-    expect(audit.entries[0]).toMatchObject({
+    const resolutions = audit.entries.filter(
+      (entry) => entry.call.key === PAYMENT_RESOLVE_AUDIT_KEY,
+    );
+    expect(resolutions).toHaveLength(1);
+    expect(resolutions[0]).toMatchObject({
       call: { key: PAYMENT_RESOLVE_AUDIT_KEY, kind: "action", actor: manager },
       at: new Date("2026-12-09T10:00:00Z"),
       outcome: "ok",
@@ -241,9 +248,12 @@ describe("PaymentService signals", () => {
       refusal(PaymentUnknownError),
     );
     await payments.resolve("ord_1", PaymentStatus.Failed, { by: "usr_2", reason: "Declined" });
-    expect(audit.entries).toHaveLength(1);
-    expect(audit.entries[0]?.call.actor.kind).toBe(ActorKind.System);
-    expect(audit.entries[0]?.fields).toMatchObject({ by: "usr_2", to: PaymentStatus.Failed });
+    const resolutions = audit.entries.filter(
+      (entry) => entry.call.key === PAYMENT_RESOLVE_AUDIT_KEY,
+    );
+    expect(resolutions).toHaveLength(1);
+    expect(resolutions[0]?.call.actor.kind).toBe(ActorKind.System);
+    expect(resolutions[0]?.fields).toMatchObject({ by: "usr_2", to: PaymentStatus.Failed });
   });
 
   it("writes no audit entry for a refused resolution", async () => {
@@ -251,7 +261,9 @@ describe("PaymentService signals", () => {
     await expect(
       payments.resolve("ord_1", PaymentStatus.Captured, { by: "usr_1", reason: "x" }),
     ).rejects.toThrow();
-    expect(audit.entries).toEqual([]);
+    expect(audit.entries.filter((entry) => entry.call.key === PAYMENT_RESOLVE_AUDIT_KEY)).toEqual(
+      [],
+    );
   });
 
   it.each(["none", "absent"] as const)(
@@ -277,4 +289,54 @@ describe("PaymentService signals", () => {
       expect(logger.lines).toEqual([]);
     },
   );
+
+  it("counts and audits every stored status change with both states (STA-3958)", async () => {
+    gateway.loseNext();
+    await expect(payments.checkout("m1", request)).rejects.toRefuseWith(
+      refusal(PaymentUnknownError),
+    );
+    await payments.resolve("ord_1", PaymentStatus.Captured, { by: "usr_1", reason: "Paid" });
+    const changes = audit.entries.filter((entry) => entry.call.key === PAYMENT_STATUS_CHANGED.key);
+    expect(changes.map((entry) => [entry.fields.from, entry.fields.to])).toEqual([
+      [PaymentStatus.Pending, PaymentStatus.Unknown],
+      [PaymentStatus.Unknown, PaymentStatus.Captured],
+    ]);
+    expect(changes[0]?.fields).toMatchObject({
+      reference: "ord_1",
+      provider: "fake",
+      amountMinor: 10_000,
+      currency: "SAR",
+    });
+    expect(
+      metrics.counters
+        .filter((counter) => counter.name === PAYMENT_STATUS_CHANGED.name)
+        .map((counter) => counter.attributes),
+    ).toEqual([
+      { provider: "fake", from: PaymentStatus.Pending, to: PaymentStatus.Unknown },
+      { provider: "fake", from: PaymentStatus.Unknown, to: PaymentStatus.Captured },
+    ]);
+  });
+
+  it("fails a normal change whose evidence is refused, and keeps the provider's error on a lost answer", async () => {
+    const refusing = new (class extends AuditTrail {
+      record(): Promise<void> {
+        return Promise.reject(new Error("trail down"));
+      }
+    })();
+    const strict = new PaymentService(
+      PaymentGatewaysFake.with([gateway]),
+      records,
+      new FixedClock(),
+      ConnectedAccountLimitsFake.with(),
+      undefined,
+      containerOf(new Map<AnyClass, object>([[AuditTrail, refusing]])),
+    );
+    gateway.loseNext();
+    await expect(strict.checkout("m1", request)).rejects.toRefuseWith(
+      refusal(PaymentUnknownError, { reference: "ord_1" }),
+    );
+    await expect(
+      strict.resolve("ord_1", PaymentStatus.Captured, { by: "usr_1", reason: "Paid" }),
+    ).rejects.toThrow("trail down");
+  });
 });

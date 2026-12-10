@@ -72,3 +72,55 @@ binds `AuditConfig` in every service that runs an action. Queries are not audite
 ## Supersedes and sources
 
 Supersedes: [0047](/adr/0047-audit-service-via-events). Sources: owner audit answers AU1–AU8 (`stackra-decisions-2026-10-19.md` L644–653, 2026-10-20); SC8 (L552). Closes gap C43 (audit part).
+
+## Amendment, 9 Dec 2026 (STA-3958): security and money events reach the audit trail
+
+Decision 1 said security events and money changes are audited. Several were only a log line, or nothing. They are now
+typed audit events, each written through the `AuditTrail` port (so the `postgres` driver chains it per tenant and the
+`outbox` driver writes it to the outbox) with a counter of the same name beside it.
+
+1. **The events.**
+
+   | Event                        | Audit key                                               | Surface                                                        | Fail mode                                           |
+   | ---------------------------- | ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+   | `identity.sign_in.failed`    | `identity.sign_in.failed@1`                             | the BFF and native BFF callback (STA-3966), with a reason      | never changes the answer                            |
+   | `webhook.signature_rejected` | `webhook.signature_rejected@1`                          | `WebhookReceiver`; the generated route verifies nothing itself | never changes the refusal                           |
+   | `iam.denied`                 | `iam.denied@1`                                          | `IamAccessControlDriver`, with an `IamDenialReason`            | never changes the refusal                           |
+   | `webhook.endpoint_disabled`  | `webhook.endpoint_disabled@1`                           | the delivery job's dead-letter hook                            | fail closed: the hook retries                       |
+   | `payment.resolved_manually`  | `payments.payment.resolve@1`                            | `PaymentService.resolve` (STA-3964)                            | fail closed                                         |
+   | `payment.status_changed`     | `payment.status_changed@1`                              | every status change `PaymentService` stores                    | fail closed, except on a provider call's error path |
+   | `ledger.posted`              | `ledger.posted@1`                                       | `Journal.post`, `append` and `reverseWhere` when they write    | fail closed, in the caller's transaction            |
+   | `action.failed`              | the action's own key, outcome `failed`, code `internal` | the action pipeline, for an error that is not a refusal        | logged and counted, never thrown                    |
+
+   An entry holds ids, codes, reasons and amounts only. It never holds a token, a secret, a signature, a body or an
+   error message; an internal failure keeps the error's class name. Counter labels are low-cardinality codes, never ids.
+   The client-side `SessionService` records nothing: it holds no trail, and the server callback records the failure.
+
+2. **One function.** A surface outside the pipeline calls `recordAuditEvent` of `@stackra/actions`. It reads every
+   port from an optional `Container` at call time (`AuditTrail`, `Metrics`, `Logger`, `AuditConfig`,
+   `ContextStorage`), so no constructor gains a required port. An event that names no actor or tenant takes the
+   running call's, so a ledger posting inside an action joins that tenant's chain. A trail that refuses an entry is
+   logged as `audit_write_failed` and counted on `audit.write_failed`. It rejects only when the surface asks for fail
+   closed (decision 4).
+
+3. **Configuration, not code.** Each event's name and key are its versioned identity, so a rename is a new major and
+   never a setting. The share of each event written to the trail is a default on its definition (1 for every event
+   above), and `AuditConfig.sampling` (key `actions.audit`) replaces it per deployment, for example
+   `{ "iam.denied": 0.1 }`. The counter always counts every event.
+
+4. **No scope-less entry is dropped.** `PostgresAuditTrailDriver` used to log `audit_write_skipped` and drop an entry
+   with no tenant. It now files the entry on the platform's own chain under `PLATFORM_AUDIT_SCOPE_ID`
+   (`scp_` and twenty-six zeros), which no tenant can read and no minted id can equal. Access log write failures are
+   counted on `access_log.write_failed` beside the existing log line.
+
+5. **Outcome `failed`.** `AuditEntry.outcome` and the `audit_entry.recorded` event accept `failed`. Migration 0005 of
+   `@stackra/access-log` widens the table's check, unvalidated.
+
+6. **Guard.** `tools/scripts/audit-surfaces.yaml` lists every surface, with the strings that prove it records its
+   event. `tools/scripts/__tests__/audit-surfaces.test.mjs` runs in `pnpm validate`. It fails when a surface drops its
+   marker, when a new `AuditEventDefinition` is not listed, or when this ADR does not name a listed event. The access
+   log rows `audit.platform_chain` (`PostgresAuditTrailDriver`) and `access_log.write_failed` (`AccessLogService`) are
+   listed too. Each event has unit tests in its package.
+
+Enforcement: built. See the guard above and the tests named "STA-3958" in `@stackra/actions`, `@stackra/iam`,
+`@stackra/webhooks`, `@stackra/payments`, `@stackra/ledger` and `@stackra/access-log`.

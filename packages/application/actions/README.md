@@ -353,6 +353,23 @@ perScope: true }` runs once per scope the scheduler's `CronScopes` driver lists 
   `runway validate` reports a deployed environment of a service that uses the stores and sets neither, or names a
   driver none of its packages provides (STA-2798).
 
+## Security and money events (`recordAuditEvent`)
+
+The pipeline audits every action: `ok`, `refused` with the refusal's code, and, since STA-3958, `failed` with the code
+`internal` and the error's class name for an error that is not a refusal (counted on `action.failed`, labelled by the
+action's key). A trail that refuses that entry is logged as `audit_write_failed` and counted on `audit.write_failed`;
+the caller still gets the original error.
+
+A security or money event outside the pipeline (a failed sign-in, a rejected webhook signature, an IAM denial, a
+payment status change, a ledger posting) is written with `recordAuditEvent(container, event, { failClosed })`. The
+`event` names an `AuditEventDefinition` (`name`, the counter and config key; `key`, the entry's locked key; an optional
+default `sampleRate`), the surface class, the outcome and code, and the fields (ids, codes and amounts; never a token,
+secret, body or message). Every port is read from the optional `Container` only when bound, and an event that names no
+actor or tenant takes the running call's (`ContextStorage`). `AuditConfig.sampling` (`{ "iam.denied": 0.1 }`) replaces
+a definition's sample rate per deployment; the counter always counts. With `failClosed` a refused write rejects, so the
+caller's transaction rolls back (ADR 0212 decision 4). Every surface is listed in `tools/scripts/audit-surfaces.yaml`,
+which `pnpm validate` checks.
+
 ## Offline clients
 
 The server half of ADR 0338 and the `accepts` option of ADR 0337. The client half (the queue, sealed stores, replicas

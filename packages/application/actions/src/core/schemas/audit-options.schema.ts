@@ -7,6 +7,8 @@
  *           environment through the one reader (`readEnvironment` of @stackra/config), never a default of its own. On a
  *           server the `createApp` of `@stackra/app` always sets it to the reader's answer, so a deployment is never
  *           `dev`. The values layer can never set it: it is runtime-only (`SAFETY_CRITICAL_VARIABLES`, STA-2844).
+ *           `sampling` is the share of each audit event (`recordAuditEvent`, by its name) written to the trail, from
+ *           0 to 1, replacing the event's own default; a name it does not list keeps its default (STA-3958).
  * Runtime: isomorphic
  * Governing contract: ADR 0212 (decisions 1 and 4); ADR 0294 (decisions 19 and 26); ADR 0296 (amendment
  *                     2026-11-26); STA-1571, STA-2844.
@@ -25,6 +27,12 @@ import { AUDIT_CONFIG_SCHEMA } from "#core/constants/audit-config-schema.constan
 export class AuditOptions extends Schema {
   /** The running environment (`STACKRA_ENVIRONMENT`); outside `dev` and `test` an action needs an `AuditTrail`. */
   environment?: StackraEnvironment;
+
+  /**
+   * The share of each audit event written to the trail, by event name (`{ "iam.denied": 0.1 }`), from 0 to 1. A name
+   * not listed keeps its definition's default; the event's counter always counts every event (STA-3958).
+   */
+  sampling?: Readonly<Record<string, number>>;
 }
 
 registerSchemas([[AuditOptions, AUDIT_CONFIG_SCHEMA]]);

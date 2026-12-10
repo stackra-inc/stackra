@@ -103,8 +103,14 @@ where, so the earlier `findOne({})` failed every write on a real database (STA-1
 like the access records (`linkAuditEntry`, `findAuditChainBreak`, the same canonical hash), in a chain of its own. It
 writes inside `withTenant(call.actor, ...)`, a savepoint of the caller's transaction, so a successful call's entry
 commits or rolls back with the call's writes and a refused call's entry, written after the rollback, gets its own
-transaction. A lost race to the head retries from a fresh savepoint up to five times. A call in no tenant cannot be
-stored and is logged as `audit_write_skipped`; the call is never failed for it.
+transaction. A lost race to the head retries from a fresh savepoint up to five times; a write that gives up is logged
+as `audit_write_failed` before its error propagates. An entry in no tenant (a failed sign-in, a webhook rejected at the
+platform's URL, a platform call) is never dropped: it joins the platform's own chain under `PLATFORM_AUDIT_SCOPE_ID`
+(`scp_` and twenty-six zeros), which no tenant reads (STA-3958; `audit_write_skipped` is no longer written). The table
+accepts the outcome `failed` (migration 0005), the pipeline's entry for an action that failed internally.
+
+`AccessLogService` counts a sink failure on `access_log.write_failed` (labels `classification` and `failClosed`) beside
+the `access_log_write_failed` log line, when `Metrics` is bound in the optional `Container` it takes last.
 
 `AuditQuery` (`access_log.audit_log_entry.search@1`, permission `access_log.audit_log_entry.read`, L1) returns a cursor
 page newest first, filtered by `callId`, `key`, `actorId` (the jsonb `actor.id`), `outcome`, `from` and `to`; the

@@ -12,6 +12,8 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note.
  */
 export { CHATWOOT_WEBHOOK_SIGNATURE } from "#core/constants/chatwoot-webhook-signature.constant";
+export { WEBHOOK_ENDPOINT_DISABLED } from "#core/constants/webhook-endpoint-disabled.constant";
+export { WEBHOOK_SIGNATURE_REJECTED } from "#core/constants/webhook-signature-rejected.constant";
 export { HttpWebhookSenderDriver } from "#core/drivers/http-webhook-sender.driver";
 export { MemoryWebhookEntitlementSourceDriver } from "#core/drivers/memory-webhook-entitlement-source.driver";
 export { SignatureScheme } from "#core/enums/signature-scheme.enum";

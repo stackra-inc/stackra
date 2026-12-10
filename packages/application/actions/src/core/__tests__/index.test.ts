@@ -48,6 +48,10 @@ import type {
 describe("@stackra/actions", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(actions).sort()).toEqual([
+      "ACTION_FAILED_AUDIT_EVENT",
+      "AUDIT_SYSTEM_ACTOR",
+      "AUDIT_WRITE_FAILED",
+      "AUDIT_WRITE_FAILED_METRIC",
       "Action",
       "ActionPipeline",
       "AnalyticsTracked",
@@ -116,6 +120,7 @@ describe("@stackra/actions", () => {
       "limitedSettingsReader",
       "mergeApprovalRequirements",
       "rawBody",
+      "recordAuditEvent",
       "registerActions",
       "registerCachedQueries",
       "registerExtensions",

@@ -16,6 +16,7 @@ export { Permission, Risk } from "@stackra/contracts";
 export { Permissions, permissionKey, registerPermissions } from "@stackra/container";
 export type { PermissionRegistration } from "@stackra/container";
 export { IamStoresConfig } from "#config/iam-stores.config";
+export { IAM_DENIED_AUDIT_EVENT } from "#core/constants/iam-denied-audit-event.constant";
 export { IAM_STORES_CONFIG_SCHEMA as IamStoresConfig$ } from "#core/constants/iam-stores-config-schema.constant";
 export { Policy } from "#core/bases/policy.base";
 export { Role } from "#core/bases/role.base";
@@ -29,6 +30,7 @@ export { MemoryRoleGrantsDriver } from "#core/drivers/memory-role-grants.driver"
 export { StorePolicySourceDriver } from "#core/drivers/store-policy-source.driver";
 export { AccessReason } from "#core/enums/access-reason.enum";
 export { Decision } from "#core/enums/decision.enum";
+export { IamDenialReason } from "#core/enums/iam-denial-reason.enum";
 export { SystemRole } from "#core/enums/system-role.enum";
 export { assertFieldsReadable } from "#core/functions/assert-fields-readable.function";
 export { assertFieldsWritable } from "#core/functions/assert-fields-writable.function";

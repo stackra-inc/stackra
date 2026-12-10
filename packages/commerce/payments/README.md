@@ -182,6 +182,12 @@ the reason and `by`; pass the call's typed `actor` in the resolution so the entr
 `AuditTrail` are read from the optional `Container` argument at call time, never injected as ports: one that is not
 bound is skipped, and a host that binds none still boots.
 
+Every status change the service stores (`pending` to `captured`, into and out of `unknown`, and the rest) adds one to
+`payment.status_changed` (labels `provider`, `from`, `to`) and writes a `payment.status_changed@1` audit entry with the
+reference, provider, connection, both states and the amount (STA-3958). It fails closed, so a change whose evidence is
+refused rejects and rolls back with the caller's unit of work, except on a provider call's error path, where the
+provider's error reaches the caller.
+
 ## Choosing the provider
 
 `ConnectionPaymentGatewaysDriver` asks `MarketPaymentDefaults` for the Market's providers (market-pack data, in
