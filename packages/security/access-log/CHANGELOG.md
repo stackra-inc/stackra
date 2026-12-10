@@ -1,5 +1,45 @@
 # @stackra/access-log
 
+## 0.38.0
+
+### Minor Changes
+
+- ad1a2b8: More drivers now run on Cloudflare Workers (STA-3922, ADR 0542 decision 5). Each lists `worker` in `runtimes`, and the `worker-driver-closure` repository check shows that its whole import closure is Workers-safe:
+  
+  - `notifications.driver: notifications` (`NotificationsNotifierDriver`)
+  - `search.driver: postgres` (`PostgresSearchDriver`, which reaches Postgres through Hyperdrive)
+  - `access_log.sink: postgres` (`PostgresAccessLogSinkDriver`)
+  - `reports.engine: postgres`, `reports.forecaster: http` and `reports.productAnalytics: posthog`
+  
+  gen's Workers wiring keeps these drivers instead of refusing the service.
+  
+  `@stackra/identity` adds `identity.approvalChallenges: none` (`NoneAppApprovalChallengesDriver`), for a product with no app approval. It fails closed: it stores nothing, it refuses to create a challenge or bind a device, and every read answers as for an unknown challenge. It runs on every runtime, so a product no longer needs its own copy.
+  
+  `WORKER_PORT_GAPS` now names the four ports that have no Workers driver in this release, so gen's refusal gives the reason and what to do: `ImageTransformer` (sharp), `ContentCredentials` (c2pa), `FileScanner` (clamd socket, AWS SDK) and `WebhookObjectSink` (AWS SDK).
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+- Updated dependencies [7b479cf]
+- Updated dependencies [a77a7f3]
+  - @stackra/support@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/actions@0.38.0
+  - @stackra/scheduler@0.38.0
+  - @stackra/iam@0.38.0
+  - @stackra/tenancy@0.38.0
+  - @stackra/database@0.38.0
+  - @stackra/model@0.38.0
+  - @stackra/console@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/errors@0.38.0
+  - @stackra/events@0.38.0
+  - @stackra/validation@0.38.0
+  - @stackra/outbox@0.38.0
+  - @stackra/queue@0.38.0
+  - @stackra/testing@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

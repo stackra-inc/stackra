@@ -1,6 +1,6 @@
 {
   "name": "@stackra/stackra-landing",
-  "version": "0.37.1",
+  "version": "0.38.0",
   "private": false,
   "description": "The Stackra landing shell line stackra/landing@0: the public landing site an app's content documents and landing packages load into through its import map, with no landing source in the app",
   "keywords": [

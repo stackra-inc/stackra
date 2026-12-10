@@ -1,5 +1,13 @@
 # @stackra/oxlint-config
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+  - @stackra/coding-standard@0.38.0
+  - @stackra/feature-flags@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

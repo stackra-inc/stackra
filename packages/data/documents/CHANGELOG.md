@@ -1,5 +1,22 @@
 # @stackra/documents
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+- Updated dependencies [7b479cf]
+- Updated dependencies [a77a7f3]
+  - @stackra/support@0.38.0
+  - @stackra/data-transfer@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/actions@0.38.0
+  - @stackra/integrations@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/errors@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes
