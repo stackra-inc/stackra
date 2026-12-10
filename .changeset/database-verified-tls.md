@@ -12,6 +12,6 @@ clear), or with `prefer`, `require` or `verify-ca`, is written as `sslmode=verif
 configured CA is added as `sslrootcert`. `dev` and `test` keep the string as given. The generated boot passes
 `config.tls` and `config.environment` to `connect`.
 
-Upgrade note: rerun `stackra gen`. A deployed service whose `DATABASE_URL` sets `sslmode=disable` or `no-verify` now
+Upgrade note (see the 0.38 note, Data, TLS and secrets): rerun `stackra gen`. A deployed service whose `DATABASE_URL` sets `sslmode=disable` or `no-verify` now
 fails boot. Use a TLS endpoint, and set `config.database.tls.rootCert` (or `NODE_EXTRA_CA_CERTS`) to the CA that signed
 the server's certificate.

@@ -9,6 +9,6 @@ under `<exportFolder>/<tenant id>/`, or under `platform/` for a call in no tenan
 plain id. `ExportSubjectDataAction` passes the call's tenant. `PurgeSubjectExportsAction` now runs hourly and lists
 only the folder of the tenant it runs in.
 
-Upgrade note: an override of `exportTtlDays` is no longer read, so set `exportTtlHours` instead (`72` for three days).
+Upgrade note (see the 0.38 note, Data, TLS and secrets): an override of `exportTtlDays` is no longer read, so set `exportTtlHours` instead (`72` for three days).
 Zips written before the upgrade sit at the export folder's root. A purge run in no tenant deletes them, or you can
 delete `<exportFolder>/*.zip` once. Rerun `stackra gen`, because the purge job's schedule changed.

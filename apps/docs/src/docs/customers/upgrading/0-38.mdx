@@ -1,0 +1,132 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors", "Data, TLS and secrets"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+### Data, TLS and secrets
+
+{/* Data protection, database TLS and secrets changes of the 0.38 line (STA-3977) go below this line. */}
+
+These changes come from the 9 December 2026 security audit (STA-3977, findings F5, F7, F8 and F9).
+
+<Warning>
+  One of them can stop a deployed service from booting. In `preview`, `staging` and `production`, a
+  service whose `DATABASE_URL` sets `sslmode=disable`, `allow` or `no-verify` now fails at boot, and
+  a service whose server certificate does not match its host (or whose CA the process does not
+  trust) fails to connect, because every deployed connection is now `sslmode=verify-full`. Check the
+  certificate before you deploy.
+</Warning>
+
+**Find it.**
+
+```bash
+git grep -n "sslmode" -- '*runway.yaml' '*.env*'          # connection strings that set a mode
+git grep -n "exportTtlDays" -- '*.ts' '*runway.yaml'       # the renamed DSAR setting
+git grep -ln "extends ServiceAccounts\|ServiceAccounts)" -- '*.ts'   # a custom ServiceAccounts driver
+git grep -n "INFISICAL_API_URL" -- '*.yml' '*.yaml' '*.env*'
+```
+
+#### 1. A deployed service connects to Postgres with verified TLS
+
+**What changes.** `DatabaseConfig` gains `environment` (from `STACKRA_ENVIRONMENT` only) and
+`tls.rootCert`, the absolute path of the cluster CA's PEM file. In a deployed environment a
+connection string with no `sslmode`, or with `prefer`, `require` or `verify-ca`, is written as
+`sslmode=verify-full`. `disable`, `allow` and `no-verify`, and `uselibpqcompat=true` with a weaker
+mode, fail at boot; the error never quotes the string. `dev` and `test` keep the string as given.
+Runway's role URLs now read `sslmode=verify-full` (the Hyperdrive `hd` login keeps `require` for
+now), and `runway` runs psql with the cluster CA.
+
+**Edit.** Rerun `stackra gen`. Point `DATABASE_URL` at a TLS endpoint, and set
+`config.database.tls.rootCert` (or `NODE_EXTRA_CA_CERTS`) to the CA that signed the server's
+certificate. The server certificate must name the host the URL uses, an IP included.
+
+#### 2. DSAR export links live 24 hours and sit under the tenant's folder
+
+**What changes.** `PrivacyConfig.exportTtlDays` is replaced by `exportTtlHours`: 24 by default, 72
+at most. Zips are written under `<exportFolder>/<tenant id>/`, or `platform/` for a call in no
+tenant, and the purge runs hourly over its own tenant's folder.
+
+**Edit.** Set `exportTtlHours` where you overrode `exportTtlDays` (`72` for three days). Delete the
+old zips at the export folder's root once, or let a purge run in no tenant delete them. Rerun
+`stackra gen`, because the purge job's schedule changed.
+
+#### 3. Replaced service-principal keys are revoked, and the vault URL is https
+
+**What changes.** `runway principals` revokes a caller's older keys 24 hours after a newer one is
+issued. The `ServiceAccounts` port gains `listKeys` and `revokeKey`. `INFISICAL_API_URL` must be
+`https://`; plain `http://` is accepted only for a loopback host.
+
+**Edit.** A custom `ServiceAccounts` driver implements `listKeys` and `revokeKey`. A job whose
+`INFISICAL_API_URL` is plain http points at the vault's https address.
+
+#### 4. Encrypted fields can be bound to their row
+
+**What changes.** `HasEncryptedFields({ bindRow: true }, ...fields)` binds each value to its table,
+column and row id, so a ciphertext copied into another row no longer opens. It is opt-in: nothing
+changes for an existing model.
+
+**Edit.** None needed. To turn it on for a model with stored rows, set `bindRow: "migrating"`, run
+`EncryptedFieldsResealService.reseal(em, Model, { rebind: true })` until its cursor is null, then
+set `bindRow: true` once a run reports `resealed: 0`.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Check the database certificate">
+    Before deploying, make sure each deployed `DATABASE_URL` uses TLS and that the server's
+    certificate names the host the URL uses, with its CA set in `config.database.tls.rootCert` (Data
+    change 1).
+  </Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+- In staging, each service that uses the database boots and connects with `sslmode=verify-full`.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

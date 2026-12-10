@@ -16,6 +16,6 @@ Runway hardening from the 9 December security audit (STA-3977, F8 and F9).
   the vault provisioner when it falls back to that variable, refuse anything else before the first request. The new
   `vaultApiBase` check does this.
 
-Upgrade note: a custom `ServiceAccounts` driver must implement `listKeys` and `revokeKey`. A job whose
+Upgrade note (see the 0.38 note, Data, TLS and secrets): a custom `ServiceAccounts` driver must implement `listKeys` and `revokeKey`. A job whose
 `INFISICAL_API_URL` is plain http must point at the vault's https address. Role URLs rotated from now on read
 `sslmode=verify-full`, so a libpq client of those URLs needs the cluster CA (`PGSSLROOTCERT` or `~/.postgresql/root.crt`).
