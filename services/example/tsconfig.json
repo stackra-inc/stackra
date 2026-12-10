@@ -5,10 +5,14 @@
 // file without paths. tsc reads tsconfig.json as JSONC, so the name stays .json.
 // Owner: release-operations · Secrets: forbidden
 {
-  "extends": "@stackra/typescript-config/node",
+  "extends": "@stackra/typescript-config/service",
   "compilerOptions": {
     "paths": {
       "#src/*": ["./src/*"],
+      "#config/*": ["./src/config/*"],
+      "#contracts/*": ["./src/contracts/*"],
+      "#modules/*": ["./src/modules/*"],
+      "#assets/*": ["./assets/*"],
       "#stackra/*": ["./.stackra/gen/*"]
     }
   }

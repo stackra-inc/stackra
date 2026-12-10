@@ -5,4 +5,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tags": ["tier:service", "runtime:node"],
+  "tasks": {
+    // This member lints the way a customer's service does, with `stackra lint`, which runs the built CLI
+    // (packages/developer/cli/dist). The root lint task deliberately waits for no build, so this one waits for the
+    // CLI's build itself, as apps/docs does; without it a cold run fails with "Cannot find module .../stackra.mjs".
+    "lint": { "dependsOn": ["@stackra/cli#build"] },
+  },
 }
