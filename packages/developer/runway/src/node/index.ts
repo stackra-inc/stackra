@@ -36,6 +36,9 @@
  *          The identity provider's bootstrap of `runway identity` (`applyIdentity`, the stage `stackra runway up`
  *          calls; `writeIdentityAudience`; the ZITADEL and memory drivers of the `IdentityProviderAdmin` port,
  *          STA-3856).
+ *          The proof a guarded command asks for (`proveRunner`: a GitHub job's OIDC token, or a runner the root
+ *          runway accepts, proved by its vault machine identity through the `infisical-universal-auth` or `memory`
+ *          `RunnerIdentities` driver; ADR 0523 amendment of 2026-12-09, STA-3856).
  *          Figentra Data (ADR 0544, STA-3616): the `postgres`, `pigsty` and `memory` provisioners, the `pigsty` and
  *          `memory` cluster layers, the `pgbackrest` and `memory` backups, the `cloudflare-api` and `memory` Hyperdrive
  *          drivers, the `infisical` vault writer, `runData` (the `runway data` body), its readers, the provisioner
@@ -153,6 +156,11 @@ export { exportWorkerBuilds } from "#node/functions/export-worker-builds.functio
 export type { ExportedWorkerBuild } from "#node/types/exported-worker-build.type";
 export { launchCheckJob } from "#node/functions/launch-check-job.function";
 export { proveGithubJob } from "#node/functions/prove-github-job.function";
+export { proveRunner } from "#node/functions/prove-runner.function";
+export type { RunnerProof } from "#node/types/runner-proof.type";
+export { RUNWAY_RUNNER_PROOF } from "#node/constants/runway-runner-proof.constant";
+export { InfisicalRunnerIdentitiesDriver } from "#node/drivers/infisical-runner-identities.driver";
+export { MemoryRunnerIdentitiesDriver } from "#node/drivers/memory-runner-identities.driver";
 export { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 export { readRunway } from "#node/functions/read-runway.function";
 export { readRunways } from "#node/functions/read-runways.function";

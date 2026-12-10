@@ -28,7 +28,7 @@ import {
   deployData,
   deployVault,
   fileDeployLock,
-  proveGithubJob,
+  proveRunner,
   readRunway,
   readRunways,
   syncSecrets,
@@ -56,7 +56,7 @@ vi.mock("@stackra/runway/node", async (original) => ({
   syncSecrets: vi.fn(),
   deployData: vi.fn(),
   deployVault: vi.fn(),
-  proveGithubJob: vi.fn(),
+  proveRunner: vi.fn(),
   fileDeployLock: vi.fn(),
 }));
 
@@ -143,7 +143,7 @@ beforeEach(() => {
   vi.mocked(deployData).mockReset().mockResolvedValue({ outcomes: [] });
   vi.mocked(deployVault).mockReset().mockResolvedValue({ changes: [] });
   // As on a workstation: no OIDC token proves an approval.
-  vi.mocked(proveGithubJob)
+  vi.mocked(proveRunner)
     .mockReset()
     .mockRejectedValue(new Error("no GitHub OIDC token can be requested here"));
   vi.mocked(deploy)
@@ -244,9 +244,13 @@ describe("runRunwayDeploy", () => {
       "no GitHub OIDC token can be requested here",
     );
     expect(deploy).not.toHaveBeenCalled();
-    vi.mocked(proveGithubJob).mockResolvedValueOnce({ repository: "figentra/stackra" });
+    vi.mocked(proveRunner).mockResolvedValueOnce({
+      via: "github-oidc",
+      runner: "github-actions",
+      repository: "figentra/stackra",
+    });
     expect(await run({ env: "production", sha: SHA }).code).toBe(0);
-    expect(vi.mocked(proveGithubJob).mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(vi.mocked(proveRunner).mock.calls.at(-1)?.[0]).toMatchObject({
       environment: "production",
     });
     expect(deploy).toHaveBeenCalledTimes(1);

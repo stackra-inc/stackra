@@ -34,6 +34,8 @@
  *          `SERVICE_PRINCIPAL_SETTINGS`, `serviceAccountNameOf`, `servicePrincipalPlan`, `servicePrincipalRowsOf`),
  *          the identity provider's bootstrap of `runway identity` (STA-3856: the `IdentityProviderAdmin` port,
  *          `IDENTITY_BOOTSTRAP_SETTINGS`, `identityApplyPlan` and its types),
+ *          the runners besides a GitHub job that may run proved commands (ADR 0523 amendment of 2026-12-09, STA-3856:
+ *          `RUNWAY_RUNNER_SCHEMA`, `RUNWAY_RUNNERS_SCHEMA`, `runnersOf`, the `RunnerIdentities` port),
  *          the production watch (STA-3695: `prodWatchPlan`, `prodWatchUnits`, `PROD_WATCH_DEFAULTS`), Figentra Data
  *          (ADR 0544, STA-3616: the `DatabaseCluster`, `DatabaseProvisioner`, `HyperdriveConfigs` and
  *          `DatabaseBackups` ports, the cluster and database schemas and defaults, `planData`, `applyData`,
@@ -283,6 +285,13 @@ export { SmokeDriver } from "#core/ports/smoke-driver.port";
 export { TunnelIngress } from "#core/ports/tunnel-ingress.port";
 export { VaultReader } from "#core/ports/vault-reader.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
+// The runners besides a GitHub job that may run Runway's proved commands (ADR 0523 amendment of 2026-12-09, STA-3856).
+export { RUNWAY_RUNNER_SCHEMA } from "#core/constants/runway-runner-schema.constant";
+export { RUNWAY_RUNNERS_SCHEMA } from "#core/constants/runway-runners-schema.constant";
+export { runnersOf } from "#core/functions/runners-of.function";
+export { RunnerIdentities } from "#core/ports/runner-identities.port";
+export type { RunnerIdentity } from "#core/types/runner-identity.type";
+export type { RunwayRunner } from "#core/types/runway-runner.type";
 export type { AppRunway } from "#core/types/app-runway.type";
 export type { AppleBundle } from "#core/types/apple-bundle.type";
 export type { DefaultsDiff } from "#core/types/defaults-diff.type";
