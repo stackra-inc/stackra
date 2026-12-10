@@ -826,6 +826,49 @@ describe("createSourceReader on an enum from a workspace package", async () => {
   });
 });
 
+/** An `Enum.of` whose cases name constants, one imported and one a `const` tuple element (STA-3949). */
+const CONSTANT_ENUM_SOURCES: Readonly<Record<string, string>> = {
+  "node_modules/@acme/headers/package.json": JSON.stringify({
+    name: "@acme/headers",
+    types: "./index.d.ts",
+  }),
+  "node_modules/@acme/headers/index.d.ts": [
+    'export declare const REQUEST_ID_HEADER = "x-request-id";',
+    'export declare const LEGACY_HEADERS: readonly ["x-old-request-id"];',
+    "",
+  ].join("\n"),
+  "src/contracts/enums/edge-header.enum.ts": [
+    'import { LEGACY_HEADERS, REQUEST_ID_HEADER } from "@acme/headers";',
+    'import { Enum } from "@stackra/contracts";',
+    'const LOCAL = "x-local";',
+    "export const EdgeHeader = Enum.of({",
+    '  Scope: "x-tenant",',
+    "  RequestId: REQUEST_ID_HEADER,",
+    "  LegacyRequestId: LEGACY_HEADERS[0],",
+    "  Local: [LOCAL, { note: 1 }],",
+    "});",
+    "export type EdgeHeader = Enum.Value<typeof EdgeHeader>;",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on an Enum.of whose cases name constants", async () => {
+  const root = writeFixtureMember("constant-enum", CONSTANT_ENUM_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const enums = reader.sources.flatMap((file) => reader.enums(file));
+  host.close();
+
+  it("reads each case as the constant's string value, never the constant's name", () => {
+    expect(enums.find((found) => found.name === "EdgeHeader")?.values).toEqual([
+      "x-tenant",
+      "x-request-id",
+      "x-old-request-id",
+      "x-local",
+    ]);
+  });
+});
+
 /** A field typed with an enum of a consumed service, imported from its client before gen writes it (STA-1663). */
 const CLIENT_ENUM_SOURCES: Readonly<Record<string, string>> = {
   "src/core/schemas/resolved-barcode.schema.ts": [
