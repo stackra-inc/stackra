@@ -14,6 +14,7 @@ import type { KvNamespace } from "#src/interfaces/kv-namespace.interface";
 import type { R2Body } from "#src/interfaces/r2-body.interface";
 import type { R2Bucket } from "#src/interfaces/r2-bucket.interface";
 import type { R2Head } from "#src/interfaces/r2-head.interface";
+import type { RateLimiter } from "#src/interfaces/rate-limiter.interface";
 
 /** An R2 bucket in memory. */
 export class MemoryR2 implements R2Bucket {
@@ -45,9 +46,11 @@ export class MemoryR2 implements R2Bucket {
   async put(
     key: string,
     value: Uint8Array | string,
-    options?: { readonly customMetadata?: Record<string, string> },
+    options?: { readonly customMetadata?: Record<string, string>; readonly onlyIf?: Headers },
   ): Promise<unknown> {
     this.calls.push({ method: "put", args: [key, value, options] });
+    // R2's conditional put: `If-None-Match: *` stores only while the key is absent, else resolves to null.
+    if (options?.onlyIf?.get("if-none-match") === "*" && this.objects.has(key)) return null;
     const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
     this.objects.set(key, { bytes, customMetadata: options?.customMetadata ?? {} });
     return {};
@@ -96,6 +99,27 @@ export class MemoryEdgeCache implements EdgeCache {
       body: await response.text(),
       cacheControl: response.headers.get("cache-control"),
     });
+  }
+
+  async delete(request: Request): Promise<boolean> {
+    this.calls.push({ method: "delete", url: request.url });
+    return this.entries.delete(request.url);
+  }
+}
+
+/** A rate limiter in memory: `limit` successes per key, then refusals (no period is simulated). */
+export class MemoryRateLimiter implements RateLimiter {
+  readonly counts = new Map<string, number>();
+  readonly #allowed: number;
+
+  constructor(allowed: number) {
+    this.#allowed = allowed;
+  }
+
+  async limit({ key }: { readonly key: string }): Promise<{ readonly success: boolean }> {
+    const count = (this.counts.get(key) ?? 0) + 1;
+    this.counts.set(key, count);
+    return { success: count <= this.#allowed };
   }
 }
 

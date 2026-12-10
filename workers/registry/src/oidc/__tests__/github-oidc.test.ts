@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of GitHub OIDC: `verifyGithubToken` (signature, alg, unknown kid) through `jwksSource` with a
- *          KV hit and a refetch on an unknown kid, and `matchPublisher` (names and numeric ids).
+ *          KV hit, a refetch on an unknown kid at most once per period (STA-3976 F5), and `matchPublisher` (names and numeric ids).
  * Boundary: no network; a recorded fake fetch serves the key set.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 6).
@@ -28,6 +28,7 @@ const PUBLISHER: PublisherRow = {
   workflow: ".github/workflows/release.yml",
   ref: "refs/heads/main",
   environment: "release",
+  names: '["@stackra/*"]',
 };
 
 describe("verifyGithubToken", () => {
@@ -43,6 +44,7 @@ describe("verifyGithubToken", () => {
     await verifyGithubToken(await registry.idToken(), options);
     expect(registry.fetches).toHaveLength(1);
     expect(registry.cache.calls.filter((call) => call.method === "put")).toEqual([
+      { method: "put", args: ["oidc:github:jwks:fetched", "1", { expirationTtl: 60 }] },
       { method: "put", args: ["oidc:github:jwks", expect.any(String), { expirationTtl: 3600 }] },
     ]);
   });
@@ -99,10 +101,34 @@ describe("jwksSource", () => {
       }) as typeof fetch,
       ISSUER,
       3600,
+      60,
     );
     expect(await source("old")).toEqual({ kid: "old" });
     expect(await source("new")).toEqual({ kid: "new", kty: "RSA" });
     expect(fetched).toEqual([`${ISSUER}/.well-known/jwks`]);
+  });
+
+  it("fetches at most once per refetch period for unknown kids (STA-3976 F5)", async () => {
+    const cache = new MemoryKv();
+    const fetched: string[] = [];
+    const source = jwksSource(
+      cache,
+      (async (input: string | URL | Request) => {
+        fetched.push(String(input));
+        return new Response(JSON.stringify({ keys: [{ kid: "real", kty: "RSA" }] }));
+      }) as typeof fetch,
+      ISSUER,
+      3600,
+      60,
+    );
+    // The first unknown kid fetches the set; the next made-up ones are answered from KV without a fetch.
+    for (const kid of ["made-up-1", "made-up-2", "made-up-3"]) expect(await source(kid)).toBeNull();
+    expect(await source("real")).toEqual({ kid: "real", kty: "RSA" });
+    expect(fetched).toHaveLength(1);
+    // Once the marker expires (KV drops it), an unknown kid may fetch again.
+    cache.values.delete("oidc:github:jwks:fetched");
+    expect(await source("made-up-4")).toBeNull();
+    expect(fetched).toHaveLength(2);
   });
 });
 

@@ -11,17 +11,27 @@
  *           REGISTRY_MAX_COVER_BYTES is npm's 404. The image is served with its own type (`COVER_TYPES`), `nosniff`
  *           and a sandboxing CSP, so an SVG opened on its own runs no script and loads nothing; through the page's
  *           `<img>` it never could. The R2 copy is written after the answer (`defer`) and only once.
+ *           The route is public, so unpacking is bounded (STA-3976 F5): a first read is counted against the client's
+ *           unpack rate limit before the gunzip (over it: 429), the archive is read up to
+ *           REGISTRY_MAX_BROWSE_UNPACKED_BYTES only, and a version whose cover cannot be served is remembered in KV
+ *           (`browse:cover-none:…`), so its tarball is never unpacked twice.
  * Runtime: worker
- * Governing contract: ADR 0453 (decisions 3, 5 and 13: open reads are public and cached); STA-3826.
+ * Governing contract: ADR 0453 (decisions 3, 5 and 13: open reads are public and cached; decision 19 as amended
+ *                     2026-12-09); STA-3826.
  */
 import { coverPathOf } from "#src/browse/cover-path-of";
 import { listedPackage } from "#src/catalogue/listed-package";
 import { IMMUTABLE } from "#src/constants/immutable.constant";
+import { clientKey } from "#src/http/client-key";
 import { failure } from "#src/http/failure";
 import type { Bytes } from "#src/interfaces/bytes.type";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
 import { tarballKey } from "#src/npm/tarball-key";
 import { readTarball } from "#src/publish/read-tarball";
+
+/** The KV key that remembers a version with no servable cover, so its tarball is never unpacked again. */
+const noCoverKey = (name: string, version: string): string =>
+  `browse:cover-none:${name}@${version}`;
 
 /** The R2 key of one version's extracted cover. */
 const coverKey = (name: string, version: string): string => `covers/${name}/${version}`;
@@ -41,10 +51,11 @@ const coverHeaders = (type: string, size: number): Record<string, string> => ({
  * One version's declared cover or icon, or 404.
  *
  * @example
- * await handleCover(deps, "@stackra/core", "0.1.0"); // 200 image/png, or 404 when it declares none
+ * await handleCover(deps, request, "@stackra/core", "0.1.0"); // 200 image/png, or 404 when it declares none
  */
 export async function handleCover(
   deps: RegistryDeps,
+  request: Request,
   name: string,
   version: string,
 ): Promise<Response> {
@@ -62,19 +73,29 @@ export async function handleCover(
   if (stored !== null)
     return new Response(stored.body, { headers: coverHeaders(declared.type, stored.size) });
 
-  // First read: unpack the version's tarball once and keep the one file.
+  // Known to have no servable cover: never unpack again.
+  const none = noCoverKey(name, version);
+  if ((await deps.cache.get(none)) !== null) return failure(404, "not_found");
+  // First read: counted against the client's unpack budget before the R2 read and the gunzip.
+  if (!(await deps.limits.unpack.limit({ key: clientKey(request) })).success)
+    return failure(429, "rate_limited: too many cover reads from this address", {
+      "retry-after": "60",
+    });
   const object = await deps.tarballs.get(tarballKey(name, version));
   if (object === null) return failure(404, "not_found");
   let kept: Bytes | undefined;
   try {
     const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
-    ({ kept } = await readTarball(bytes, deps.settings.maxUnpackedBytes, declared.path));
+    ({ kept } = await readTarball(bytes, deps.settings.maxBrowseUnpackedBytes, declared.path));
   } catch {
-    // A tarball the publish accepted always reads; an unreadable one has no cover rather than failing.
+    // Unreadable, or larger than the browse bound: no cover, remembered below like a missing file.
+    kept = undefined;
+  }
+  if (kept === undefined || kept.length > deps.settings.maxCoverBytes) {
+    // A version is immutable, so "no servable cover" never changes: remember it, written after the answer.
+    deps.defer(deps.cache.put(none, "1"));
     return failure(404, "not_found");
   }
-  if (kept === undefined || kept.length > deps.settings.maxCoverBytes)
-    return failure(404, "not_found");
   const cover = kept;
   // Written once, after the answer: a version's cover never changes, so a second writer stores the same bytes.
   deps.defer(

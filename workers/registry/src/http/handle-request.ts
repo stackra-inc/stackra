@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `handleRequest`: the registry's answer to one request.
- * Boundary: dispatch only; each handler owns its rule.
+ * Boundary: dispatch only; each handler owns its rule. Every request is first counted against the read or the write
+ *           rate limit of its client address (STA-3976 F5); over the limit it is 429 with `Retry-After`, before any
+ *           D1, R2 or KV work.
  * Runtime: worker
  * Governing contract: ADR 0453 (decisions 4, 12 and 14); STA-3774 (the browser's `/` and `/@scope` answer HTML
  *                     only to a browser; every other client keeps getting JSON); STA-3826 (the cards' cover route).
@@ -16,6 +18,7 @@ import { handleEntitlements } from "#src/catalogue/handle-entitlements";
 import { listCatalogue } from "#src/catalogue/list-catalogue";
 import { listNamespaces } from "#src/catalogue/list-namespaces";
 import { answerHost } from "#src/http/answer-host";
+import { clientKey } from "#src/http/client-key";
 import { failure } from "#src/http/failure";
 import { parsePath } from "#src/http/parse-path";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
@@ -114,7 +117,9 @@ async function dispatch(request: Request, deps: RegistryDeps): Promise<Response>
         : notAllowed("GET");
     }
     case "cover": {
-      return method === "GET" ? handleCover(deps, route.name, route.version) : notAllowed("GET");
+      return method === "GET"
+        ? handleCover(deps, request, route.name, route.version)
+        : notAllowed("GET");
     }
     case "catalogue": {
       return method === "GET" ? listCatalogue(deps, url) : notAllowed("GET");
@@ -144,6 +149,16 @@ export async function handleRequest(request: Request, deps: RegistryDeps): Promi
   try {
     // Every URL an answer names is on the host the request came in on (STA-2892).
     const settings = answerHost(deps.settings, new URL(request.url));
+    // Reads and writes have separate budgets, so a burst of installs never blocks a release, and the reverse.
+    const limiter = ["GET", "HEAD"].includes(request.method) ? deps.limits.read : deps.limits.write;
+    if (!(await limiter.limit({ key: clientKey(request) })).success)
+      return failure(
+        429,
+        "rate_limited: too many requests from this address; retry after a minute",
+        {
+          "retry-after": "60",
+        },
+      );
     const response = await dispatch(request, { ...deps, settings });
     return request.method === "HEAD"
       ? new Response(null, { status: response.status, headers: response.headers })

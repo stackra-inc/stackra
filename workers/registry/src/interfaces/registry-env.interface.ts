@@ -8,6 +8,7 @@
 import type { D1Database } from "#src/interfaces/d1-database.interface";
 import type { KvNamespace } from "#src/interfaces/kv-namespace.interface";
 import type { R2Bucket } from "#src/interfaces/r2-bucket.interface";
+import type { RateLimiter } from "#src/interfaces/rate-limiter.interface";
 import type { VarValue } from "#src/interfaces/var-value.type";
 
 /** The bindings, the secret and the vars of `stackra-registry`. */
@@ -18,6 +19,10 @@ export interface RegistryEnv {
   readonly TARBALLS: R2Bucket;
   /** The KV namespace binding for the packument and OIDC key caches. */
   readonly CACHE: KvNamespace;
+  /** The rate limiting bindings (wrangler.jsonc `ratelimits`, STA-3976 F5): reads, writes, anonymous unpacks. */
+  readonly READ_LIMIT: RateLimiter;
+  readonly WRITE_LIMIT: RateLimiter;
+  readonly UNPACK_LIMIT: RateLimiter;
   /** PKCS#8 PEM of the ECDSA P-256 signing key (sops `ci/production/registry`). */
   readonly REGISTRY_SIGNING_KEY: string;
   /** The version metadata binding: the id of the Worker version that runs (the deploy smoke's proof, STA-2786). */

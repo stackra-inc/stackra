@@ -14,10 +14,13 @@ export interface R2Bucket {
   head: (key: string) => Promise<R2Head | null>;
   /** Resolves to the object with its body, or null when the key is absent. */
   get: (key: string) => Promise<R2Body | null>;
-  /** Stores a value under the key with optional custom metadata. */
+  /**
+   * Stores a value under the key with optional custom metadata. With `onlyIf` (conditional headers such as
+   * `If-None-Match: *`), R2 stores it only when the condition holds and resolves to null when it does not.
+   */
   put: (
     key: string,
     value: Uint8Array | string,
-    options?: { readonly customMetadata?: Record<string, string> },
+    options?: { readonly customMetadata?: Record<string, string>; readonly onlyIf?: Headers },
   ) => Promise<unknown>;
 }

@@ -1,13 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `putPackage`: `PUT /@scope%2fname`: publish one version, or deprecate.
- * Boundary: writes through `RegistryStore`, R2 and KV only. No unpublish and no human publish.
+ * Boundary: writes through `RegistryStore`, R2 and KV only. No unpublish and no human publish. Hardened by the
+ *           9 December security audit (STA-3976): the body is read as a capped stream, never trusting
+ *           `Content-Length` (F5); the publisher must name the package (F3) and every offered dist-tag must be a plain
+ *           name (F3); the tarball and its bundle are written with an R2 conditional put, so two racing publishes of
+ *           the same version can never leave bytes that differ from the row D1 keeps (F6).
  * Runtime: worker
- * Governing contract: ADR 0453 (decisions 3, 6, 7, 8, 9 and 11); ADR 0013 (immutable versions).
+ * Governing contract: ADR 0453 (decisions 3, 6, 7, 8, 9 and 11, as amended 2026-12-09); ADR 0013 (immutable versions).
  */
 import { fromBase64 } from "#src/bytes/from-base64";
 import { failure } from "#src/http/failure";
 import { json } from "#src/http/json";
+import { readCappedText } from "#src/http/read-capped-text";
 import { splitName } from "#src/http/split-name";
 import type { Bytes } from "#src/interfaces/bytes.type";
 import type { PublishTokenRow } from "#src/interfaces/publish-token-row.interface";
@@ -16,9 +21,11 @@ import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
 import type { TarballContents } from "#src/interfaces/tarball-contents.interface";
 import { attestationKey } from "#src/npm/attestation-key";
 import { forgetPackument } from "#src/npm/forget-packument";
+import { publisherCovers } from "#src/oidc/publisher-covers";
 import { tarballKey } from "#src/npm/tarball-key";
 import { checkProvenance } from "#src/publish/check-provenance";
 import { checkPublish } from "#src/publish/check-publish";
+import { distTagRefusal } from "#src/publish/dist-tag-refusal";
 import { tarballDigests } from "#src/publish/tarball-digests";
 import { publishAuth } from "#src/publish/publish-auth";
 import { readTarball } from "#src/publish/read-tarball";
@@ -44,17 +51,27 @@ interface PublishBody {
 const bodyLimit = (maxTarballBytes: number): number =>
   Math.ceil((maxTarballBytes * 4) / 3) + 1_048_576;
 
-/** Writes an object once; a different object already at the key is a conflict. */
+/**
+ * Writes an object once; a different object already at the key is a conflict.
+ *
+ * The write is an R2 conditional put (`If-None-Match: *`): R2 stores it only while the key is absent and answers
+ * null otherwise, so of two racing publishes exactly one writes and the other compares what is stored. A head-then-put
+ * left a window in which the second writer replaced the first one's bytes after the first had checked them.
+ */
 async function putOnce(
   bucket: R2Bucket,
   key: string,
   value: Bytes | string,
   sha256: string,
 ): Promise<boolean> {
+  const written = await bucket.put(key, value, {
+    customMetadata: { sha256 },
+    onlyIf: new Headers({ "if-none-match": "*" }),
+  });
+  if (written !== null) return true;
+  // Someone else wrote first: the same bytes (a retried publish) are fine, other bytes are a conflict.
   const existing = await bucket.head(key);
-  if (existing !== null) return existing.customMetadata?.sha256 === sha256;
-  await bucket.put(key, value, { customMetadata: { sha256 } });
-  return true;
+  return existing?.customMetadata?.sha256 === sha256;
 }
 
 /** Applies the `deprecated` fields of a body without attachments. */
@@ -102,11 +119,12 @@ export async function putPackage(
   const token = await publishAuth(deps, request, name);
   if (token instanceof Response) return token;
   const { maxTarballBytes, maxUnpackedBytes } = deps.settings;
-  if (Number(request.headers.get("content-length") ?? "0") > bodyLimit(maxTarballBytes))
-    return failure(413, `tarball is larger than ${maxTarballBytes} bytes`);
+  // Read as a capped stream: `Content-Length` is only a hint a client may leave out (STA-3976 F5).
+  const text = await readCappedText(request, bodyLimit(maxTarballBytes));
+  if (text === null) return failure(413, `tarball is larger than ${maxTarballBytes} bytes`);
   let body: PublishBody;
   try {
-    body = (await request.json()) as PublishBody;
+    body = JSON.parse(text) as PublishBody;
   } catch {
     return failure(400, "body is not JSON");
   }
@@ -119,6 +137,12 @@ export async function putPackage(
   if (versions.length !== 1 || entry === undefined)
     return failure(400, "publish exactly one version");
   const [version, offered] = entry;
+  // Every tag the body points at this version must be a plain name, checked before anything is stored: a tag named
+  // like a semver range would take over that range in every install spec (STA-3976 F3).
+  for (const [tag, target] of Object.entries(body["dist-tags"] ?? {})) {
+    const refusal = target === version ? distTagRefusal(tag) : null;
+    if (refusal !== null) return failure(400, refusal);
+  }
   const tgz = attachments.find(([file]) => file.endsWith(".tgz"))?.[1];
   const sigstore = attachments.find(([file]) => file.endsWith(".sigstore"))?.[1];
   if (typeof tgz?.data !== "string") return failure(400, "the tarball attachment is missing");
@@ -160,6 +184,9 @@ export async function putPackage(
   );
   if (publisher === undefined)
     return failure(403, `${token.repository} no longer publishes ${scopeName}`);
+  // Checked again at publish time: a row narrowed after the token was minted takes effect at once (STA-3976 F3).
+  if (!publisherCovers(publisher, name))
+    return failure(403, `${token.repository} is not a trusted publisher of ${name}`);
   let bundle: string | null = null;
   if (typeof sigstore?.data === "string") {
     try {
