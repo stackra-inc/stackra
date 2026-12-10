@@ -36,4 +36,7 @@ export const JOB_ROW_SCHEMA = z.object({
   throttle: z.object({ perMinute: z.number().int(), key: z.string() }).nullable(),
   batch_id: z.string().nullable(),
   chain: z.array(z.object({ key: z.string(), input: z.unknown() })).nullable(),
+  // the trace context the job's attempts continue (queue.0004_add_job_trace_context)
+  traceparent: z.string().nullable(),
+  tracestate: z.string().nullable(),
 });

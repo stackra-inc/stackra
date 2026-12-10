@@ -44,5 +44,7 @@ export function jobOfRow(row: z.infer<typeof JOB_ROW_SCHEMA>): QueuedJob {
     ...(row.throttle === null ? {} : { throttle: row.throttle as JobThrottle }),
     ...(row.batch_id === null ? {} : { batchId: row.batch_id }),
     ...(row.chain === null ? {} : { chain: row.chain as readonly ChainedJob[] }),
+    ...(row.traceparent === null ? {} : { traceparent: row.traceparent }),
+    ...(row.tracestate === null ? {} : { tracestate: row.tracestate }),
   });
 }

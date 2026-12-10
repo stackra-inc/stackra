@@ -26,6 +26,7 @@ import type { Database } from "@stackra/database";
 import { JobStatus, QueueDriver } from "#contracts/index";
 import type { BrokerPublisher, JobBatch, JobClaim, JobError, QueuedJob } from "#contracts/index";
 import { JobNotDueError } from "#core/errors/job-not-due.error";
+import { jobMessageTrace } from "#core/functions/job-message-trace.function";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
 
 /**
@@ -182,7 +183,12 @@ export class BrokerQueueDriver extends Driver(QueueDriver) {
 
   /** Hands `job` to its queue's topic under message id `messageId`. */
   private publish(job: QueuedJob, messageId: string): Promise<void> {
-    return this.broker.publish(`queue.${job.queue}`, { id: messageId, body: job });
+    // the job's trace context rides at the top too, so the consumer continues it before parsing the body
+    return this.broker.publish(`queue.${job.queue}`, {
+      id: messageId,
+      body: job,
+      ...jobMessageTrace(job),
+    });
   }
 
   /**

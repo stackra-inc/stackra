@@ -7,7 +7,8 @@
  *          without a consumer and carries before/after values without its encrypted, classified or excluded fields;
  *          flushes of one transaction add up, entity managers stay apart, a rollback drops what was noted, nothing
  *          noted sends nothing, and a watched row with no key fails the commit. As the native-write watcher it watches
- *          the same models and appends one change per reported row, fields named but no values.
+ *          the same models and appends one change per reported row, fields named but no values. Each message carries
+ *          the flushing span's `traceparent` and `tracestate` beside the call's id (STA-3951).
  * Boundary: test only; stand-in flush and transaction arguments shaped like the ORM's, a recording entity manager, a
  *           fixed clock and a stand-in context storage.
  * Runtime: node (vitest)
@@ -15,7 +16,14 @@
  *                     data-layer gaps cdc1, cdc2 and mo10.
  */
 import type { ContextStorage } from "@stackra/actions/contracts";
-import { type Actor, ActorKind, type Clock, DataClassification, Realm } from "@stackra/contracts";
+import {
+  type Actor,
+  ActorKind,
+  type Clock,
+  DataClassification,
+  Realm,
+  withTelemetryContext,
+} from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { DomainEvent, IntegrationEvent, recordEvent, takeRecordedEvents } from "@stackra/events";
 import { CapturesChanges, HasEncryptedFields, Model } from "@stackra/model";
@@ -133,6 +141,32 @@ describe(OutboxWriterService, () => {
       ],
     ]);
     expect(takeRecordedEvents(order)).toEqual([redeemed]);
+  });
+
+  it("stamps the flushing span's traceparent and tracestate on each message (STA-3951)", async () => {
+    const writer = writerIn({ actor: ACTOR, callId: "call-1" });
+    const { em, written } = recordingEm();
+    const order = new Order();
+    recordEvent(order, new OrderPaid());
+    withTelemetryContext(
+      {
+        correlationId: "call-1",
+        traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+        spanId: "00f067aa0ba902b7",
+        traceFlags: "01",
+        tracestate: "vendor=a1",
+      },
+      () => writer.onFlush(flush(em, changeSet(order, "update", { status: "paid" }, "ord_1"))),
+    );
+    await writer.beforeTransactionCommit({ em });
+    expect(written[0]?.[0]).toMatchObject({
+      meta: {
+        actor: ACTOR,
+        correlationId: "call-1",
+        traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        tracestate: "vendor=a1",
+      },
+    });
   });
 
   it("notes a watched row change with its kind, fields and key, and nothing for an unwatched model", async () => {

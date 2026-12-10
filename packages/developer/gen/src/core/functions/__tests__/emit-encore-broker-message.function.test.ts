@@ -63,6 +63,9 @@ describe("emitEncoreBrokerMessage", () => {
       "readonly id: string",
       "readonly body: unknown",
       "readonly delaySeconds?: number",
+      "readonly traceparent?: string",
+      "readonly tracestate?: string",
+      "readonly correlationId?: string",
     ]);
   });
 });

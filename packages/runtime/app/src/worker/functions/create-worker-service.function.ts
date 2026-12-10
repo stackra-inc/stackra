@@ -17,8 +17,10 @@
  *          - The correlation id of a request: its request id (`x-request-id`, else the legacy edge name until 0.39.0),
  *            else the `traceparent`'s trace id, else `cf-ray`, else a minted `req_` id (`correlationIdOf`); every
  *            answer echoes it in `x-request-id`. A batch runs under the one id its messages carry from the request
- *            that produced them (`correlationIdOfBatch`), else a minted one; a firing mints one, which the jobs it
- *            queues carry on. Each invocation runs inside `withTelemetryContext` with its id, so every log line, span,
+ *            that produced them (`correlationIdOfBatch`), else a minted one, and each message of it continues its
+ *            producer's trace as a consumer span (the generated batch consumers' `continueMessageTrace`); a firing
+ *            mints a `run_` id and opens its root span `cron <expression>` inside the invocation's trace, and the jobs
+ *            it queues carry both on (ADR 0147 amendment of 2026-12-09 (b)). Each invocation runs inside `withTelemetryContext` with its id, so every log line, span,
  *            report and outbox row of it names the id (ADR 0147 amendment of 2026-12-09).
  *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`,
  *            the `Logger` and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers
@@ -54,6 +56,7 @@ import {
   Metrics,
   mintPublicId,
   REQUEST_ID_HEADER,
+  runCronFiring,
   Tracer,
   withTelemetryContext,
 } from "@stackra/contracts";
@@ -443,7 +446,8 @@ export function createWorkerService(
         kind: "scheduled",
         env: bindingsOf(raw),
         ctx,
-        correlationId: mintPublicId("req"),
+        // the firing's run id: its correlation id, which every job it pushes carries on (`causedBy`)
+        correlationId: mintPublicId("run"),
       };
       let reporter = fallback;
       try {
@@ -458,9 +462,17 @@ export function createWorkerService(
           });
           return;
         }
-        // the firing's id: every job it queues carries it on (`causedBy`), so their runs join it
+        // the firing runs under its run id in its root span `cron <expression>`, so every job it queues carries the
+        // run id (`causedBy`) and the firing's traceparent, and their runs join the firing's trace
         await withTelemetryContext({ correlationId: invocation.correlationId }, () =>
-          invoke(isolate, (container) => handler(controller, container, invocation)),
+          invoke(isolate, (container) =>
+            runCronFiring(
+              isolate.tracer,
+              controller.cron,
+              async () => handler(controller, container, invocation),
+              invocation.correlationId,
+            ),
+          ),
         );
       } catch (error) {
         reporter.report(error, { correlationId: invocation.correlationId });

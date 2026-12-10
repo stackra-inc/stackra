@@ -6,7 +6,8 @@
  * Boundary: pure; written only when another generated file of the service imports it (`BROKER_MESSAGE_IMPORT`). The
  *           shape is `@stackra/queue`'s `BrokerMessage` member for member; a test parses both and fails on drift.
  * Runtime: isomorphic
- * Governing contract: ADR 0091 and 0124 (the generated Encore app); ADR 0148 (decision 3: Encore Pub/Sub).
+ * Governing contract: ADR 0091 and 0124 (the generated Encore app); ADR 0148 (decision 3: Encore Pub/Sub); ADR 0147
+ *                     (amendment of 2026-12-09 (b): the trace context fields).
  */
 import { BROKER_MESSAGE_IMPORT } from "#core/constants/broker-message-import.constant";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
@@ -56,6 +57,15 @@ export function emitEncoreBrokerMessage(
       "",
       "  /** Seconds a broker that can hold a message waits before it delivers this one; absent or `0`, at once. */",
       "  readonly delaySeconds?: number;",
+      "",
+      "  /** The W3C `traceparent` of the producing span, which the consumer continues as a consumer span linked to it. */",
+      "  readonly traceparent?: string;",
+      "",
+      "  /** The vendor `tracestate` beside `traceparent`, passed on as it came. */",
+      "  readonly tracestate?: string;",
+      "",
+      "  /** The producing request's correlation id, which the consumer runs under. */",
+      "  readonly correlationId?: string;",
       "}",
       "",
     ].join("\n"),

@@ -25,6 +25,9 @@
  *           producer's events file here registers its topics' publishers in this process too, and its event classes
  *           are importable, so the topic alone does not prove the sender. The generated boot gives each relay the wire
  *           names its service publishes, so a relay refuses another service's event before any topic sees it.
+ *           Each delivery runs with the delivered message as `handlers.run`'s `consume` option (destination: the wire
+ *           name), so it continues the producer's trace as a consumer span under the producer's correlation id (ADR
+ *           0147 amendment of 2026-12-09 (b)).
  * Runtime: isomorphic
  * Governing contract: ADR 0509 (decision 7) and ADR 0511 (decision 11: the verified producer); ADR 0260 (decision 4: the relay hears every event; typed consumers by the event class); ADR 0141 (decision 2: the envelope, wire
  *                     names); ADR 0148 (decisions 3 and 6: Encore Pub/Sub in SaaS); ADR 0142 (decision 1: transports
@@ -67,11 +70,17 @@ function inboxPreamble(ir: MemberIR, imports: readonly string[]): string[] {
     ENCORE_APP_IMPORT,
     ...imports,
     "",
-    "/** Hands one delivered envelope to this service's inbox; the topic's owner is its producer when the relay's stamp agrees. */",
-    "function receive(message: BrokerMessage, owner: string): Promise<void> {",
-    "  return app.handlers.run(async (container) => {",
-    "    await container.get(InboxService).receiveFromTopic(message.body as EventEnvelope, owner);",
-    "  });",
+    "/**",
+    " * Hands one delivered envelope to this service's inbox; the topic's owner is its producer when the relay's stamp",
+    " * agrees. The run continues the envelope's trace as a consumer span of `topic`, under its correlation id.",
+    " */",
+    "function receive(message: BrokerMessage, owner: string, topic: string): Promise<void> {",
+    "  return app.handlers.run(",
+    "    async (container) => {",
+    "      await container.get(InboxService).receiveFromTopic(message.body as EventEnvelope, owner);",
+    "    },",
+    "    { consume: { destination: topic, message } },",
+    "  );",
     "}",
     "",
   ];
@@ -172,7 +181,7 @@ function relayFile(
         .flatMap((wire) => [
           `/** Relays \`${wire}\`. */`,
           `export const ${topicConst(wire)}Relay = new Subscription(${topicConst(wire)}, ${JSON.stringify(encoreNameOf(manifest, "subscription", `relay ${wire}`))}, {`,
-          `  handler: (message) => receive(message, ${JSON.stringify(producerOf(sources, wire, ir.member))}),`,
+          `  handler: (message) => receive(message, ${JSON.stringify(producerOf(sources, wire, ir.member))}, ${JSON.stringify(wire)}),`,
           "});",
           "",
         ]),
@@ -209,7 +218,7 @@ function subscriptionsFile(
         .flatMap((wire) => [
           `/** Delivers \`${wire}\` to this service's typed listeners. */`,
           `export const ${topicConst(wire)}Subscription = new Subscription(${topicConst(wire)}, ${JSON.stringify(encoreNameOf(manifest, "subscription", wire))}, {`,
-          `  handler: (message) => receive(message, ${JSON.stringify(producerOf(sources, wire, ir.member))}),`,
+          `  handler: (message) => receive(message, ${JSON.stringify(producerOf(sources, wire, ir.member))}, ${JSON.stringify(wire)}),`,
           "});",
           "",
         ]),

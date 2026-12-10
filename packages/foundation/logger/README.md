@@ -98,12 +98,15 @@ sender (`fetch` only, no OpenTelemetry SDK):
 
 - `OtlpTracerDriver` (the `Tracer` port of `@stackra/contracts`, driver name `otlp`) POSTs spans to
   `<endpoint>/v1/traces`: resource `service.name`, hex trace and span ids, the parent, kind (`server` for the first
-  span of a continued inbound trace, else `internal`), nanosecond times, attributes, status, and an `exception` event
+  span of a continued inbound trace, `consumer` with a link to the producer's span for a delivered message continued
+  with `{ kind: "consumer" }`, else `internal`), nanosecond times, attributes, status, and an `exception` event
   with the error's code or class name (never its message). Spans nest through `AsyncLocalStorage`, taken with
   `process.getBuiltinModule` so `.` keeps no `node:` import; without it (a browser) every span is a root.
   `continueTrace` joins an inbound `traceparent` and stamps every span with the edge's `requestId`; the server app of
   `@stackra/app` calls it for each request. `traceSampleRatio` samples new traces; a continued trace follows its
-  caller's flag. `parseTraceparent` and `formatTraceparent` are the W3C helpers.
+  caller's flag. Each span lays its trace flags and the trace's `tracestate` into the telemetry context too, so a message
+  produced inside it carries its `traceparent` (`currentMessageTrace`, ADR 0147 amendment of 2026-12-09 (b)).
+  `parseTraceparent` and `formatTraceparent` are the W3C helpers.
 - `OtlpMetricsDriver` (the `Metrics` port, driver name `otlp`) aggregates counters, gauges and explicit-bucket
   histograms per name and attribute set, and every `metricIntervalMs` POSTs their cumulative values to
   `<endpoint>/v1/metrics`. A histogram is bucketed by the bounds its first recording advises (`HistogramOptions`, such

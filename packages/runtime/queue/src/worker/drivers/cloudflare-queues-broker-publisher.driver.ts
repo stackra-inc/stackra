@@ -66,7 +66,15 @@ export class CloudflareQueuesBrokerPublisherDriver extends Driver(BrokerPublishe
   async publish(topic: string, message: BrokerMessage): Promise<void> {
     const settings = this.config.cloudflareQueues;
     const binding = queuesBindingOf(topic, settings);
-    const payload = { id: message.id, body: message.body };
+    // the producer's trace context travels beside the body (ids only), so the consumer continues the trace
+    const { traceparent, tracestate, correlationId } = message;
+    const payload = {
+      id: message.id,
+      body: message.body,
+      ...(traceparent === undefined ? {} : { traceparent }),
+      ...(tracestate === undefined ? {} : { tracestate }),
+      ...(correlationId === undefined ? {} : { correlationId }),
+    };
     // A body with no JSON form (a cycle, a bigint) throws its TypeError here, before anything is sent.
     const bytes = ENCODER.encode(JSON.stringify(payload)).byteLength;
     if (bytes > settings.maxMessageBytes)

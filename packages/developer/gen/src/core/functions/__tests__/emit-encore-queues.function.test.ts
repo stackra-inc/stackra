@@ -31,7 +31,7 @@ describe("emitEncoreQueues", () => {
       'export const queueDefaultSubscription = new Subscription(queueDefault, "billing-queue-default", {',
     );
     expect(content).toContain(
-      "      await container.get(QueueWorkerService).process(jobOf(message));",
+      "        await container.get(QueueWorkerService).process(jobOf(message));",
     );
     // Encore's parser refuses a bare topic as a value ("invalid topic usage"): it goes as a publisher ref
     expect(content).toContain(
@@ -67,8 +67,10 @@ describe("emitEncoreQueues", () => {
     const content = emitEncoreQueues(ir, buildManifest(ir).manifest)?.content ?? "";
     expect(content).toContain(
       [
-        "      await container.get(QueueWorkerService).process(jobOf(message));",
-        "    }),",
+        "        await container.get(QueueWorkerService).process(jobOf(message));",
+        "      },",
+        '      { consume: { destination: "queue.default", message } },',
+        "    ),",
         '  ackDeadline: "300s",',
         "});",
       ].join("\n"),

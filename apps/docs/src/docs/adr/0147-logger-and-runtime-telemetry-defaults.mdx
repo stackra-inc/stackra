@@ -73,6 +73,48 @@ the action pipeline, the log record, the span, the error envelope and the outbox
 for an edge-signed request. Gen goldens show the generated `callId` wiring. The repo check `legacy-request-id-headers`
 refuses the legacy name in any member source but the contracts constant and tests, and everywhere from 0.39.0.
 
+## Amendment of 2026-12-09 (b): trace context across every async hop
+
+The same audit (STA-3951, theme T2) found that a trace stopped at the first async hop. No queue message, job, outbox row,
+event, cron firing or webhook carried a `traceparent`, and every consumer started a new, unrelated trace. Decision 1 and
+the first amendment's point 4 are extended so one trace runs from the request through every hop it causes.
+
+1. **One carrier on every envelope.** A `MessageTrace` (`@stackra/contracts`) is three optional ids: the W3C
+   `traceparent` of the producing span, its `tracestate`, and the producing request's `correlationId`. They ride under these
+   names on `BrokerMessage` (and the Encore mirror gen writes), on `QueuedJob` (with `causedBy` as the correlation id; the
+   `queue.jobs` table gains `traceparent` and `tracestate` in migration `queue.0004_add_job_trace_context`), on `EventMeta`
+   (so on the outbox row's `meta` and on the `EventEnvelope`), and on the Cloudflare Queues payload.
+2. **Producers write it from the context.** `currentMessageTrace()` reads the current span's ids and flags, and the
+   trace's `tracestate`, from the `TelemetryContext` (which gains `traceFlags` and `tracestate`; the OTLP tracer lays
+   them). `QueueService` stamps a pushed job, the outbox writer stamps each message, the broker publishers copy the
+   job's or the envelope's carrier onto the message, and the webhook receiver stamps the event it writes. No caller passes
+   them.
+3. **Consumers continue it.** `continueMessageTrace(tracer, trace, consumption, work)` runs every consumer: under the
+   producer's correlation id (never a fresh one), inside `Tracer.continueTrace(carrier, work, { kind: "consumer" })`, in
+   one span `process <destination>` with the OpenTelemetry messaging attributes. The OTLP tracer writes that span as kind
+   `consumer` (5), the child of the producer's span, with a link to it. `messageTraceOf(message)` reads the carrier from any
+   envelope shape, and drops a field that is not well formed. The generated Encore queue and event subscriptions pass the
+   delivered message to `handlers.run` as `consume`; the Workers `consumeJobBatch` and `consumeEventBatch` continue each
+   message; the engine's stored-job worker continues each reserved job.
+4. **Cron firings have a run id.** `runCronFiring(tracer, name, work)` mints a `run_` id, runs the firing under it as
+   the correlation id, and opens the firing's root span `cron <name>`. The generated Encore CronJob passes `firing` to
+   `handlers.run`; the Workers `scheduled` handler mints the same id. Jobs the firing pushes carry the run id and the
+   firing's `traceparent`.
+5. **Webhooks.** The inbound receiver writes the inbound call's correlation id and trace onto the event. An outbound
+   https delivery sends `traceparent` and `tracestate` of the span it is sent from.
+6. **The port grows minimally.** `Tracer.continueTrace` takes an optional third argument, `ContinueTraceOptions`
+   (`kind`: `server` or `consumer`). A driver that ignores it still joins the trace.
+
+Workflow run and step ids, the devices hub transport and offline mutations do not carry the carrier yet; they are
+follow-ups of STA-3951. What an app does on upgrade is in the
+[0.38 upgrade note](/customers/upgrading/0-38) ("Trace context rides every message, job, event and cron firing").
+
+**Enforcement.** Contract tests round-trip the carrier through every envelope shape (`@stackra/contracts`), through a
+pushed job, its stored row and its broker message (`@stackra/queue`), and through the outbox row and the event's broker
+message (`@stackra/outbox`). The OTLP tracer test pins the consumer kind and the link. A gen template test fails when an
+emitted Encore subscription, CronJob or Workers queue handler does not continue the trace, and the gen goldens show the
+`consume` and `firing` options.
+
 ## Alternatives
 
 - CloudWatch, Encore log, Sentry and Better Stack as separate reporters (0085): superseded (C-11).

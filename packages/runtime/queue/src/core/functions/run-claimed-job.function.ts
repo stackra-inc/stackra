@@ -179,7 +179,7 @@ async function followUp(
           priority: 0,
         }
       : readJob(type);
-  const { origin, scope, causedBy } = job;
+  const { origin, scope, causedBy, traceparent, tracestate } = job;
   const next = buildJob(
     plan,
     link.input,
@@ -187,6 +187,9 @@ async function followUp(
       ...(origin === undefined ? {} : { origin }),
       ...(scope === undefined ? {} : { scope }),
       ...(causedBy === undefined ? {} : { causedBy }),
+      // the next link keeps the job's trace context, so a whole chain is one trace under one correlation id
+      ...(traceparent === undefined ? {} : { traceparent }),
+      ...(tracestate === undefined ? {} : { tracestate }),
     },
     context.clock.now(),
     { ...(job.batchId === undefined ? {} : { batchId: job.batchId }), chain: rest },

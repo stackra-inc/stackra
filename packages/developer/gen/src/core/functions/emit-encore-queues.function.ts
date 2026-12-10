@@ -3,7 +3,10 @@
  * Purpose: `emitEncoreQueues`, a service's broker-delivered queues (`stackra-encore/<member>/queues.ts`): one Encore
  *          Pub/Sub `Topic` per queue its job actions name, registered with `registerBrokerTopics` as `queue.<name>`
  *          so a broker-delivered queue driver publishes each job to it, and one `Subscription` per topic that runs each
- *          delivered job through `QueueWorkerService.process` in the server app.
+ *          delivered job through `QueueWorkerService.process` in the server app, with the delivered message as the
+ *          run's `consume` option, so the server app continues the trace that queued the job (`continueTrace` with the
+ *          message's carrier, a consumer span linked to the producer's, under its correlation id; ADR 0147 amendment
+ *          of 2026-12-09 (b)).
  * Boundary: pure; reads the manifest's job actions, the hosted packages' included; a job without a queue runs on
  *           `default`, the queue package's default. Written only for a service with a job action. Topic and
  *           subscription names carry the member key (or are the ones the manifest locks or adopts, STA-2933), so two services' `default` queues never share a topic. Delivery
@@ -89,12 +92,16 @@ export function emitEncoreQueues(
         '  deliveryGuarantee: "at-least-once",',
         "});",
         "",
-        `/** Runs each delivered job of \`${queue}\` through the worker. */`,
+        `/** Runs each delivered job of \`${queue}\` through the worker, continuing the trace that queued it. */`,
         `export const ${topic}Subscription = new Subscription(${topic}, ${JSON.stringify(subscription)}, {`,
         "  handler: (message) =>",
-        "    app.handlers.run(async (container) => {",
-        "      await container.get(QueueWorkerService).process(jobOf(message));",
-        "    }),",
+        "    app.handlers.run(",
+        "      async (container) => {",
+        "        await container.get(QueueWorkerService).process(jobOf(message));",
+        "      },",
+        // continueTrace(carrier): a consumer span linked to the producer's, under the producer's correlation id
+        `      { consume: { destination: ${JSON.stringify(`queue.${queue}`)}, message } },`,
+        "    ),",
         // The runway's visibility timeout: how long a delivery runs before Encore hands it out again.
         ...(ackDeadline === undefined ? [] : [`  ackDeadline: "${ackDeadline}s",`]),
         "});",

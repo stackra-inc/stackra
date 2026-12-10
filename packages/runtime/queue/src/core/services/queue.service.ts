@@ -11,7 +11,8 @@
  *           platform-written (ADR 0098), so every entry point refuses one that is not shaped like a `ScopeRef`
  *           (`ScopeNotPlatformWrittenError`), as does one outside the running call's own scope; whether the node exists is
  *           checked when the job runs. A job pushed with no `causedBy` takes the correlation id of the running work
- *           (`currentTelemetryContext`: the request, message or firing that queued it), so its run joins that id.
+ *           (the request, message or firing that queued it), and one with no `traceparent` the running span's
+ *           `traceparent` and `tracestate` (`currentMessageTrace`), so its run joins that id and that trace.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1 and 2: unique jobs, batches, chains, priority, the dead-letter queue with
  *                     replay); ADR 0305 (rule 28);
@@ -22,7 +23,7 @@ import type { Action, CallInput } from "@stackra/actions";
 import type { ContextStorage } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
-import { currentTelemetryContext } from "@stackra/contracts";
+import { currentMessageTrace } from "@stackra/contracts";
 import type { Clock, PublicId } from "@stackra/contracts";
 
 import type { JobBatch, QueuedJob, QueueDriver } from "#contracts/index";
@@ -35,11 +36,22 @@ import type { JobLink } from "#core/types/job-link.type";
 import type { JobPlan } from "#core/types/job-plan.type";
 import type { PushOptions } from "#core/types/push-options.type";
 
-/** `options` with the running work's correlation id as `causedBy` when the caller named no cause. */
+/**
+ * `options` with the running work's correlation id as `causedBy` when the caller named no cause, and the running
+ * span's `traceparent` and `tracestate` when the caller named none (`currentMessageTrace`), so the job's attempts
+ * continue the trace of the request, message or firing that queued it (ADR 0147 amendment of 2026-12-09 (b)).
+ */
 function caused(options: PushOptions): PushOptions {
-  if (options.causedBy !== undefined) return options;
-  const { correlationId } = currentTelemetryContext();
-  return correlationId === undefined ? options : { ...options, causedBy: correlationId };
+  const { traceparent, tracestate, correlationId } = currentMessageTrace();
+  const causedBy = options.causedBy ?? correlationId;
+  const trace = options.traceparent ?? traceparent;
+  const state = options.traceparent === undefined ? tracestate : options.tracestate;
+  return {
+    ...options,
+    ...(causedBy === undefined ? {} : { causedBy }),
+    ...(trace === undefined ? {} : { traceparent: trace }),
+    ...(state === undefined ? {} : { tracestate: state }),
+  };
 }
 
 /**

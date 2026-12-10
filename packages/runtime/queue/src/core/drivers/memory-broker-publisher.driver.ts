@@ -33,6 +33,10 @@ export class MemoryBrokerPublisherDriver extends Driver(BrokerPublisher) {
       id: message.id,
       // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip on purpose: it is what the wire does (Dates become strings, undefined and functions drop)
       body: JSON.parse(JSON.stringify(message.body ?? null)) as unknown,
+      // the trace context is ids only, kept as the wire keeps it
+      ...(message.traceparent === undefined ? {} : { traceparent: message.traceparent }),
+      ...(message.tracestate === undefined ? {} : { tracestate: message.tracestate }),
+      ...(message.correlationId === undefined ? {} : { correlationId: message.correlationId }),
     });
     const list = this.published.get(topic) ?? [];
     list.push(copy);

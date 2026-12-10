@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `PushOptions`, the third argument of `QueueService.push`: who queued the job, the scope it runs in, the
- *          Idempotency-Key of a queued call, the call that caused it, and a priority that overrides the action's.
+ *          Idempotency-Key of a queued call, the call that caused it and its trace context, and a priority that
+ *          overrides the action's. `QueueService` fills the cause and the trace from the running work when absent.
  * Boundary: a type only. `origin` is the verified caller and `scope` the authenticated scope, never request input. A
  *           queued call of an action without a `job` option needs `origin`: it runs as that caller.
  * Runtime: isomorphic
@@ -23,6 +24,15 @@ export interface PushOptions {
 
   /** The id of the call that queues the job, kept with it for tracing. */
   readonly causedBy?: string;
+
+  /**
+   * The W3C `traceparent` of the span that queues the job (`currentMessageTrace`), which the consumer continues as a
+   * consumer span linked to it; absent when it was queued outside every span.
+   */
+  readonly traceparent?: string;
+
+  /** The vendor `tracestate` beside `traceparent`, passed on as it came. */
+  readonly tracestate?: string;
 
   /** Higher runs first among due jobs of its queue, a whole number; the action's `job.priority` when absent. */
   readonly priority?: number;

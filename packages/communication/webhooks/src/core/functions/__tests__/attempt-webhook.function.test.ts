@@ -3,11 +3,13 @@
  * Purpose: unit tests of `attemptWebhook` and `webhookBody`: the body is `{ type, timestamp, data }`; a 2xx post is
  *          delivered and verifies with the secret; a non-2xx answer (a redirect included) or no answer is not, with the
  *          transport error as the cause; an `s3:` target gets one signed object keyed by the body's day, and a refused
- *          write is not delivered.
+ *          write is not delivered; a post sends the W3C `traceparent` and `tracestate` of the span it is sent from, and
+ *          none outside every span (STA-3951).
  * Boundary: test only; the sender is an in-test fake and the object sink the testing fake. Web Crypto runs for real.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0224 (decisions 2 and 3); ADR 0422 (decision 4).
  */
+import { withTelemetryContext } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import type { WebhookRequest, WebhookSender } from "#contracts/index";
@@ -68,6 +70,27 @@ describe(attemptWebhook, () => {
       "webhook-id": "evt_1",
     });
     await expect(verifyWebhook(sent[0]?.headers ?? {}, BODY, [SECRET], AT)).resolves.toBe(true);
+  });
+
+  it("sends the traceparent of the span it is sent from, and none outside every span (STA-3951)", async () => {
+    const { sender, sent } = senderOf(200);
+    const objects = new WebhookObjectSinkFake();
+    await withTelemetryContext(
+      {
+        traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+        spanId: "00f067aa0ba902b7",
+        traceFlags: "01",
+        tracestate: "vendor=a1",
+      },
+      () => attemptWebhook(requestTo("https://partner.example/leads"), { sender, objects }),
+    );
+    await attemptWebhook(requestTo("https://partner.example/leads"), { sender, objects });
+    expect(sent[0]?.headers).toMatchObject({
+      traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      tracestate: "vendor=a1",
+      "webhook-id": "evt_1",
+    });
+    expect(sent[1]?.headers).not.toHaveProperty("traceparent");
   });
 
   it("reports a redirect, a failure status or no answer as not delivered", async () => {

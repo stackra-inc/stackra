@@ -35,7 +35,7 @@ export class NoopTracerDriver extends Tracer {
     return work(SPAN);
   }
 
-  /** Runs `work`; the carrier is ignored. */
+  /** Runs `work`; the carrier and the span kind are ignored (a consumer still runs under its correlation id). */
   continueTrace<T>(_carrier: TraceCarrier, work: () => Promise<T>): Promise<T> {
     return work();
   }

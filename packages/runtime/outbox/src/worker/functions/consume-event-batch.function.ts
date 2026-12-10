@@ -17,13 +17,21 @@
  *           workerd cannot load (audited for ADR 0542: no `node:` module, the `Database` port only), and it is
  *           connected to the invocation's container first (idempotent: its isolation, ownership check, logger and
  *           relays), as the engine target's boot connects it. Structurally a `WorkerQueueHandler` of
- *           @stackra/app/worker.
+ *           @stackra/app/worker. Each message runs as a consumer of its producer's trace (`continueMessageTrace` with
+ *           the trace the message carries, `messageTraceOf`): under the producing request's correlation id, in a
+ *           `process <queue>` consumer span linked to the producer's span (ADR 0147 amendment of 2026-12-09 (b)).
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 4); ADR 0511 (outbox delivery; decision 11: the verified producer); ADR
  *                     0260 (the inbox); ADR 0078 (decisions 2 to 4: the inbox deduplicates on the event id).
  */
 import type { Container } from "@stackra/container";
-import { backoffDelay, Logger } from "@stackra/contracts";
+import {
+  backoffDelay,
+  continueMessageTrace,
+  Logger,
+  messageTraceOf,
+  Tracer,
+} from "@stackra/contracts";
 import { JOB_BACKOFF } from "@stackra/queue";
 
 import type { EventEnvelope } from "#contracts/types/event-envelope.type";
@@ -59,7 +67,15 @@ export async function consumeEventBatch(
   const inbox = container.get(InboxService);
   inbox.connect(container);
   const logger = container.has(Logger) ? container.get(Logger) : undefined;
-  for (const message of batch.messages) await receive(inbox, logger, batch.queue, message, owner);
+  const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
+  for (const message of batch.messages)
+    // each message continues the trace its producer stamped, as a consumer span under the producer's correlation id
+    await continueMessageTrace(
+      tracer,
+      messageTraceOf(message.body),
+      { destination: batch.queue, messageId: message.id, system: "cloudflare_queues" },
+      () => receive(inbox, logger, batch.queue, message, owner),
+    );
 }
 
 /** Receives and settles one message, its producer `owner` when the envelope's stamp agrees; never throws. */

@@ -34,7 +34,7 @@ export function buildJob(
   now: Date,
   placement: JobPlacement = {},
 ): QueuedJob {
-  const { origin, scope, idempotencyKey, causedBy } = options;
+  const { origin, scope, idempotencyKey, causedBy, traceparent, tracestate } = options;
   const priority = options.priority ?? plan.priority;
   const { batchId, chain } = placement;
   return {
@@ -51,6 +51,8 @@ export function buildJob(
         }
       : {}),
     ...(causedBy === undefined ? {} : { causedBy }),
+    ...(traceparent === undefined ? {} : { traceparent }),
+    ...(tracestate === undefined ? {} : { tracestate }),
     status: JobStatus.Waiting,
     attempts: 0,
     runAt: now,

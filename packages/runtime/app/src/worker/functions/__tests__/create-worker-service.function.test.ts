@@ -13,7 +13,7 @@
  *          handler, dropping an unknown expression with `noRetry` and rethrowing a handler's throw after reporting it;
  *          the correlation id from `cf-ray`; the one correlation id (STA-3949): echoed in `x-request-id` on every
  *          answer, handed to a route as its `callId` and laid in the telemetry context, and a batch run under the id
- *          its messages share (a minted one when they do not).
+ *          its messages share (a minted one when they do not); a firing run under a fresh `run_` id (STA-3951).
  * Boundary: test only; in-memory bindings and a hand-written wiring stand in for gen's Workers wiring.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 2 and 4); ADR 0140; ADR 0296; STA-2844.
@@ -658,5 +658,21 @@ describe("createWorkerService", () => {
     await service.queue(mixed, ENV, ctx);
     expect(ids[2]).toMatch(/^req_[0-9a-z]{26}$/);
     expect(ids[3]).toBe(ids[2]);
+  });
+
+  it("runs a firing under a fresh run id, which the work it does carries on", async () => {
+    const ids: (string | undefined)[] = [];
+    const service = createWorkerService(wiringOf(), {
+      routes: [],
+      crons: {
+        "* * * * *": (_controller, _container, invocation) => {
+          ids.push(invocation.correlationId, currentTelemetryContext().correlationId);
+          return Promise.resolve();
+        },
+      },
+    });
+    await service.scheduled(firing("* * * * *"), ENV, ctx);
+    expect(ids[0]).toMatch(/^run_[0-9a-z]{26}$/);
+    expect(ids[1]).toBe(ids[0]);
   });
 });

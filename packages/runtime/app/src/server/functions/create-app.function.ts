@@ -27,7 +27,10 @@
  *          `{ shed: false }` (the generated cron adapter) skips the bulkhead, since Encore never retries a failed
  *          CronJob invocation and a shed cron run would be lost. A call run with the request's `signal` (the generated
  *          HTTP adapter) leaves the queue when the signal aborts and rejects with its reason, so a client that went
- *          away never keeps a queue place. The app carries boot's
+ *          away never keeps a queue place. A call run with `consume` (a generated queue or event subscription) continues
+ *          the delivered message's trace as a consumer span under its producer's correlation id
+ *          (`continueMessageTrace`); one run with `firing` (a generated CronJob) runs under a fresh `run_` id in the
+ *          firing's root span (`runCronFiring`), ADR 0147 amendment of 2026-12-09 (b). The app carries boot's
  *          `reporter`, so the generated adapter reports a call's unexpected error where shutdown failures go.
  * Boundary: no HTTP server of its own: Encore (generated into `stackra-encore`) serves, and reaches the member only
  *           through `handlers`. A boot error rejects, after the generated boot's failure aborts its signal and closes
@@ -47,7 +50,15 @@
  */
 import { buildConfig, ENVIRONMENT_VARIABLE } from "@stackra/config";
 import type { AnyClass, ModuleClass } from "@stackra/container";
-import { Bulkhead, HealthIndicator, Metrics, Tracer } from "@stackra/contracts";
+import {
+  Bulkhead,
+  continueMessageTrace,
+  HealthIndicator,
+  messageTraceOf,
+  Metrics,
+  runCronFiring,
+  Tracer,
+} from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
 import { isRefusal } from "@stackra/errors";
 
@@ -147,10 +158,30 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
       if (draining !== undefined) return Promise.reject(AppDrainingError.create());
       const start = () => {
         const scoped = container.forRequest();
+        const run = () => Promise.resolve().then(() => call(scoped));
+        // a delivered message continues its producer's trace as a consumer span, under the producer's correlation id
+        const consume = runOptions?.consume;
+        if (consume !== undefined) {
+          const { message } = consume;
+          const messageId = (message as { readonly id?: unknown } | null)?.id;
+          return continueMessageTrace(
+            tracer,
+            messageTraceOf(message),
+            {
+              destination: consume.destination,
+              ...(typeof messageId === "string" ? { messageId } : {}),
+              system: "encore_pubsub",
+            },
+            run,
+          );
+        }
+        // a cron firing runs under a fresh run id, in its root span; the jobs it pushes carry both on
+        if (runOptions?.firing !== undefined)
+          return runCronFiring(tracer, runOptions.firing.name, run);
         if (tracer === undefined) return call(scoped);
         const carrier: TraceCarrier = {};
         carriers.set(scoped, carrier);
-        return tracer.continueTrace(carrier, () => Promise.resolve().then(() => call(scoped)));
+        return tracer.continueTrace(carrier, run);
       };
       // A cron run skips the bulkhead: Encore never retries a failed CronJob invocation, so a shed run is lost.
       const result =

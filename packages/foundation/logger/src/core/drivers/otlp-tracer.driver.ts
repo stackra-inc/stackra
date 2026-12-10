@@ -2,9 +2,11 @@
  * Stackra file contract:
  * Purpose: the OTLP driver of the `Tracer` port (driver name `otlp`): spans nest under the current span, continue an
  *          inbound W3C trace, carry the request's one correlation id as `requestId` (the carrier's, else the one in the
- *          `TelemetryContext`), lay their trace and span ids into the `TelemetryContext` while their work runs (so every
- *          log line and error report inside names them, and `current()` answers them), and are batched and POSTed as
- *          OTLP/JSON to `<endpoint>/v1/traces`.
+ *          `TelemetryContext`), lay their trace and span ids, flags and `tracestate` into the `TelemetryContext` while
+ *          their work runs (so every log line and error report inside names them, `current()` answers them, and a
+ *          producer stamps them on the message it sends, `currentMessageTrace`), and are batched and POSTed as
+ *          OTLP/JSON to `<endpoint>/v1/traces`. A continued trace's first span is a `server` span, or with
+ *          `{ kind: "consumer" }` a `consumer` span that also links the producer's span (a delivered message).
  * Boundary: no vendor SDK: web-standard `fetch` and WebCrypto only. The current span follows `await` through
  *           `AsyncLocalStorage`, taken with `process.getBuiltinModule` so no `node:` import reaches a bundle (Node, and
  *           Workers with node compatibility); where there is none (a browser), every span is a root and
@@ -13,13 +15,18 @@
  *           traced work (dropped and counted, as the log reporter does). `flush()` and shutdown send what is queued.
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 1: OpenTelemetry, OTLP for every signal); ADR 0147 (decisions 1 and 3;
- *                     amendment of 2026-12-09: one correlation id); ADR
+ *                     amendments of 2026-12-09: one correlation id, and (b) trace context across every async hop); ADR
  *                     0173 (secrets by name); W3C Trace Context.
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
 import { currentTelemetryContext, Tracer, withTelemetryContext } from "@stackra/contracts";
-import type { TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
+import type {
+  ContinueTraceOptions,
+  TraceAttributes,
+  TraceCarrier,
+  TraceSpan,
+} from "@stackra/contracts";
 
 import type { OtlpConfig } from "#config/otlp.config";
 import { formatTraceparent } from "#core/functions/format-traceparent.function";
@@ -30,9 +37,10 @@ import type { FinishedSpan } from "#core/types/finished-span.type";
 import type { OtlpExporter } from "#core/types/otlp-exporter.type";
 import type { SpanContext } from "#core/types/span-context.type";
 
-/** What the async context holds: the inbound call's carrier, then its current span. */
+/** What the async context holds: the inbound call's carrier and how it continues, then its current span. */
 interface Active {
   readonly carrier?: TraceCarrier;
+  readonly kind?: ContinueTraceOptions["kind"];
   readonly span?: SpanContext;
   readonly requestId?: string;
 }
@@ -123,6 +131,12 @@ export class OtlpTracerDriver extends Driver(Tracer) {
       spanId: randomHex(8),
       sampled: parent?.sampled ?? Math.random() < this.config.traceSampleRatio,
     };
+    // a consumer's first span links the producer's span it continues (OpenTelemetry messaging conventions)
+    const kind = remote === undefined ? "internal" : (active?.kind ?? "server");
+    const links =
+      kind === "consumer" && remote !== undefined
+        ? [{ traceId: remote.traceId, spanId: remote.spanId }]
+        : undefined;
     const recorded: Record<string, string | number | boolean> = {
       ...attributes,
       ...(requestId === undefined ? {} : { requestId }),
@@ -135,10 +149,17 @@ export class OtlpTracerDriver extends Driver(Tracer) {
       },
     };
     const startMs = Date.now();
-    // the span's ids (and the call's correlation id) ride in the telemetry context, so a log line inside names them
+    // the span's ids, flags and tracestate (and the call's correlation id) ride in the telemetry context, so a log line
+    // inside names them and a message produced inside carries them (`currentMessageTrace`)
     const run = (): Promise<T> =>
       withTelemetryContext(
-        { traceId: context.traceId, spanId: context.spanId, correlationId: requestId },
+        {
+          traceId: context.traceId,
+          spanId: context.spanId,
+          traceFlags: context.sampled ? "01" : "00",
+          tracestate: active?.carrier?.tracestate,
+          correlationId: requestId,
+        },
         () => work(handle),
       );
     try {
@@ -157,7 +178,8 @@ export class OtlpTracerDriver extends Driver(Tracer) {
           name,
           context,
           ...(parent === undefined ? {} : { parentSpanId: parent.spanId }),
-          kind: remote === undefined ? "internal" : "server",
+          kind,
+          ...(links === undefined ? {} : { links }),
           startMs,
           endMs: Date.now(),
           attributes: recorded,
@@ -167,13 +189,22 @@ export class OtlpTracerDriver extends Driver(Tracer) {
   }
 
   /**
-   * Runs `work` as one inbound call; its first span reads `carrier` when it starts. The carrier's request id, when set
-   * already, is the call's correlation id for every log line before that span too.
+   * Runs `work` as one inbound call; its first span reads `carrier` when it starts, and is a `server` span, or a
+   * `consumer` span linked to the producer's with `options.kind` `consumer`. The carrier's request id and tracestate,
+   * when set already, ride in the telemetry context for every log line before that span too.
    */
-  continueTrace<T>(carrier: TraceCarrier, work: () => Promise<T>): Promise<T> {
+  continueTrace<T>(
+    carrier: TraceCarrier,
+    work: () => Promise<T>,
+    options?: ContinueTraceOptions,
+  ): Promise<T> {
+    const kind = options?.kind ?? "server";
     const run = (): Promise<T> =>
-      this.context === undefined ? work() : this.context.run({ carrier }, work);
-    return withTelemetryContext({ correlationId: carrier.requestId }, run);
+      this.context === undefined ? work() : this.context.run({ carrier, kind }, work);
+    return withTelemetryContext(
+      { correlationId: carrier.requestId, tracestate: carrier.tracestate },
+      run,
+    );
   }
 
   /** The current span's `traceparent`, else the inbound call's own, else `undefined`. */

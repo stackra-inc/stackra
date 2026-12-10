@@ -134,6 +134,13 @@ host's wiring like any driver:
   `Tracer.current()` names it for a log line or an error report. A request's one correlation id travels in
   `x-request-id` and rides in the `TelemetryContext`, so the logger and the error reporters add it, the trace, the
   span, the tenant and the actor to every line and report (ADR 0147, amendment of 2026-12-09).
+- Trace context across async hops (ADR 0147, amendment of 2026-12-09 (b)): a `MessageTrace` (`traceparent`,
+  `tracestate`, `correlationId`) rides every queue message, job, outbox row and event. A producer stamps it with
+  `currentMessageTrace()`; a consumer reads it with `messageTraceOf(message)` (from any envelope shape, malformed fields
+  dropped) and runs with `continueMessageTrace(tracer, trace, { destination }, work)`: under the producer's correlation
+  id, in a `process <destination>` span that `Tracer.continueTrace(carrier, work, { kind: "consumer" })` makes a consumer
+  span linked to the producer's. `runCronFiring(tracer, name, work)` runs a cron firing under a fresh `run_` id in its
+  root span `cron <name>`.
 - `NoopMetricsDriver`: the default `Metrics` (counter, histogram, gauge; synchronous, never throws, attributes are ids
   and codes). A histogram may advise its unit and bucket bounds (`HistogramOptions`). `HTTP_SERVER_DURATION` names the
   stable HTTP server histogram (`http.server.request.duration`, seconds, the semantic-convention bounds) that the

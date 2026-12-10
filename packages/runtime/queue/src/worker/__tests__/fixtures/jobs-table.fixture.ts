@@ -38,6 +38,8 @@ interface JobRow {
   throttle: { perMinute: number; key: string } | null;
   batch_id: string | null;
   chain: { key: string; input: unknown }[] | null;
+  traceparent: string | null;
+  tracestate: string | null;
   locked_until: Date | null;
 }
 
@@ -113,6 +115,8 @@ export function jobsTable(): JobsTable {
         throttle: parsed(params[16]),
         batch_id: (params[17] as string | null) ?? null,
         chain: parsed(params[18]),
+        traceparent: (params[19] as string | null | undefined) ?? null,
+        tracestate: (params[20] as string | null | undefined) ?? null,
         locked_until: null,
       });
       return [{ id }];

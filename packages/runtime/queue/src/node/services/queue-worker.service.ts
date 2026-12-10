@@ -4,7 +4,9 @@
  *          pipeline as the job's actor inside the job's scope session (and with it as the call's scope, so the handler
  *          reads `ctx.scope`) with its timeout and its attempt (`ctx.attempt`: the number, and whether no retry
  *          follows), then removes the job, retries it after its backoff, dead-letters it
- *          (and calls the action's `onDeadLetter` method once), or drops it.
+ *          (and calls the action's `onDeadLetter` method once), or drops it. A reserved job's attempt runs as a consumer
+ *          of the trace that queued it (`continueMessageTrace`): under its `causedBy` as the correlation id, in a
+ *          `process queue.<name>` span linked to the producer's span.
  * Boundary: a platform service over the `QueueDriver` port and the `Clock`; `connect(container)` gives it the
  *           container whose pipeline runs the actions (the runtime and the testing module call it, as they call
  *           `EventBus.connect`). A job of an action with a `job` option runs as a `job` actor when the action lists
@@ -50,7 +52,7 @@ import { ActionPipeline } from "@stackra/actions";
 import type { Resolver } from "@stackra/actions";
 import { CallIsolation } from "@stackra/actions/contracts";
 import { Service } from "@stackra/container";
-import { Duration, Logger } from "@stackra/contracts";
+import { continueMessageTrace, Duration, Logger, messageTraceOf, Tracer } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { Database } from "@stackra/database";
 
@@ -204,7 +206,16 @@ export class QueueWorkerService extends Service {
       this.driver.load(claim.id),
     );
     if (job === undefined) throw JobClaimNotLoadedError.create({ id: claim.id });
-    return runClaimedJob(this.context(heartbeat), job, now, claim);
+    // a stored job's attempt continues the trace of the work that queued it, as a consumer span under its
+    // correlation id (ADR 0147 amendment of 2026-12-09 (b)); a broker-delivered job (`process`) is continued by the
+    // generated consumer that hands it here
+    const { resolver } = this.connected();
+    return continueMessageTrace(
+      resolver.has(Tracer) ? resolver.get(Tracer) : undefined,
+      messageTraceOf(job),
+      { destination: `queue.${job.queue}`, messageId: job.id, system: "postgres" },
+      () => runClaimedJob(this.context(heartbeat), job, now, claim),
+    );
   }
 
   /** The runner's dependencies over the connected container; with `heartbeat` the attempt beats it while it runs. */

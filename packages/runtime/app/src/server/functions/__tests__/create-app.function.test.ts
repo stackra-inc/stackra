@@ -9,7 +9,9 @@
  *          `/readyz` runs the given indicators and every bound `HealthIndicator`, answering a bare `ready` or `not_ready` and
  *          reporting the down one by name (`NotReadyError`, STA-3274); with
  *          a bound `Tracer`, each call runs in `continueTrace` with a carrier `guard` fills (once the guards pass) from
- *          the request's `traceparent` and edge request id; the drain stops waiting at its deadline
+ *          the request's `traceparent` and edge request id, a `consume` call continues the delivered message's trace as
+ *          a consumer under its producer's correlation id and a `firing` call runs under a fresh `run_` id in its root
+ *          span (STA-3951); the drain stops waiting at its deadline
  *          (`HttpConfig.drainTimeoutSeconds`, 20 s by default or a host's override), reports one `DrainTimeoutError`
  *          with the calls still running and lets `close` and SIGTERM shut down, and leaves no timer when the calls
  *          settle in time. Dev sign-in keys (`STACKRA_DEV_ISSUER_KEYS`) fail boot wherever the one environment reader
@@ -27,8 +29,20 @@
  */
 import { Driver, Module, Service } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
-import { HealthIndicator, HealthStatus, Metrics, Tracer } from "@stackra/contracts";
-import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
+import {
+  currentTelemetryContext,
+  HealthIndicator,
+  HealthStatus,
+  Metrics,
+  Tracer,
+} from "@stackra/contracts";
+import type {
+  ContinueTraceOptions,
+  HealthReport,
+  TraceAttributes,
+  TraceCarrier,
+  TraceSpan,
+} from "@stackra/contracts";
 import { ConfigInvalidError } from "@stackra/config";
 import { isRefusal, MemoryErrorReporterDriver } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
@@ -532,19 +546,29 @@ describe("createApp (server)", () => {
     class CarrierTracer extends Driver(Tracer) {
       static carriers: TraceCarrier[] = [];
 
+      static kinds: (string | undefined)[] = [];
+
+      static spans: { name: string; attributes: TraceAttributes }[] = [];
+
       span<T>(
-        _name: string,
-        _attributes: TraceAttributes,
+        name: string,
+        attributes: TraceAttributes,
         work: (span: TraceSpan) => Promise<T>,
       ): Promise<T> {
+        CarrierTracer.spans.push({ name, attributes });
         return work({ set: () => undefined, fail: () => undefined });
       }
 
-      async continueTrace<T>(carrier: TraceCarrier, work: () => Promise<T>): Promise<T> {
+      async continueTrace<T>(
+        carrier: TraceCarrier,
+        work: () => Promise<T>,
+        options?: ContinueTraceOptions,
+      ): Promise<T> {
         try {
           return await work();
         } finally {
           CarrierTracer.carriers.push({ ...carrier });
+          CarrierTracer.kinds.push(options?.kind);
         }
       }
 
@@ -560,6 +584,8 @@ describe("createApp (server)", () => {
 
     afterEach(() => {
       CarrierTracer.carriers = [];
+      CarrierTracer.kinds = [];
+      CarrierTracer.spans = [];
     });
 
     it("continues the request's trace with its traceparent and request id once the guards pass", async () => {
@@ -571,6 +597,43 @@ describe("createApp (server)", () => {
       await app.handlers.run((container) => app.handlers.guard(request, container));
       await app.handlers.run(() => "no guard");
       expect(CarrierTracer.carriers).toEqual([{ traceparent, requestId: "req-1" }, {}]);
+      await app.close();
+    });
+
+    it("continues a delivered message's trace as a consumer span under its producer's correlation id", async () => {
+      const app = await createApp(OrdersModule, { wiring: traced });
+      const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+      const message = { id: "job_1", body: { causedBy: "req_order" }, traceparent };
+      const seen = await app.handlers.run(() => currentTelemetryContext().correlationId, {
+        consume: { destination: "queue.default", message },
+      });
+      expect(seen).toBe("req_order");
+      expect(CarrierTracer.carriers).toEqual([{ traceparent, requestId: "req_order" }]);
+      expect(CarrierTracer.kinds).toEqual(["consumer"]);
+      expect(CarrierTracer.spans).toEqual([
+        {
+          name: "process queue.default",
+          attributes: {
+            "messaging.operation.type": "process",
+            "messaging.destination.name": "queue.default",
+            "messaging.message.id": "job_1",
+            "messaging.system": "encore_pubsub",
+          },
+        },
+      ]);
+      await app.close();
+    });
+
+    it("runs a cron firing under a fresh run id in its root span", async () => {
+      const app = await createApp(OrdersModule, { wiring: traced });
+      const seen = await app.handlers.run(() => currentTelemetryContext().correlationId, {
+        shed: false,
+        firing: { name: "billing-close" },
+      });
+      expect(seen).toMatch(/^run_[0-9a-z]{26}$/);
+      expect(CarrierTracer.spans).toEqual([
+        { name: "cron billing-close", attributes: { cron: "billing-close", runId: seen } },
+      ]);
       await app.close();
     });
   });

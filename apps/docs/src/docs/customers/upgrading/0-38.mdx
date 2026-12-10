@@ -53,6 +53,36 @@ git grep -nE "callId: *(crypto|globalThis\.crypto)\.randomUUID" -- ':!node_modul
 name. Stop minting a `callId` for a call made inside a request: leave it out and the pipeline takes the request's id. Set
 `serviceVersion` and `environment` in `config.logger.otlp` of each deployed environment if your collector groups by them.
 
+#### Trace context rides every message, job, event and cron firing
+
+**What changes.** One trace now runs from a request through every async hop it causes
+([ADR 0147, amendment of 2026-12-09 (b)](/adr/0147-logger-and-runtime-telemetry-defaults)). A queued job, a broker
+message, an outbox row and its event envelope carry the producing span's W3C `traceparent`, its `tracestate` and the
+request's correlation id. Every consumer (the generated Encore queue and event subscriptions, the Workers queue
+consumers and the stored-job worker) runs under the producer's correlation id, in a `consumer` span named
+`process <queue or topic>` that links the producer's span. A cron firing runs under a new `run_` id in a root span
+`cron <name>`, and the jobs it pushes carry both. The webhook receiver stamps the inbound call's ids on its event, and
+an outbound webhook delivery sends `traceparent`.
+
+- `@stackra/queue` adds migration `queue.0004_add_job_trace_context`: two nullable columns on `queue.jobs`. A service
+  that keeps jobs in Postgres must run it before it deploys 0.38.0, because the driver reads both columns.
+- `Tracer.continueTrace` takes an optional third argument, `{ kind: "server" | "consumer" }`. A `Tracer` you wrote still
+  compiles; pass the kind on to get consumer spans.
+- A Workers cron firing's correlation id now starts with `run_`, not `req_`.
+
+**Find it.**
+
+```bash
+git grep -nE "extends (Driver\()?Tracer" -- ':!node_modules'   # your own Tracer drivers
+git grep -n "queue.jobs" -- ':!node_modules'                    # code that reads the job table itself
+```
+
+**Edit.** Run `stackra gen` in every service so the subscriptions pass `consume`, the CronJobs pass `firing`, and the
+compiled SQL of `queue.0004` is written; deploy to staging so the migration runs. In a `Tracer` driver of your own, read
+`options.kind` in `continueTrace` and open the first span as a consumer span with a link to the carrier's parent when it
+is `consumer`. In staging, queue a job from a request and find one trace in your collector that holds the request's
+server span and the job's `process queue.<name>` consumer span, under the same `requestId`.
+
 ### Errors
 
 {/* Error contract and error reporting changes of the 0.38 line go below this line. */}

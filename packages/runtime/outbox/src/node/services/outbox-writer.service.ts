@@ -11,7 +11,8 @@
  *           ORM's flush and transaction events, typed structurally so this package never imports MikroORM. Only
  *           integration events are taken: any other recorded event is recorded back on its model, in order, for the
  *           in-process dispatch that owns it. A model's events are taken when it flushes with a change. The call's
- *           actor and id (through @stackra/actions' `ContextStorage`) become each message's actor and correlation id.
+ *           actor and id (through @stackra/actions' `ContextStorage`) become each message's actor and correlation id,
+ *           and the flushing work's span becomes its `traceparent` and `tracestate` (`currentMessageTrace`).
  *           It needs the ORM's transactions (the default); a flush with transactions disabled writes nothing. A change
  *           carries `before`/`after` values only when the model's `CapturesChanges` asks for them, never for a field
  *           `changeCaptureOf` drops (encrypted, `@Classified`, excluded), and only JSON values (a relation is left out).
@@ -31,7 +32,7 @@ import type { ExtensionContext } from "@stackra/actions";
 import type { ContextStorage } from "@stackra/actions/contracts";
 import { kindOf, Service } from "@stackra/container";
 import type { AnyClass } from "@stackra/container";
-import { type Clock, mintPublicId } from "@stackra/contracts";
+import { type Clock, currentMessageTrace, mintPublicId } from "@stackra/contracts";
 import type { Database, NativeWrite, NativeWriteWatcher } from "@stackra/database";
 import { recordEvent, takeRecordedEvents } from "@stackra/events";
 import { changeCaptureOf } from "@stackra/model";
@@ -243,12 +244,21 @@ export class OutboxWriterService extends Service implements NativeWriteWatcher {
     };
   }
 
-  /** The running call's actor and id, when a flush runs inside an action. */
+  /**
+   * The running call's actor and id, when a flush runs inside an action, and the trace context of the work that
+   * flushes (the current span's `traceparent` and `tracestate`, `currentMessageTrace`), which the relay carries onto
+   * the envelope so every consumer continues the request's trace (ADR 0147 amendment of 2026-12-09 (b)). The call's
+   * id wins over the context's correlation id; they are the same id inside a request (STA-3949).
+   */
   private callMeta(): OutboxMessage["meta"] {
     const call = this.storage.current() as Partial<ExtensionContext> | undefined;
+    const { traceparent, tracestate, correlationId } = currentMessageTrace();
+    const correlation = call?.callId ?? correlationId;
     return Object.freeze({
       ...(call?.actor === undefined ? {} : { actor: call.actor }),
-      ...(call?.callId === undefined ? {} : { correlationId: call.callId }),
+      ...(correlation === undefined ? {} : { correlationId: correlation }),
+      ...(traceparent === undefined ? {} : { traceparent }),
+      ...(tracestate === undefined ? {} : { tracestate }),
     });
   }
 }

@@ -5,7 +5,8 @@
  *          through their system functions answering ids and owners (none for a platform job), a unique conflict read
  *          as `false`, a load reading the row back into a job (scope, origin, keys and failure), redrive guarded by the
  *          unique key read through `queue.unique_key_holders`, the fairness columns written and read back, a throttle
- *          release that gives the attempt back, and batches counted in place. The fair pick's SQL is the migration's
+ *          release that gives the attempt back, batches counted in place, and the trace context (`traceparent`,
+ *          `tracestate`) written and read back (STA-3951). The fair pick's SQL is the migration's
  *          (`queue.reserve_job`), tested there and in the integration tier.
  * Boundary: test only; a stand-in entity manager records each statement and answers fixed rows, so no database runs.
  *           The SQL itself runs in the integration tier.
@@ -50,6 +51,8 @@ const ROW = {
   throttle: null,
   batch_id: null,
   chain: null,
+  traceparent: null,
+  tracestate: null,
 };
 
 /** A database whose entity manager records each statement and answers `rows`. */
@@ -121,7 +124,24 @@ describe(PostgresQueueDriver, () => {
       null,
       null,
       null,
+      null,
+      null,
     ]);
+    expectBound(statements);
+  });
+
+  it("writes and reads back the trace context a job's attempts continue", async () => {
+    const traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+    const { database, statements } = databaseWith([{ ...ROW, traceparent, tracestate: "v=1" }]);
+    const driver = new PostgresQueueDriver(database);
+    await driver.push({ ...job, traceparent, tracestate: "v=1" });
+    expect(statements[0]?.sql).toContain("chain, traceparent, tracestate)");
+    expect(statements[0]?.params.slice(-2)).toEqual([traceparent, "v=1"]);
+    expect(await driver.load("job_a")).toMatchObject({
+      causedBy: "call-1",
+      traceparent,
+      tracestate: "v=1",
+    });
     expectBound(statements);
   });
 
@@ -145,7 +165,7 @@ describe(PostgresQueueDriver, () => {
       batchId: "jbt_1",
       chain: [{ key: "card.receipt", input: { cardId: "crd_1" } }],
     });
-    expect(statements[0]?.params.slice(-5)).toEqual([
+    expect(statements[0]?.params.slice(-7, -2)).toEqual([
       5,
       2,
       '{"perMinute":60,"key":"stripe"}',

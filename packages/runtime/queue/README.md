@@ -123,6 +123,17 @@ does not show is refused when the job runs. With no `CallIsolation` bound a job 
 as the call's, so the handler reads `ctx.scope`. `ctx.dispatch` queues the job in the calling
 action's scope. The scheduler pushes a cron job once per scope with that scope.
 
+### Trace context
+
+A job carries the trace of the work that queued it (ADR 0147, amendment of 2026-12-09 (b)). `push` stamps the running
+span's `traceparent` and `tracestate` and the request's correlation id as `causedBy` (`currentMessageTrace` of
+@stackra/contracts) unless the caller passes its own. Every driver that hands a job to a broker puts the same three
+fields on the `BrokerMessage` (`traceparent`, `tracestate`, `correlationId`), and every consumer continues them: the
+generated Encore subscription (`handlers.run`'s `consume`), `consumeJobBatch` on Workers and the stored-job `work` loop
+run each attempt in a `process queue.<name>` consumer span linked to the producer's span, under `causedBy`. A chain's
+next link keeps the job's trace. Postgres keeps them in `queue.jobs.traceparent` and `.tracestate`
+(`queue.0004_add_job_trace_context`).
+
 ## Running jobs
 
 ```ts
@@ -139,8 +150,9 @@ none is due. Redrive a dead letter with `queue.redrive(id)`; it runs again with 
 
 ## Drivers
 
-- **Postgres** (`./node`, default): rows of `queue.jobs`, created by this package's migrations `queue.0001_create_jobs`
-  and `queue.0002_add_job_fairness` (which also creates `queue.job_batches`). A reservation is one
+- **Postgres** (`./node`, default): rows of `queue.jobs`, created by this package's migrations `queue.0001_create_jobs`,
+  `queue.0002_add_job_fairness` (which also creates `queue.job_batches`), `queue.0003_contract_queue_tenancy` and
+  `queue.0004_add_job_trace_context` (the trace columns). A reservation is one
   `UPDATE … WHERE id = (SELECT … FOR UPDATE OF job SKIP LOCKED LIMIT 1)` ordered by priority, the scope's running count
   (a lateral count) and `run_at`; a unique job's conflict is the partial unique index on `unique_key`. A push inside an
   action's transaction commits with it. Two workers reserving at the same instant may each let one job past a scope's

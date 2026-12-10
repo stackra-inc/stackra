@@ -107,8 +107,8 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
       .em()
       .execute(
         `insert into ${TABLE} (id, queue, job_key, input, origin, scope_id, scope_path, idempotency_key, unique_key, caused_by, status, attempts, run_at, lease, ` +
-          "priority, scope_concurrency, throttle, batch_id, chain) " +
-          "values (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb) " +
+          "priority, scope_concurrency, throttle, batch_id, chain, traceparent, tracestate) " +
+          "values (?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?) " +
           "on conflict (unique_key) where status in ('waiting', 'running') do nothing returning id",
         [
           job.id,
@@ -130,6 +130,8 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           job.throttle === undefined ? null : JSON.stringify(job.throttle),
           job.batchId ?? null,
           job.chain === undefined ? null : JSON.stringify(job.chain),
+          job.traceparent ?? null,
+          job.tracestate ?? null,
         ],
       );
     return IDS.parse(rows).length > 0;

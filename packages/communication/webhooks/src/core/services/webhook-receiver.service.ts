@@ -16,7 +16,10 @@
  *           is the payload's `eventId` path and the event occurred when it was received). An `eventId` of several
  *           parts (payload paths and headers) is joined with `:`; an event whose id header and id parts are missing
  *           (or whose Integration names neither) is refused before its class is built or anything is written. The verified body is parsed as JSON, or as an
- *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`.
+ *           `application/x-www-form-urlencoded` body when the recipe's `bodyFormat` is `form`. The written event carries
+ *           the inbound call's trace context (`currentMessageTrace`: its correlation id and, inside a span, its
+ *           `traceparent` and `tracestate`), so its listeners run under the webhook request's id and trace (ADR 0147
+ *           amendment of 2026-12-09 (b)).
  * Runtime: isomorphic
  * Governing contract: ADR 0308 (rules 15, 16 and 20); ADR 0224 (decision 4, as amended); ADR 0078 (decision 4: inbox
  *                     dedup); ADR 0173 (secrets read blind); STA-1357 (the regional gateway schemes); STA-2647 (a
@@ -25,6 +28,7 @@
 import { Secret } from "@stackra/config";
 import type { SecretStore } from "@stackra/config/contracts";
 import { Service } from "@stackra/container";
+import { currentMessageTrace } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import type { Event } from "@stackra/events";
@@ -156,6 +160,9 @@ export class WebhookReceiver extends Service {
     }
     // reason: the event's generated schema checks the payload at runtime; `create` types its fields from the class
     const event = (eventClass as unknown as { create: (values: unknown) => Event }).create(payload);
+    // the inbound call's trace context rides on the event (ADR 0147 amendment of 2026-12-09 (b)): its consumers run
+    // under the webhook request's correlation id and continue its trace, though the write runs outside the pipeline
+    const { traceparent, tracestate, correlationId } = currentMessageTrace();
     await this.outbox.write([
       {
         event,
@@ -163,6 +170,9 @@ export class WebhookReceiver extends Service {
           id,
           occurredAt,
           ...(connectionId === undefined ? {} : { connection: connectionId }),
+          ...(correlationId === undefined ? {} : { correlationId }),
+          ...(traceparent === undefined ? {} : { traceparent }),
+          ...(tracestate === undefined ? {} : { tracestate }),
         },
       },
     ]);

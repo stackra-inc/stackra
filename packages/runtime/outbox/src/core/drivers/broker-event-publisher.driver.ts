@@ -34,8 +34,19 @@ export class BrokerEventPublisherDriver extends Driver(EventPublisher) {
     this.broker = broker;
   }
 
-  /** Implements `EventPublisher.publish`, documented there. */
+  /**
+   * Implements `EventPublisher.publish`, documented there. The envelope's trace context (`meta.traceparent`,
+   * `meta.tracestate`, `meta.correlationId`) rides on the broker message too, so a consumer reads it before it parses
+   * the body (ADR 0147 amendment of 2026-12-09 (b)).
+   */
   publish(envelope: EventEnvelope): Promise<void> {
-    return this.broker.publish(envelope.type, { id: envelope.id, body: envelope });
+    const { traceparent, tracestate, correlationId } = envelope.meta;
+    return this.broker.publish(envelope.type, {
+      id: envelope.id,
+      body: envelope,
+      ...(traceparent === undefined ? {} : { traceparent }),
+      ...(tracestate === undefined ? {} : { tracestate }),
+      ...(correlationId === undefined ? {} : { correlationId }),
+    });
   }
 }

@@ -51,6 +51,7 @@ import { JOB_TABLE } from "#core/constants/job-table.constant";
 import { JobClaimNotLoadedError } from "#core/errors/job-claim-not-loaded.error";
 import { JobNotDueError } from "#core/errors/job-not-due.error";
 import { JobSettledError } from "#core/errors/job-settled.error";
+import { jobMessageTrace } from "#core/functions/job-message-trace.function";
 import { jobOfRow } from "#core/functions/job-of-row.function";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
 import { CLOUDFLARE_QUEUES_LIMITS } from "#worker/constants/cloudflare-queues-limits.constant";
@@ -339,6 +340,8 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
       id: messageId,
       body: jobWakeUp(job),
       ...(wait > 0 ? { delaySeconds: Math.ceil(wait / 1000) } : {}),
+      // the wake-up never carries the job's fields, so its trace context rides at the top for the consumer
+      ...jobMessageTrace(job),
     });
   }
 }

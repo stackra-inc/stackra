@@ -2,11 +2,15 @@
  * Stackra file contract:
  * Purpose: unit tests of `BrokerEventPublisherDriver`: it is the `EventPublisher` port and publishes each envelope to
  *          the topic of its wire name with the event id as message id, passing a broker rejection to the relay; an
- *          event published again (at-least-once delivery) keeps its id, the idempotency key the inbox claims.
+ *          event published again (at-least-once delivery) keeps its id, the idempotency key the inbox claims; the
+ *          envelope's trace context (`meta.traceparent`, `meta.tracestate`, `meta.correlationId`) rides at the top of
+ *          the broker message too and round-trips to the consumer's `messageTraceOf` (STA-3951).
  * Boundary: test only; @stackra/queue's memory broker stands in for the broker.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0142 (decision 1); ADR 0148 (decision 3).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0142 (decision 1); ADR 0148 (decision 3); ADR 0147 (amendment of
+ *                     2026-12-09 (b)).
  */
+import { messageTraceOf } from "@stackra/contracts";
 import { MemoryBrokerPublisherDriver } from "@stackra/queue";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -43,6 +47,22 @@ describe(BrokerEventPublisherDriver, () => {
       ENVELOPE.id,
       ENVELOPE.id,
     ]);
+  });
+
+  it("carries the envelope's trace context on the message, read back whole by the consumer", async () => {
+    const broker = new MemoryBrokerPublisherDriver();
+    const trace = {
+      traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      tracestate: "vendor=a1",
+      correlationId: "req_checkout",
+    };
+    const traced: EventEnvelope = { ...ENVELOPE, meta: { ...trace } };
+    await new BrokerEventPublisherDriver(broker).publish(traced);
+    const [message] = broker.published.get("orders.order.paid.v1") ?? [];
+    expect(message).toEqual({ id: ENVELOPE.id, body: traced, ...trace });
+    expect(messageTraceOf(message)).toEqual(trace);
+    // the body alone (a transport that keeps only the id and body) still names it, through the envelope's meta
+    expect(messageTraceOf({ id: message?.id, body: message?.body })).toEqual(trace);
   });
 
   it("passes a broker rejection on", async () => {

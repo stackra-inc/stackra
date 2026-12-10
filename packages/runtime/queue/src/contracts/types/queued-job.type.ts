@@ -3,13 +3,15 @@
  * Purpose: `QueuedJob`, one stored job as a `QueueDriver` keeps it: which action runs with which input, on which queue,
  *          for whom and in which scope, when it is due, how many attempts it has had and how its last one failed, and
  *          how it is scheduled fairly: its priority, the cap on running jobs of its scope, its throttle, its batch and
- *          the rest of its chain.
+ *          the rest of its chain, and the trace context of the work that queued it (`traceparent`, `tracestate`, and
+ *          `causedBy` as the correlation id), which every attempt continues as a consumer span.
  * Boundary: a type only; `QueueService` builds it and a driver stores it as it is. The input is JSON-serialisable (the
  *           action's input fields), never a class instance. The origin is the verified caller whose call queued the job
  *           and the scope is the authenticated scope the job runs in, never request input.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1 and 2: priority, batches, chains, fair queues); ADR 0305 (rule 28: the job's name is the action's key); ADR 0098 (the
- *                     typed actor); ADR 0327 and ADR 0323 (a scope is a `ScopeRef`).
+ *                     typed actor); ADR 0327 and ADR 0323 (a scope is a `ScopeRef`); ADR 0147 (amendment of
+ *                     2026-12-09 (b): trace context across every async hop).
  */
 import type { Actor, Duration, PublicId, ScopeRef } from "@stackra/contracts";
 
@@ -44,8 +46,17 @@ export interface QueuedJob {
   /** Held while the job waits or runs, so a unique job is queued once per scope. */
   readonly uniqueKey?: string;
 
-  /** The id of the call that queued it. */
+  /** The id of the call that queued it: the producing request's correlation id, which every attempt runs under. */
   readonly causedBy?: string;
+
+  /**
+   * The W3C `traceparent` of the span that produced it (`currentMessageTrace`), which the consumer continues as a
+   * consumer span linked to it; absent when it was produced outside every span.
+   */
+  readonly traceparent?: string;
+
+  /** The vendor `tracestate` beside `traceparent`, passed on as it came. */
+  readonly tracestate?: string;
 
   /** Where the job is. */
   readonly status: JobStatus;

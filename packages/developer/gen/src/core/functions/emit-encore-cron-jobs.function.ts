@@ -15,6 +15,8 @@
  *           a failed CronJob invocation and `fire` moves no watermark, so a run the load-shedding bulkhead turned away
  *           would be lost (STA-1467). Encore runs one invocation of a CronJob at a time, so `fire` takes no lock.
  *           This is the one place outside the Encore target that names `encore.dev`.
+ *           Each run also passes `firing: { name: <CronJob id> }`, so it runs under a fresh `run_` id in the firing's
+ *           root span, and the jobs it pushes carry both on (ADR 0147 amendment of 2026-12-09 (b)).
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 4 and 6); ADR 0266 (decision 4.6: the Encore CronJob in SaaS); ADR 0091 and
  *                     0124 (Encore is generated); ADR 0295 (decision 8: the adapters reach the member through
@@ -65,8 +67,9 @@ export function emitEncoreCronJobs(
     "    async (container) => {",
     `      await ${call};`,
     "    },",
-    "    // Never shed: Encore does not retry a failed CronJob invocation, so a run turned away would be lost.",
-    "    { shed: false },",
+    "    // Never shed: Encore does not retry a failed CronJob invocation, so a run turned away would be lost. The",
+    "    // firing runs under a fresh run id in its root span, which the jobs it pushes carry on.",
+    `    { shed: false, firing: { name: ${JSON.stringify(id)} } },`,
     "  );",
     "});",
     "",

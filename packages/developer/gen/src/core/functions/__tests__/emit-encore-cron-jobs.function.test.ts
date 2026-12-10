@@ -68,7 +68,9 @@ describe("emitEncoreCronJobs", () => {
     const runs = content.split("await app.handlers.run(").slice(1);
     expect(runs).toHaveLength(2);
     for (const run of runs)
-      expect(run.slice(0, run.indexOf("\n  );"))).toContain("{ shed: false },");
+      expect(run.slice(0, run.indexOf("\n  );"))).toMatch(
+        /\{ shed: false, firing: \{ name: "[\w-]+" \} \},/,
+      );
     expect(content).toContain(
       [
         "  await app.handlers.run(",

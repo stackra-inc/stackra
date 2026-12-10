@@ -6,16 +6,23 @@
  *          `traceparent` (round-trip through `traceparent()`) and stamps the request id; sampling follows the ratio
  *          for a new trace and the caller's flag for a continued one; a failing collector never reaches the work; the
  *          span's ids and the call's correlation id ride in the telemetry context while its work runs (`current()`),
- *          and a span outside every carrier takes the context's correlation id as its `requestId`.
+ *          and a span outside every carrier takes the context's correlation id as its `requestId`; a `consumer`
+ *          continuation opens a consumer span (kind 5) that links the producer's span, and a message produced inside
+ *          it carries the consumer's span, flags and tracestate (`currentMessageTrace`).
  * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The ids are the W3C example.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1); ADR 0147 (decision 3; amendment of 2026-12-09: one
- *                     correlation id); W3C Trace Context.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1); ADR 0147 (decision 3; amendments of 2026-12-09: one
+ *                     correlation id, and (b) trace context across every async hop); W3C Trace Context.
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import { currentTelemetryContext, Tracer, withTelemetryContext } from "@stackra/contracts";
-import type { TelemetryContext, TraceIds } from "@stackra/contracts";
+import {
+  currentMessageTrace,
+  currentTelemetryContext,
+  Tracer,
+  withTelemetryContext,
+} from "@stackra/contracts";
+import type { MessageTrace, TelemetryContext, TraceIds } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -41,6 +48,7 @@ interface SentSpan {
   endTimeUnixNano: string;
   attributes: { key: string; value: Record<string, unknown> }[];
   events: { name: string; attributes: { key: string; value: Record<string, unknown> }[] }[];
+  links?: { traceId: string; spanId: string }[];
   status: { code: number; message?: string };
 }
 
@@ -250,7 +258,12 @@ describe(OtlpTracerDriver, () => {
     );
     await driver.flush();
     const [root] = spans(fetch);
-    expect(inside).toEqual({ correlationId: "req-9", traceId: TRACE, spanId: root?.spanId });
+    expect(inside).toEqual({
+      correlationId: "req-9",
+      traceId: TRACE,
+      spanId: root?.spanId,
+      traceFlags: "01",
+    });
     expect(ids).toEqual({ traceId: TRACE, spanId: root?.spanId });
     expect(driver.current()).toBeUndefined();
   });
@@ -262,5 +275,42 @@ describe(OtlpTracerDriver, () => {
     );
     await driver.flush();
     expect(attributesOf(spans(fetch)[0])).toEqual({ requestId: "req-queue" });
+  });
+
+  it("continues a delivered message as a consumer span linked to its producer", async () => {
+    const driver = tracer();
+    let produced: MessageTrace | undefined;
+    await driver.continueTrace(
+      { traceparent: `00-${TRACE}-${PARENT}-01`, tracestate: "vendor=a1", requestId: "req-order" },
+      () =>
+        driver.span("process queue.default", {}, () =>
+          driver.span("action", {}, async () => {
+            produced = currentMessageTrace();
+          }),
+        ),
+      { kind: "consumer" },
+    );
+    await driver.flush();
+    const [inner, consumer] = spans(fetch);
+    expect(consumer).toMatchObject({ traceId: TRACE, parentSpanId: PARENT, kind: 5 });
+    expect(consumer?.links).toEqual([{ traceId: TRACE, spanId: PARENT }]);
+    expect(inner).toMatchObject({ parentSpanId: consumer?.spanId, kind: 1 });
+    expect(inner?.links).toBeUndefined();
+    expect(produced).toEqual({
+      traceparent: `00-${TRACE}-${inner?.spanId}-01`,
+      tracestate: "vendor=a1",
+      correlationId: "req-order",
+    });
+  });
+
+  it("keeps a request continuation a server span with no link", async () => {
+    const driver = tracer();
+    await driver.continueTrace({ traceparent: `00-${TRACE}-${PARENT}-01` }, () =>
+      driver.span("call", {}, async () => undefined),
+    );
+    await driver.flush();
+    const [server] = spans(fetch);
+    expect(server).toMatchObject({ kind: 2 });
+    expect(server?.links).toBeUndefined();
   });
 });

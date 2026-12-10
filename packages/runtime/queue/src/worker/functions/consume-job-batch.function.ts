@@ -14,7 +14,9 @@
  *           dead letter queue (Runway settings) bound it. A scoped job with no `CallIsolation` bound is refused
  *           (`JobIsolationMissingError`) before its row is touched: without its tenant it would read no row. The
  *           follow-up transaction of a chain is the bound `Database`'s `requiresNew` one. Structurally a
- *           `WorkerQueueHandler` of @stackra/app/worker.
+ *           `WorkerQueueHandler` of @stackra/app/worker. Each message runs as a consumer of its producer's trace
+ *           (`continueMessageTrace` with `messageTraceOf(body)`): under the producing request's correlation id, in a
+ *           `process <queue>` consumer span linked to the producer's span (ADR 0147 amendment of 2026-12-09 (b)).
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 4); ADR 0148 (decisions 1 and 2); ADR 0495 (decision 2); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C).
@@ -22,7 +24,7 @@
 import { ActionPipeline } from "@stackra/actions";
 import { CallIsolation } from "@stackra/actions/contracts";
 import type { Container } from "@stackra/container";
-import { Clock, Logger } from "@stackra/contracts";
+import { Clock, continueMessageTrace, Logger, messageTraceOf, Tracer } from "@stackra/contracts";
 import { Database } from "@stackra/database";
 
 import { QueueDriver } from "#contracts/ports/queue-driver.port";
@@ -65,7 +67,15 @@ export async function consumeJobBatch(
         : work(),
   };
   const logger = container.has(Logger) ? container.get(Logger) : undefined;
-  for (const message of batch.messages) await consume(context, logger, batch.queue, message);
+  const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
+  for (const message of batch.messages)
+    // each message continues the trace its producer stamped (at the top of the wake-up), as a consumer span
+    await continueMessageTrace(
+      tracer,
+      messageTraceOf(message.body),
+      { destination: batch.queue, messageId: message.id, system: "cloudflare_queues" },
+      () => consume(context, logger, batch.queue, message),
+    );
 }
 
 /** Runs and settles one message; never throws. */

@@ -11,6 +11,7 @@
  *          routes, keys and creates its event from the percent-decoded form fields, and a form body that fails
  *          verification is refused; an unknown event type is dropped; an unknown Integration, a connection URL of a platform-only
  *          Integration and a bad signature are refused before anything is written.
+ *          The written event carries the inbound call's correlation id and traceparent (STA-3951).
  * Boundary: test only; the connection store, the outbox and the clock are in-test fakes, the secret store a map of test
  *           values, and Web Crypto runs for real.
  * Runtime: node (vitest)
@@ -19,7 +20,7 @@
 import { Secret } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
 import type { Clock } from "@stackra/contracts";
-import { Duration } from "@stackra/contracts";
+import { Duration, withTelemetryContext } from "@stackra/contracts";
 import { NotFoundError } from "@stackra/errors";
 import { WebhookEvent } from "@stackra/events";
 import type { EventOutbox } from "@stackra/events/contracts";
@@ -385,6 +386,34 @@ describe(WebhookReceiver, () => {
     expect(event).toMatchObject({ mailId: "mail_1" });
     expect(outbox.write).toHaveBeenCalledWith([{ event, meta: { id: "msg_1", occurredAt: SENT } }]);
     expect(connections.byId).not.toHaveBeenCalled();
+  });
+
+  it("writes the inbound call's correlation id and trace onto the event (STA-3951)", async () => {
+    const { receiver, outbox } = setup();
+    const request = {
+      integration: InboxIntegration,
+      ...(await delivery("mail.arrived", PLATFORM_SECRET)),
+    };
+    const event = await withTelemetryContext(
+      {
+        correlationId: "req_hook",
+        traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+        spanId: "00f067aa0ba902b7",
+        traceFlags: "01",
+      },
+      () => receiver.receive(request),
+    );
+    expect(outbox.write).toHaveBeenCalledWith([
+      {
+        event,
+        meta: {
+          id: "msg_1",
+          occurredAt: SENT,
+          correlationId: "req_hook",
+          traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        },
+      },
+    ]);
   });
 
   it("verifies a connection's delivery against its own secret and marks the connection", async () => {
