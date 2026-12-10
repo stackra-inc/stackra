@@ -3,7 +3,8 @@
  * Purpose: unit tests of `HasEncryptedFields`: it records the encrypted field names (and the subject property when
  *          given, and the lookup fields), adds no field, and refuses an empty or repeated list, an empty subject, an
  *          encrypted subject, empty options, and a lookup that is empty, repeated, not encrypted or subject-sealed; it records
- *          the scope property and refuses an empty or encrypted one.
+ *          the scope property and refuses an empty or encrypted one; it records a row binding (`true` or
+ *          `"migrating"`, not `false`) and refuses any other value.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0096; registry gap R-36.
@@ -100,6 +101,25 @@ describe(HasEncryptedFields, () => {
     expect(() => HasEncryptedFields({ scope: "" }, "content")).toThrow(TypeError);
     expect(() => HasEncryptedFields({ scope: "scopeId" }, "scopeId", "content")).toThrow(
       /scope the other fields are bound to/,
+    );
+  });
+
+  it("records a row binding, not a false one, and refuses another value", () => {
+    class Card extends Model.with(HasEncryptedFields({ bindRow: true }, "pan")) {
+      pan!: string;
+    }
+    expect(traitsOf(Card)).toEqual([
+      { name: "has_encrypted_fields", options: { fields: ["pan"], bindRow: true } },
+    ]);
+    expect(() => HasEncryptedFields({ bindRow: "migrating" }, "pan")).not.toThrow();
+    class Plain extends Model.with(HasEncryptedFields({ bindRow: false }, "pan")) {
+      pan!: string;
+    }
+    expect(traitsOf(Plain)).toEqual([
+      { name: "has_encrypted_fields", options: { fields: ["pan"] } },
+    ]);
+    expect(() => HasEncryptedFields({ bindRow: "yes" as never }, "pan")).toThrow(
+      /true, false or "migrating"/,
     );
   });
 });

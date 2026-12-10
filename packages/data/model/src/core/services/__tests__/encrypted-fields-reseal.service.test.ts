@@ -7,11 +7,14 @@
  *          without encrypted fields, a composite key, an unsealed value, a bad limit, and a subject-sealed model
  *          without a resolver. A lookup field's blind index is rewritten with its value, and a missing or rotated
  *          index makes a row stale even when its value is on the current key. A scope-bound row is re-sealed in its
- *          `@<scope id>` context, and one without a scope id is refused.
+ *          `@<scope id>` context, and one without a scope id is refused. A row-bound row is re-sealed in its `#<row id>`
+ *          context; a migrating model (or `rebind`) moves a value sealed before the binding, and only such a value;
+ *          `rebind` is refused for a model that does not bind its rows.
  * Boundary: test only; a stand-in entity manager whose driver pages an in-memory table by primary key, and an
  *           in-test cipher that writes the `v1.<keyId>.<iv>.<body>` form reversibly, not a cipher.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0465 (decision 5); gap gov7 (stackra-312); gap gov8 (stackra-330); ADR 0476.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0465 (decision 5); gap gov7 (stackra-312); gap gov8 (stackra-330); ADR 0476;
+ *                     STA-3977 (F5).
  */
 import type { EntityManager } from "@mikro-orm/core";
 import { FieldCipher, KeyProvider } from "@stackra/contracts";
@@ -97,6 +100,12 @@ class Message extends Model.with(HasEncryptedFields({ scope: "scopeId" }, "conte
   scopeId!: string;
 
   content!: string;
+}
+
+class Card extends Model.with(HasEncryptedFields({ bindRow: "migrating" }, "pan")) {
+  id!: string;
+
+  pan!: string;
 }
 
 class Note extends Model {
@@ -371,5 +380,54 @@ describe(EncryptedFieldsResealService, () => {
 
     const { em: unscoped } = managerOf(Message, [{ id: "b", scopeId: null, content: sealed }]);
     await expect(service.reseal(unscoped, Message)).rejects.toThrow(/must hold an id/);
+  });
+
+  it("rebinds a migrating model's value sealed before the binding and leaves a row-bound one alone", async () => {
+    const keys = new RotatingKeys();
+    const cipher = new FormCipher(keys);
+    const before = await cipher.seal("4111", "crm.card.pan");
+    const bound = await cipher.seal("4242", "crm.card.pan#b");
+    const rows: Row[] = [
+      { id: "a", pan: before },
+      { id: "b", pan: bound },
+    ];
+    const { em, updates } = managerOf(Card, rows);
+    const service = new EncryptedFieldsResealService(cipher, keys);
+
+    // a migrating model rebinds on every run, even one asked only for a key rotation
+    expect(await service.reseal(em, Card)).toMatchObject({
+      scanned: 2,
+      resealed: 1,
+      skipped: 0,
+    });
+    expect(updates).toHaveLength(1);
+    expect(await cipher.open(rows[0]?.["pan"] as string, "crm.card.pan#a")).toBe("4111");
+    expect(rows[1]?.["pan"]).toBe(bound);
+    // a second run finds nothing left, the signal to switch the model to `bindRow: true`
+    expect(await service.reseal(em, Card, { rebind: true })).toMatchObject({ resealed: 0 });
+  });
+
+  it("re-seals a row-bound value off the current key in its row's context", async () => {
+    const keys = new RotatingKeys();
+    keys.id = "k1";
+    const sealed = await new FormCipher(keys).seal("4111", "crm.card.pan#a");
+    keys.id = "k2";
+    const rows: Row[] = [{ id: "a", pan: sealed }];
+    const cipher = new FormCipher(keys);
+
+    expect(
+      await new EncryptedFieldsResealService(cipher, keys).reseal(managerOf(Card, rows).em, Card),
+    ).toMatchObject({ resealed: 1 });
+    expect(rows[0]?.["pan"]).toMatch(/^v1\.k2\./);
+    expect(await cipher.open(rows[0]?.["pan"] as string, "crm.card.pan#a")).toBe("4111");
+  });
+
+  it("refuses a rebind of a model that does not bind its rows", async () => {
+    const keys = new RotatingKeys();
+    const service = new EncryptedFieldsResealService(new FormCipher(keys), keys);
+
+    await expect(
+      service.reseal(managerOf(Contact, []).em, Contact, { rebind: true }),
+    ).rejects.toThrow(/nothing to rebind/);
   });
 });

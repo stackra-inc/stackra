@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `redact`: built-in and extra field names in any casing, `@Classified` fields of a shape
  *          instance, secret shapes inside strings, errors with cause and code, dates, bigints, cycles and depth, and
- *          that the input is never mutated.
+ *          that the input is never mutated; the secret key names, connection strings, DSNs, salts and credentials are
+ *          masked while a bare `key`, a cache key and an idempotency key are kept (STA-3977 F9).
  * Boundary: test only; every secret below is a made-up canary.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0147 (decision 1);
@@ -40,6 +41,40 @@ describe("redact", () => {
       stripeApiKey: MASK,
       orderId: "ord_1",
     });
+  });
+
+  it("masks secret key names, connection strings, DSNs, salts and credentials (STA-3977 F9)", () => {
+    const masked = [
+      "secretKey",
+      "AWS_SECRET_ACCESS_KEY",
+      "signingKey",
+      "encryptionKey",
+      "rootKeys",
+      "dataKey",
+      "privateKeys",
+      "dsn",
+      "sentryDsn",
+      "connectionString",
+      "databaseUrl",
+      "DATABASE_URL",
+      "mainDbUrl",
+      "salt",
+      "subjectSalt",
+      "credentials",
+      "serviceCredential",
+    ];
+    const fields = Object.fromEntries(masked.map((name, index) => [name, `canary-${index}`]));
+    expect(redact(fields)).toEqual(Object.fromEntries(masked.map((name) => [name, MASK])));
+  });
+
+  it("keeps a bare key, a cache key and an idempotency key", () => {
+    const fields = {
+      key: "orders.order.create@1",
+      cacheKey: "orders:1",
+      idempotencyKey: "idem-1",
+      publicKeyId: "kid-1",
+    };
+    expect(redact(fields)).toEqual(fields);
   });
 
   it("masks a host's extra fields, normalised", () => {

@@ -5,7 +5,7 @@
  * Boundary: a schema class whose field defaults match `PRIVACY_CONFIG_SCHEMA`, which it registers. Configuration, not
  *           code: a host changes the window or the folder with a config override, never an edit here.
  * Runtime: isomorphic
- * Governing contract: ADR 0189 (decision 1); ADR 0146 as amended; ADR 0294 (decision 19); STA-1375.
+ * Governing contract: ADR 0189 (decision 1, as amended 2026-12-09); ADR 0146 as amended; ADR 0294 (decision 19); STA-1375.
  */
 import "#core/types/personal-data-store-driver-names.type";
 
@@ -17,12 +17,15 @@ import { PRIVACY_CONFIG_SCHEMA } from "#core/constants/privacy-config-schema.con
 
 /** The privacy options. */
 export class PrivacyOptions extends Schema {
-  /** Days an export's signed link and its file live; `PurgeSubjectExportsAction` deletes older files. 1 to 30. */
+  /**
+   * Hours an export's signed link and its file live; `PurgeSubjectExportsAction` deletes older files. 1 to 72, 24 by
+   * default (STA-3977 F7: the zip holds everything about a person, so the link is short-lived).
+   */
   @Int({
     min: 1,
-    max: 30,
+    max: 72,
   })
-  exportTtlDays = 7;
+  exportTtlHours = 24;
 
   /** The folder on the host disk exports are written to, `/`-separated, lower case. */
   @Str({

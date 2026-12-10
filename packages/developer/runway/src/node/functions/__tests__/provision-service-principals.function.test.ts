@@ -5,12 +5,14 @@
  *          Worker secret valid for the asked days, leaves an existing account's key alone unless rotating, issues one
  *          for an existing account with no key or a key running out, refuses a failed write naming --rotate, looks a
  *          foreign principal up only, and answers each receiver's rows; a second run changes nothing; an applied run
- *          outside a proved CI job, or with a key life out of range, is refused before any call; the rows go into each
+ *          outside a proved CI job, or with a key life out of range, is refused before any call; the keys a newer key
+ *          replaced stay valid through the grace period and the first run after it revokes them (STA-3977 F9); the
+ *          rows go into each
  *          receiving member's runway.yaml under its environment's config, keeping the file's comments.
  * Boundary: test only; the memory drivers stand in for ZITADEL and the Worker's secrets, and the rows are written into
  *           a temporary folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0209 (decision 3); ADR 0482 (decision 7); STA-3586.
+ * Governing contract: ADR 0022 (test placement); ADR 0209 (decision 3); ADR 0482 (decision 7); STA-3586; STA-3977 (F9).
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -189,6 +191,54 @@ describe("provisionServicePrincipals", () => {
       "--key-days must be a whole number from 1 to 3650",
     );
     expect(accounts.calls).toEqual([]);
+  });
+});
+
+describe("provisionServicePrincipals revoking replaced keys (STA-3977 F9)", () => {
+  it("keeps the replaced key through the grace period, then the next run revokes it", async () => {
+    const accounts = seeded();
+    accounts.accounts.set("svc.pay.payments.production", "300");
+    accounts.issued.set("300", [
+      {
+        id: "old",
+        createdAt: new Date("2026-06-01T00:00:00.000Z"),
+        expiresAt: new Date("2027-06-01T00:00:00.000Z"),
+      },
+    ]);
+    accounts.keys.set("300", [new Date("2027-06-01T00:00:00.000Z")]);
+    accounts.now = NOW;
+
+    const rotated = await run({ apply: true, rotate: true }, accounts);
+    expect(rotated.accounts.calls).toEqual(["issueKey 300 2027-12-07T00:00:00.000Z"]);
+    expect(rotated.lines.at(-1)).toBe(
+      "svc.pay.payments.production: 1 older key(s) stay valid until 2026-12-08T00:00:00.000Z, then the next run revokes them",
+    );
+
+    // a day later, the scheduled run keeps the new key and revokes the old one
+    const lines: string[] = [];
+    await provisionServicePrincipals({
+      plan: PLAN,
+      github: undefined,
+      accounts,
+      secrets: new MemoryVaultWriterDriver(),
+      apply: true,
+      rotate: false,
+      keyDays: 365,
+      log: (line) => lines.push(line),
+      ci: true,
+      now: () => new Date("2026-12-08T00:00:00.000Z"),
+    });
+    expect(accounts.calls.at(-1)).toBe("revokeKey 300 old");
+    expect(lines.at(-1)).toBe("revoked key old of svc.pay.payments.production, replaced by key-1");
+    expect((await accounts.listKeys("300")).map((key) => key.id)).toEqual(["key-1"]);
+  });
+
+  it("revokes nothing for an account with one key", async () => {
+    const accounts = seeded();
+    accounts.accounts.set("svc.pay.payments.production", "300");
+    accounts.keys.set("300", [new Date("2027-06-01T00:00:00.000Z")]);
+
+    expect((await run({ apply: true }, accounts)).accounts.calls).toEqual([]);
   });
 });
 

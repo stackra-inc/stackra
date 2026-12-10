@@ -4,7 +4,8 @@
  *          receiving member's accepted callers go under (`identity.service_principals`, `@stackra/identity`'s
  *          `ServicePrincipalsConfig`), the config key and field a calling member may rename its key secret with
  *          (`identity.service_tokens.keySecret`) and that secret's default name, how long an issued key lives by
- *          default, how close to its expiry a caller's key is renewed on a run without `--rotate`, and the names of the job variables the ZITADEL driver reads (the issuer, the provisioner's token
+ *          default, how close to its expiry a caller's key is renewed on a run without `--rotate`, how long a
+ *          replaced key stays valid before a run revokes it (STA-3977 F9), and the names of the job variables the ZITADEL driver reads (the issuer, the provisioner's token
  *          and the organisation the accounts live in).
  * Boundary: data only; frozen. Names, never values: the provisioner's token is a CI secret the job's environment
  *           holds (the secrets-decrypt action puts it there), and runway reads it per request.
@@ -28,6 +29,12 @@ export const SERVICE_PRINCIPAL_SETTINGS = Object.freeze({
    * shorter) gets a new key on an applied run without `--rotate`, so a scheduled run keeps keys from running out.
    */
   renewWithinDays: 30,
+  /**
+   * How long the keys a newer key replaced stay valid, in hours (STA-3977 F9). An applied run revokes every key but
+   * the newest once the newest is this old, so a Worker still running on the old key has a day to pick up the new
+   * one, and a leaked old key does not stay valid for the rest of its life (up to `--key-days`).
+   */
+  revokeReplacedAfterHours: 24,
   /** The job variables the ZITADEL driver reads. */
   variables: Object.freeze({
     /** The ZITADEL instance's URL (`https://id.example.com`); public. */

@@ -42,6 +42,7 @@ export { cacheTtlOf } from "#core/functions/cache-ttl-of.function";
 export { canViewAttachment } from "#core/functions/can-view-attachment.function";
 export { changeCaptureOf } from "#core/functions/change-capture-of.function";
 export { currentRows } from "#core/functions/current-rows.function";
+export { encryptedBindRowOf } from "#core/functions/encrypted-bind-row-of.function";
 export { encryptedFieldsOf } from "#core/functions/encrypted-fields-of.function";
 export { encryptedLookupOf } from "#core/functions/encrypted-lookup-of.function";
 export { encryptedScopeOf } from "#core/functions/encrypted-scope-of.function";

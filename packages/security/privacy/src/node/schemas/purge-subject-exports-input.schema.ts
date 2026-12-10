@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `PurgeSubjectExportsInput`, the input of the `privacy.subject_export.purge@1` job: no fields, because the
- *          window comes from `PrivacyConfig.exportTtlDays`, never from the caller.
+ *          window comes from `PrivacyConfig.exportTtlHours`, never from the caller.
  * Boundary: a shape class in its own file; it registers its empty schema when the module loads (STA-339 replaces the
  *           registration).
  * Runtime: node

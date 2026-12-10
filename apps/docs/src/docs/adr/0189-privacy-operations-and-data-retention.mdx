@@ -35,6 +35,14 @@ planned — the retention jobs (`Prunable`, ADR 0134) run on schedule; the expor
 
 - Retention set per tenant with no default: rejected; a default protects tenants who do not configure it.
 
+## Amendment of 2026-12-09: short-lived, per-tenant export links (STA-3977)
+
+F7 of the 9 December security audit found that the seven-day link (thirty at most) was too long for a file that holds
+everything about a person, and that the file's path carried no tenant. Decision 1 now reads as follows. A data export
+is a signed zip under `<export folder>/<tenant id>/`, and its link lives 24 hours by default (`exportTtlHours`, 1 to
+72). An hourly purge deletes each tenant's expired zips. Encrypting the zip in the app and serving it through an
+authenticated download, rather than a bearer link, remain open follow-up work.
+
 ## Supersedes and sources
 
 Supersedes: [0071](/adr/0071-privacy-obligations). Sources: owner answers DA5, DA6, SC10, CP2 (`stackra-decisions-2026-10-19.md` L531–533, L552, L832, 2026-10-20). Closes gap C23.

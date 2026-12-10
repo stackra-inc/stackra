@@ -9,10 +9,13 @@
  *           `INFISICAL_CLIENT_SECRET`); the value written goes only into the request body. Nothing is logged, and errors
  *           carry the step, the HTTP status and the vault's message, never a value. A project the identity cannot see
  *           is refused naming the projects it can see (names are not secrets), so the owner knows which grant is
- *           missing. The access token is kept in memory for the driver's life only.
+ *           missing. The access token is kept in memory for the driver's life only. `INFISICAL_API_URL` must be
+ *           `https://`: the machine identity's secret and every value cross it. Plain `http://` is accepted only for a
+ *           loopback host (`localhost`, `127.0.0.1`, `::1`), a vault on the developer's own machine; anything else is
+ *           refused before the first request, naming the variable, never its value (STA-3977 F9).
  * Runtime: node
  * Governing contract: ADR 0544 (decision 7; Contract `VaultWriter`, driver `infisical`; proposed, STA-3616); ADR 0173;
- *                     the owner's ruling of 2026-12-05 (self-hosted Infisical).
+ *                     the owner's ruling of 2026-12-05 (self-hosted Infisical); STA-3977 (F9: https only).
  */
 import { Driver } from "@stackra/container";
 
@@ -21,6 +24,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { VaultWriter } from "#core/ports/vault-writer.port";
 import { requestJson } from "#node/functions/request-json.function";
 import { secretOf } from "#node/functions/secret-of.function";
+import { vaultApiBase } from "#node/functions/vault-api-base.function";
 
 /** `<project>/<environment>:<path>`. */
 const PATH = /^([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*):(\/[A-Za-z0-9/_-]*)$/;
@@ -92,9 +96,9 @@ export class InfisicalVaultWriterDriver extends Driver(VaultWriter) {
       });
   }
 
-  /** The vault's API root, without a trailing slash. */
+  /** The vault's API root, without a trailing slash; https only (`vaultApiBase`). */
   private base(): string {
-    return secretOf(this.env, "INFISICAL_API_URL").replace(/\/$/, "");
+    return vaultApiBase(secretOf(this.env, "INFISICAL_API_URL"), "INFISICAL_API_URL");
   }
 
   /** The bearer header, logging in on first use. */
