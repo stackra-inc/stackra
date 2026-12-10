@@ -1051,6 +1051,7 @@
         }
       },
       "selectedBy": "config:identity.sessionStore",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"
@@ -1115,6 +1116,7 @@
         }
       },
       "selectedBy": "config:identity.service_tokens.driver",
+      "configDefault": "zitadel",
       "config": {
         "class": "ServiceTokensConfig",
         "from": "@stackra/identity"
@@ -1161,6 +1163,7 @@
         }
       },
       "selectedBy": "config:identity.identity_stores.servicePrincipals",
+      "configDefault": "config",
       "config": {
         "class": "IdentityStoresConfig",
         "from": "@stackra/identity"
@@ -1262,6 +1265,7 @@
         }
       },
       "selectedBy": "config:identity.identity_stores.apiKeys",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityStoresConfig",
         "from": "@stackra/identity"
@@ -1278,6 +1282,7 @@
         }
       },
       "selectedBy": "config:identity.approvalChallenges",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityConfig",
         "from": "@stackra/identity"
@@ -1323,6 +1328,7 @@
         }
       },
       "selectedBy": "config:identity.identity_stores.automationPrincipals",
+      "configDefault": "memory",
       "config": {
         "class": "IdentityStoresConfig",
         "from": "@stackra/identity"

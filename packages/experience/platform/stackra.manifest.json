@@ -95,6 +95,7 @@
         }
       },
       "selectedBy": "config:platform.push.provider",
+      "configDefault": "memory",
       "config": {
         "class": "PushConfig",
         "from": "@stackra/platform"

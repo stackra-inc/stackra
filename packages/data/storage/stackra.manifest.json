@@ -36,6 +36,7 @@
         }
       },
       "selectedBy": "config:storage.driver",
+      "configDefault": "memory",
       "config": {
         "class": "StorageConfig",
         "from": "@stackra/storage"

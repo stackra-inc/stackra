@@ -193,6 +193,7 @@
         }
       },
       "selectedBy": "config:iam.iam_stores.grants",
+      "configDefault": "memory",
       "config": {
         "class": "IamStoresConfig",
         "from": "@stackra/iam"
