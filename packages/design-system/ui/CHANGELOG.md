@@ -1,5 +1,415 @@
 # @stackra/ui
 
+## 0.37.0
+
+### Minor Changes
+
+- 23f9404: The AI parts are generic now: Stackra names no product's assistant (STA-3880). Every `Tamo*` name is renamed to
+  `Assistant*` in the same release, with no deprecated alias, so update your imports when you bump. Stackra keeps one
+  neutral default (neutral words, a neutral mark, `--assistant-*` colours on the accent's hue), and a product gives its
+  assistant its own name, mark and words once with the new `AssistantIdentityProvider` (both `@stackra/ui` entries), or
+  with the same `mark` and `text` props on `AssistantProvider` (`@stackra/ai/react`).
+  
+  **Exports** (`@stackra/ui` contracts, `./react`, `./native`; `@stackra/ai` contracts and `./react`):
+  
+  | Before                         | Now                                 |
+  | ------------------------------ | ----------------------------------- |
+  | `MockTamoClientOptions`        | `MockAssistantClientOptions`        |
+  | `TamoActionItem`               | `AssistantActionItem`               |
+  | `TamoActionKind`               | `AssistantActionKind`               |
+  | `TamoAnswerPart`               | `AssistantAnswerPart`               |
+  | `TamoArtifactPart`             | `AssistantArtifactPart`             |
+  | `TamoAskBox`                   | `AssistantAskBox`                   |
+  | `TamoAskBoxContractProps`      | `AssistantAskBoxContractProps`      |
+  | `TamoAskBoxProps`              | `AssistantAskBoxProps`              |
+  | `TamoButton`                   | `AssistantButton`                   |
+  | `TamoButtonContractProps`      | `AssistantButtonContractProps`      |
+  | `TamoButtonProps`              | `AssistantButtonProps`              |
+  | `TamoChartCell`                | `AssistantChartCell`                |
+  | `TamoChartKind`                | `AssistantChartKind`                |
+  | `TamoChartPart`                | `AssistantChartPart`                |
+  | `TamoChartSeries`              | `AssistantChartSeries`              |
+  | `TamoClient`                   | `AssistantClient`                   |
+  | `TamoCollectionTools`          | `AssistantCollectionTools`          |
+  | `TamoCollectionToolsProps`     | `AssistantCollectionToolsProps`     |
+  | `TamoContext`                  | `AssistantContext`                  |
+  | `TamoDataPartType`             | `AssistantDataPartType`             |
+  | `TamoDraftReview`              | `AssistantDraftReview`              |
+  | `TamoDraftReviewContractProps` | `AssistantDraftReviewContractProps` |
+  | `TamoDraftReviewProps`         | `AssistantDraftReviewProps`         |
+  | `TamoFieldHint`                | `AssistantFieldHint`                |
+  | `TamoFormPart`                 | `AssistantFormPart`                 |
+  | `TamoGhostText`                | `AssistantGhostText`                |
+  | `TamoGhostTextContractProps`   | `AssistantGhostTextContractProps`   |
+  | `TamoGhostTextProps`           | `AssistantGhostTextProps`           |
+  | `TamoKpiMetric`                | `AssistantKpiMetric`                |
+  | `TamoKpiPart`                  | `AssistantKpiPart`                  |
+  | `TamoLauncher`                 | `AssistantLauncher`                 |
+  | `TamoLauncherContractProps`    | `AssistantLauncherContractProps`    |
+  | `TamoLauncherProps`            | `AssistantLauncherProps`            |
+  | `TamoMark`                     | `AssistantMark`                     |
+  | `TamoMarkContractProps`        | `AssistantMarkContractProps`        |
+  | `TamoMarkProps`                | `AssistantMarkProps`                |
+  | `TamoMarker`                   | `AssistantMarker`                   |
+  | `TamoMarkerContractProps`      | `AssistantMarkerContractProps`      |
+  | `TamoMarkerProps`              | `AssistantMarkerProps`              |
+  | `TamoMenu`                     | `AssistantMenu`                     |
+  | `TamoMenuContractProps`        | `AssistantMenuContractProps`        |
+  | `TamoMenuProps`                | `AssistantMenuProps`                |
+  | `TamoMetricFormat`             | `AssistantMetricFormat`             |
+  | `TamoPanel`                    | `AssistantPanel`                    |
+  | `TamoPanelContractProps`       | `AssistantPanelContractProps`       |
+  | `TamoPanelProps`               | `AssistantPanelProps`               |
+  | `TamoPartData`                 | `AssistantPartData`                 |
+  | `TamoPartKind`                 | `AssistantPartKind`                 |
+  | `TamoProvider`                 | `AssistantProvider`                 |
+  | `TamoProviderProps`            | `AssistantProviderProps`            |
+  | `TamoQuestionChoice`           | `AssistantQuestionChoice`           |
+  | `TamoQuestionPart`             | `AssistantQuestionPart`             |
+  | `TamoReportPart`               | `AssistantReportPart`               |
+  | `TamoReportSection`            | `AssistantReportSection`            |
+  | `TamoReviewContext`            | `AssistantReviewContext`            |
+  | `TamoRunContext`               | `AssistantRunContext`               |
+  | `TamoScope`                    | `AssistantScope`                    |
+  | `TamoSetting`                  | `AssistantSetting`                  |
+  | `TamoSettings`                 | `AssistantSettings`                 |
+  | `TamoSlot`                     | `AssistantSlot`                     |
+  | `TamoStatus`                   | `AssistantStatus`                   |
+  | `TamoStatusContractProps`      | `AssistantStatusContractProps`      |
+  | `TamoStatusLine`               | `AssistantStatusLine`               |
+  | `TamoStatusLineProps`          | `AssistantStatusLineProps`          |
+  | `TamoSuggestionsPart`          | `AssistantSuggestionsPart`          |
+  | `TamoTableCell`                | `AssistantTableCell`                |
+  | `TamoTableColumn`              | `AssistantTableColumn`              |
+  | `TamoTablePart`                | `AssistantTablePart`                |
+  | `TamoTasks`                    | `AssistantTasks`                    |
+  | `TamoWidgetRefPart`            | `AssistantWidgetRefPart`            |
+  | `createMockTamoClient`         | `createMockAssistantClient`         |
+  | `resolveTamoEnabled`           | `resolveAssistantEnabled`           |
+  | `useTamo`                      | `useAssistant`                      |
+  | `useTamoSlot`                  | `useAssistantSlot`                  |
+  | `useTamoTask`                  | `useAssistantTask`                  |
+  
+  New: `AssistantIdentityProvider` and `AssistantIdentityProviderProps` (both entries), and the contracts
+  `AssistantIdentity`, `AssistantIdentityProviderContractProps`, `AssistantText`, `AssistantMarkSlot` and
+  `AssistantMarkState`. `AssistantProviderProps` takes `mark` and `text`. `AssistantMark` takes its own `mark`, which wins.
+  
+  **Parts and slots** (folders, `data-slot` values, showcase slugs and playground routes, web and native):
+  `tamo-ask-box` → `assistant-ask-box`, `tamo-panel` → `assistant-panel`, `tamo-launcher` → `assistant-launcher`, `tamo-ghost-text` → `assistant-ghost-text`, `tamo-draft-review` → `assistant-draft-review`, `tamo-field-assist` → `assistant-field-assist`, `tamo-status-line` → `assistant-status-line`, `tamo-menu` → `assistant-menu`, `tamo-marker` → `assistant-marker`, `tamo-button` → `assistant-button`, `tamo-collection-tools` → `assistant-collection-tools`, `tamo-mark` → `assistant-mark`. The showcase entries `free/tamo-*` are `free/assistant-*`.
+  
+  **Chat data parts** (`@stackra/ai`, on the wire): `data-tamo-<kind>` → `data-assistant-<kind>` for every kind (`table`,
+  `chart`, `kpi`, `form`, `question`, `suggestions`, `report`, `answer`, `artifact`, `widget_ref`). A host's AI service
+  sends the new names from this release on.
+  
+  **Words** (`ui` catalogue, seven locales): the `tamo` group is `assistant` (`ui::tamo.*` → `ui::assistant.*`), and
+  `ui::shortcuts.ask_tamo` is `ui::shortcuts.ask_assistant`. The words are neutral ("Ask AI", "AI draft", "Working…");
+  a product's own words come through `AssistantIdentityProvider`'s `text`.
+  
+  **Tokens** (`@stackra/tokens`, both themes, web and native): `tamo-glow-start` → `assistant-glow-start`,
+  `tamo-glow-mid` → `assistant-glow-mid`, `tamo-glow-end` → `assistant-glow-end`, `tamo-shimmer` → `assistant-shimmer`,
+  `tamo-mark` → `assistant-mark`, `tamo-mark-eyes` → `assistant-mark-glyph`, `tamo-name` → `assistant-name` (so
+  `--tamo-*` → `--assistant-*`, `--color-tamo-*` → `--color-assistant-*`, and the motion step `--duration-tamo-shimmer` /
+  `--ease-tamo-shimmer` → `--duration-assistant-shimmer` / `--ease-assistant-shimmer`). Their values move to the
+  accent's hue (252) at the same lightness, so contrast holds; a product's theme layer sets its own.
+  
+  **Mark.** `AssistantMark` draws a neutral rounded tile with a four-point spark: it pulses while working (still under
+  reduced motion) and flattens to a bar on error. The previous character tile moved to the product that owns it.
+  
+  The other packages only change comments and test fixtures that named the product.
+- 63ce4ec: `Frame variant="phone"` now reads as an iPhone: the 390 by 844 point screen in a thin `graphite-900` device with a `graphite-700`
+  band (the same in light and dark, never a brand tint), concentric radii, a status bar (9:41, signal, wi-fi and battery
+  from the icon set, mirrored in right-to-left), the Dynamic Island and the home indicator, all scaled to the width
+  given through container units (288 px by default; `className="w-56"` scales it). The content sits inside the 59 and 34
+  point safe areas as whole items: pass the screen's parts as direct children and an item that does not fit is left out
+  instead of cut, with a soft fade into the bottom safe area. The `window` bar now sits on the surface with a hairline
+  (no grey band), neutral dots and the address in a pill that ends in an ellipsis before the dots; `window` keeps one soft
+  shadow, while `plain` and `schematic` lie flat with one fine edge. `UI_ICONS` gains `signal`, `wifi` and
+  `battery-full`. An Android phone and a native `Frame` are follow-ups.
+- 1590f47: The surface ladder and the feedback family are theme defaults (STA-3748). Every theme's web and native stylesheet now
+  writes the ladder (`--ground`, `--surface-edge`, `--surface-hairline`, `--surface-row-hover`, `--surface-row-selected`,
+  `--surface-row-pressed`) and the feedback family (`--feedback-<status>`, `-text`, `-fill` and `-edge` for neutral,
+  success, warning, danger, ai and loading) in each scheme, registered as Tailwind and Uniwind colours (`bg-ground`,
+  `border-surface-edge`, `text-feedback-success`). The defaults (`SURFACE_LADDER`, `FEEDBACK_FAMILY`) alias colours the
+  theme already paints, so no existing colour changes: the stackra stylesheets, with the new lines taken out, still hash to
+  the release they are pinned to. A theme overrides either set with the new optional `surfaces` and `feedback` fields
+  (`ThemeSurfaces`, `ThemeFeedback`, `ThemeColourRef`, `FeedbackStatus`), which `defineTheme` checks. New
+  `checkSurfaceContrast(theme)` holds text at 4.5:1 and marks and the focus ring at 3:1 on the ground, the surfaces, the row tints
+  and each status's fill, light and dark; `surfaceFigures` and `stackedRatio` measure the decorative edges, which the tests
+  pin. `@stackra/ui`: Alert, `toast`, Chip, Badge and StatusBadge take the feedback family's `ai` and `loading` tones
+  (`FeedbackTone`; the shared `Tone` is unchanged), drawn neutral with their own icon (the AI icon, the spinner or
+  hourglass) and word in all seven languages, announced politely; `toast.ai` and `toast.loading` (which stays until it is
+  closed) are new shortcuts; StatusBadge's new `indicator: "icon"` draws the tone's icon in the dot's place.
+- c497af8: `AttachmentCard` shows an upload's virus check, on web and native (STA-3799). The new `scan` prop takes `AttachmentScan`:
+  
+  - `scanning`: the card says "Checking for viruses" beside a spinner, as a polite status. The file can't be opened or downloaded until the check ends.
+  - `blocked`: the file failed the check. The card shows the danger tone, a shield mark and "Blocked: it failed the virus check" as an alert. It shows no preview, and only the remove button stays.
+  
+  A failed upload, or an upload still running, shows before the check. The words are in all seven languages. The kit registers the `shield-alert` mark itself on both runtimes.
+- bdefc19: Add `BottomDock`, a panel along the bottom of a desktop app's main area, on web (STA-3811). It is 220 px tall with a 36 px head of tabs, then the app's own actions, over the selected tab's panel, which scrolls inside.
+  
+  - The app owns the tabs (`tabs`: a stable `id`, the words and an optional `count`) and draws the selected tab's panel with `renderPanel(id)`, so a tab can move to another place and keep its content. A count shows only above zero and is part of the tab's name ("Problems, 3 items").
+  - The top edge resizes the dock from 120 to 480 px. A drag lands on 120, 220 or 360 when it comes close, the arrow keys move it 8 px, Shift with them goes to the next step, and a double-click puts back the starting height.
+  - A collapse button folds the dock to its head and back, and `onClose` adds a close button.
+  - `tabMenu(id)` gives each tab the app's own menu, such as "Move to" another place, opened by a right-click or Shift+F10; `onTabAction(id, action)` reports the choice.
+  - The selection, the height and the collapsed state can each be owned by the app or left to the dock.
+  
+  A phone has no dock, so there is no native twin: show the same tabs one at a time in a sheet. The words are in all seven languages.
+- b497540: Confirm by cost (STA-3049): an action declares what a mistake would cost and the cost picks how the person confirms
+  it, the same on web and native. `ActionCost` is `free` (runs at once), `reversible` (runs, then a toast offers Undo),
+  `unsaved` (press again within four seconds; inside an overlay, a confirm inside it), `people` and `money` (an
+  AlertDialog whose words name who is reached or the amount) and `irreversible` (type the name, then press and hold).
+  `confirmationOf(cost, { place, asksReason })` is the one rule, with `ActionConfirmation` and `ConfirmationPlace`;
+  `typedNameMatches` (forgives case, spaces, Unicode form and marks; an empty name never matches) and `reasonProblemOf`
+  back it. New components on both entries: `CostButton` (one union of props per cost, so a cost requires the words it
+  needs), `PressAgainButton`, `InlineConfirm` with the `useUnsavedGuard` hook for an overlay's own dismissal,
+  `HoldConfirmDialog`, and `ReasonDialog` (STA-3360, STA-3033), which hands the trimmed reason to `onConfirm` for the
+  audit log and can ask for the name too. `StepUpProvider` and `useStepUp` let an action with `isStepUpRequired` ask the
+  person to prove who they are, through the product's own sign-in, before it runs. `AlertDialog` gains `isLoading`, and a
+  promise from `onConfirm` keeps it open and busy until it settles (closing when it resolves, staying open when it
+  rejects); returning `false` keeps it open. New words under `ui::confirm`, `ui::press_again_button`,
+  `ui::hold_confirm_dialog` and `ui::reason_dialog` in all seven locales.
+- 139b2f7: `DataTable` remembers each person's rows per page and can keep its state in the address bar (STA-3146).
+  
+  - `pageSizeKey="people"` offers 10, 20, 50 and 100 rows per page (20 to start, or the engine's own size when it is
+    one of them) and keeps the choice for each person in each organisation: the `scope` and `storage` of the new
+    `CollectionAdaptersProvider`. Without a scope nothing is read or written, so a shared device never shows one person's
+    choice to another. The table's own engine pages its rows when `pageSizeKey` is set. The pager's "Rows per page"
+    select reuses the existing `pagination.per_page` words, so no new words were added.
+  - `hasUrlState` keeps the search, filters, sort and page in the address, as `?q=ada&f.status=paid&sort=name.asc&page=2`
+    (quick filters as `f.<column>`, any other rule tree whole as `filter`): a filtered list can be shared as a link,
+    opens as it was on a reload, and Back undoes a filter. Typing replaces the history entry; any other change adds one.
+    The first such table on a page owns the address; others keep their state in memory; the app's own keys are kept.
+    The router is injected as a `CollectionAddress` (`read`, `write(query, { replace })`, optional `subscribe`) through
+    `CollectionAdaptersProvider`; `WINDOW_COLLECTION_ADDRESS` is the browser default and
+    `createMemoryCollectionAddress` serves tests and demos.
+  - `onRowOrderChange(ids)` hears the ids of every row shown, across the pages, in the order of the visible sort,
+    filters, search and grouping, so a record pager can step through them. `useCollection` now returns `matchedRows`
+    (every matching row, sorted, before paging).
+  - A `DataTable` left without `isVirtualized` now draws only the rows in view when it draws more than 50 rows
+    (`VIRTUALIZE_ABOVE`); pass `isVirtualized={false}` to keep every row in the page. `DataView` is unchanged.
+  - New for any list on the engine: `usePageSizeMemory`, `useCollectionAddress`, `useRowOrderChange`; from
+    `@stackra/ui`: `PAGE_SIZES`, `DEFAULT_PAGE_SIZE`, `VIRTUALIZE_ABOVE`, `WINDOW_COLLECTION_ADDRESS`,
+    `LOCAL_COLLECTION_MEMORY_STORAGE`, `collectionAddressOf`, `collectionAddressWith`, `createMemoryCollectionAddress`
+    and `rowOrderOf`; from `@stackra/ui/contracts`: `CollectionAdapters`, `CollectionAddress`, `CollectionAddressState`
+    and `CollectionMemoryStorage`.
+- bc5e0b6: One drawer width scale, and the drawer's width menu, notice band, layer strips and drawer area (STA-3811). `DrawerWidth`
+  is the one scale for every side drawer: `narrow` 400 px, `standard` 640 px (the default), `wide` 960 px and `full`.
+  The plain `Drawer` (web and native) and the drawers addressed by the URL (`RouteDrawer`, `StackedDrawer`,
+  `OverlayDrawer`) take it as `width`; the resize edge snaps to 400, 640 and 960, Shift with the arrows steps between
+  them (the arrows alone move the edge 8 px, the Splitter's rule), Home goes to 400, and a width remembered on an old
+  step reads as the nearest new one. `ResourceDrawer`'s head is 56 px with a
+  16 px title and gains the width menu (Narrow, Standard, Wide, Full, the width now checked; W opens it), which sets and
+  remembers the width as the edge does, `full` included; its foot is 56 px, and `notice` puts one `Alert` in a polite
+  live region under the head. A layer under the top one is drawn at the top width plus 28 px per layer between, dimmed
+  and inert, with a 28 px strip that names it and goes back to it. `DrawerArea` wraps the main area so drawers stand over
+  it only, 8 px in from its edges, with the scrim on the area alone; `useDrawerLayer()` gains `width`, `canSetWidth` and
+  `setWidth`.
+  
+  Migration: `size` is deprecated on both drawers for one minor release and still works, drawn at the nearest step. On
+  `Drawer`, `sm` is `width="narrow"`, `md` (560 px, the old default) and `lg` (720 px) are `width="standard"` (640 px).
+  On the URL drawers the old `narrow` (560 px, the old default) and `standard` (760 px) are `width="standard"`, and the
+  old `wide` (1040 px) is `width="wide"` (960 px); the names match the new scale but not its pixels, so pass `width`
+  rather than keeping `size`. `DrawerSize`, `RouteDrawerSize` and `useDrawerLayer().size` are deprecated with them.
+- 9c9cf95: New `EditorTabs`, on the web (STA-3811): the closable document tab strip over a workbench. Each tab shows an icon, a label that ends in an ellipsis past 260 px and an unsaved dot that is also spoken, with a "Close <label>" button. Delete, Backspace and the middle button close a tab, Alt with an arrow moves it, and a right-click or Shift+F10 opens its menu. A "+" and the app's own actions end the strip, which scrolls sideways with an "All tabs" menu when the tabs overflow.
+  
+  New `TabHosts`, on the web: the places tabs move between. A tab's menu offers "Move to" each other host, and a tab dragged onto another host's strip lands where it is dropped. `selectionAfterClose` and `moveTab` (from `.`) help the app pick the next tab and apply a move. The words are in all seven languages.
+- a519cb0: `Image` and `Thumbnail` take a `loading` prop, `"eager"` or `"lazy"` (STA-3686). It reaches the rendered `<img>`, so
+  the first picture of a hero above the fold can load at once and stop holding back the page's largest paint. The
+  default stays `"lazy"` (or `"eager"` with `isPriority`), so existing screens do not change. Unlike `isPriority` it
+  does not raise the fetch priority or skip the fade-in. React Native has no lazy loading, so the native components
+  accept the prop and ignore it.
+- e57ebe3: The layout parts default to phone-safe sizing (STA-3690). On the web, the children of `Stack`, `Cluster` and `Grid`
+  may now shrink below their content (`min-width: 0`), and a `Stack` block placed at the start, centre or end (not
+  stretched) is capped at the column's width, so a long chat line or a cost footer wraps inside its part instead of
+  overflowing it at 360 to 390 px. A stretched block is already the column's width and gets no cap, so a component's
+  own narrower width (a `RangeCalendar`) is kept. `Cluster` still wraps by
+  default. Two opt-outs: `isSingleLine` keeps a `Cluster` on one line (web and native), and `isContentSized` lets the
+  children keep their content's minimum width (web only; native layout already shrinks).
+  These defaults have no specificity, so a child's own width class still wins: a `max-w-md` card in a `Stack` keeps
+  its width, and a `min-w-48` field in a `Cluster` keeps its minimum.
+- e5cf005: `Button` takes `isMainAction`: its view's one main action, drawn in the core variant (STA-3811). With it the types refuse any other variant, so a secondary, quiet or destructive button can never be one. One per view stays the caller's rule: a dialog or a drawer has its own.
+  
+  - The keycap: on the web, its `shortcut` (or its `action`'s) sits in an inset keycap at the inline end, the left in Arabic, with its keys left to right. The keys join its accessible name ("Approve A"). Pressed, the keycap sinks: the theme's pressed shadow and 1 px of travel, with no travel under reduced motion. Without a key, or with hints hidden, it is the flat core button.
+  - The route: while its work runs (`isLoading`, or the promise `onPress` returns, which keeps it busy until it settles), a thin line travels along its bottom edge in place of the spinner. When the promise resolves, the route ends in a check, said as "Done", for the theme's `hold`. A rejection, or `isLoading` turning false, ends it without the check. Reduced motion holds the line still.
+  
+  A phone has no keys to show, so on native the main action is the flat core button, busy while its work runs. The "Done" is in all seven languages.
+- 0c97d2f: One error list (STA-3746): a failure reads the same in a toast, inline and on an error page, on web and native.
+  `failureOf(error, { codes })` sorts any caught value (a refusal or ADR 0140 envelope by code, then category, an HTTP
+  status, a transport or `fetch` network failure, anything else as `server`) into a `FailureKind` (`validation`,
+  `permission`, `entitlement`, `expired`, `not-found`, `conflict`, `rate-limited`, `network`, `unavailable`,
+  `integration`, `server`) with its one `FailureStep` (`retry`, `reload`, `sign-in`, `settings` or `none`), and reads the
+  code, the reference (`correlationId`) and the field errors it carried; the app's own codes win. Each kind is worded
+  once under `ui::failure` in all seven locales. `toast.failure(error, { onStep })`, the new `InlineError` and
+  `ErrorState` read those words and draw the next step when the app says what it does (`onStep`). `ErrorState` now takes
+  an `error` alone (its `title` is optional: the kind's words fill it), and shows a `reference` with a copy button under
+  the message (STA-3360). `useFailure(error)` gives any other part the failure and its words.
+- 8144045: The Sidebar takes three layouts and three fold states (STA-3811). `layout` is `grouped` (the default: the places under their headings, the open place's pages under it), `two-level` (a strip of the places beside the open place's pages) or `workspace` (grouped, with a Today card on top). `state` (`open`, `folded`, `hidden`) with `onStateChange` folds every layout to the same 52 px strip of the places, in the same order, and a hidden sidebar peeks while the pointer rests on its edge. The Sidebar also takes `density="compact"` for 30 px rows, the person's pin (`isPinned`, `onPinnedChange`), and rows with a `code`, a `status` and `meta`. The folded rail is now 52 px wide, and a double click on a resizable `Sidebar.Rail` resets the width, so a press alone no longer folds an open resizable sidebar.
+  
+  New on the web: `NavigationRail`, the 52 px strip of an app's places; the SidePanel's `strip` state, with `SidePanel.Strip` and `SidePanel.StripItem`; and `FoldNote`, the "Folded to make room" note with Keep open. `adaptiveAsidesOf` (from `.`) decides which aside folds to make room. The words are in all seven languages.
+- 26fbc08: Two new parts for record drawers and stepped flows, on web and native (STA-3747).
+  
+  `RecordPager` lets a person move through a list without going back to it. A list publishes the order it shows right
+  now (every page, after search, filters and sort) with `usePublishListOrder(key, ids)`, or hands a table's
+  `onRowOrderChange` the stable `useListOrderPublisher(key)`; `<RecordPager list={key} recordId={id} onMove={show} />`
+  in `Drawer.Header`, which now places it at the row's end, shows "5 of 7" with previous and next buttons. On the web, K
+  and J do the same: the new standard bindings `record.previous` (`k`) and `record.next` (`j`) in `STANDARD_SHORTCUTS`,
+  so a person can remap them, and the buttons' tooltips name them. The pager follows the list as it is filtered and
+  sorted, hides for a record outside the view, and asks before dropping unsaved edits (`isDirty`, with the caller's
+  `confirmLeave` or else the nearest `ConfirmationProvider`; with neither, a dirty record does not move). The router stays
+  the app's: `onMove` gets the next id, and `swapPathId(pathname, from, to)` (from `.`) builds the same route for it.
+  `RecordSaveActions` makes "Save and next" the primary action of an edit drawer while there is a next record, with Save
+  beside it. `useRecordPager` and `useListOrder` give the same state for a custom layout.
+  
+  `SuccessState` is the last step of a drawer or wizard: an outcome icon with its word and a heading that says what was
+  done, the counts (created, updated, skipped, failed) as a `KpiGroup`, each failure with its reason, what happens next
+  and links to the new records. When nothing failed and there is an `onFinish`, it closes itself after
+  `closeAfterSeconds` (10 by default, 0 keeps it open); the countdown is text beside Keep open, heard once by a screen
+  reader, held while the tab or app is hidden, and stopped for good by any press or key in the step.
+  
+  The built-in icon registries now hold `chevron-up` on web and native. New words in the `ui` catalogue
+  (`ui::record_pager.*`, `ui::success_state.*`) in all seven languages.
+- 709c80a: Requirements Center parts for web and native (STA-3735, ADR 0545): what a member needs to publish its own branded app
+  to the App Store and Google Play. `RequirementsCenter` switches between the stores, shows the chosen store's
+  `RequirementsChecklist` (the store's readiness, then each requirement with its status, "Required" chip, next step,
+  what blocks it and the usual wait) and opens the pressed requirement's `RequirementStepsDrawer` (a sheet on native):
+  the numbered steps with their links, the documents needed, the usual wait, the last automatic check, the
+  `RequirementAttestForm` for an attested requirement (a confirmation, a text or a checked URL) and only the actions its
+  state allows (Start, I am waiting on the store, Run check, Mark as done), one of them the main action, plus a
+  `ContactSupportButton` that sends a message and names the conversation it opened. `RequirementStatusChip` shows a
+  state with an icon and a word. Every action is a promise the host passes; the parts show it pending and a failure in
+  the catalogue's words, never the server's text. The four states (loading, empty, error with a retry, ready) are drawn.
+  New contract types (`RequirementItem`, `RequirementsStoreChecklist`, `RequirementActions` and the
+  props contracts, with the `RequirementStore`, `RequirementStatus`, `RequirementCheckKind`, `RequirementAnswerKind` and
+  `RequirementActionKind` values), the core helpers `localizedTextOf`, `requirementActionsOf` and `isRequirementUrl`,
+  four newly registered icons (`circle-dashed`, `circle-dot`, `hourglass`, `message-circle`) and new words under
+  `ui::requirements` in all seven locales.
+- 7d8d35f: Drawers addressed by the URL (STA-3051). `RouteDrawer` is a drawer whose open state is a route: a link opens it, a
+  reload keeps it at the same step (`useDrawerStep`, `?step=2`, written with replace) and Back closes it; `onClose`
+  leaves the route after the exit animation. `StackedDrawer` opens a layer over the drawer it is declared in
+  (`useDrawerStack().open(id)`, addressed by `?layer=`); a stack holds three layers, the third opens as a page and a
+  fourth is refused. `OverlayDrawer` is the overlay base, built on `Sheet`: sizes `narrow` (560 px), `standard`
+  (760 px), `wide` (1040 px) and `full` (`RouteDrawerSize`), an inner edge that resizes from 480 to 1280 px and snaps
+  within 40 px of a size, a width remembered per `kind`, a bottom sheet below 900 px and a form on the full screen
+  below 640 px (`isForm`), the inline end in right-to-left, one scrim (the page colour at 55 % over a 6 px blur, solid
+  under reduced transparency), a `preview` beside the drawer with no scrim, and a transition gate (`OVERLAY_GATE`) so
+  the next overlay opens only once nothing moves. `ResourceDrawer` is the shared layout: Back, title, subtitle, chips
+  and Close; a pinned toolbar; one scrolling body; a sticky footer with one primary action that ⌘↵ presses. Escape
+  closes the top layer (an open picker first) and `useDrawerLayer().setDirty(true)` makes Close, Cancel, Back, Escape
+  and ⌘[ ask inside the drawer before dropping edits; focus goes back to what opened the drawer. `@stackra/ui` imports
+  no router: `DrawerUrlProvider` takes a `DrawerUrl` adapter (read a parameter, replace some), and
+  `useHistoryDrawerUrl()` is the one for a page with no router. `Sheet` gains the web-only `onAnimationEnd`,
+  `backdropClassName`, `contentClassName` and `contentStyle`. `Drawer` is unchanged.
+- a05c8a2: `Modal` takes `size="window"`, a large window centred over the app for settings and other big pages (STA-3811). It is 80 % of the viewport's width, held between 960 and 1200 px, by 86 % of its height, held between 640 and 860 px, with the theme's modal corners and overlay shadow, over the backdrop colour at 45 % with no blur, so the app stays in view around it.
+  
+  - `Modal.Expand` (⤢) fills the screen with the window and a second press restores it. It is named, and its tooltip says, "Expand" or "Restore", in all seven languages. The app places it on the pages that need the room, and the window fills the screen only while one is mounted.
+  - `isExpanded`, `defaultExpanded` and `onExpandedChange` let the app own the state and remember it on the device; the package stores nothing.
+  - `onOpenOutside` runs on Mod+Shift+Enter (⇧⌘↵), so the app can open the page outside the window. The cheat sheet lists it as "Open outside the window".
+  - Below a 1024 px viewport the window is a full-screen sheet that rises from the bottom, with no Expand. On native it is a full-screen page.
+  
+  The dialog carries its shape as `data-window` (`window`, `expanded` or `sheet`), and `ModalWindowShape` lists them.
+- cc206ea: Add `Splitter`, the one accessible resize handle for every edge between two zones, on web (STA-3811). It is a focusable window splitter (`role="separator"` with its orientation, value, bounds and a name in all seven languages) on the shared `useResizeHandle`, and the caller owns the size.
+  
+  - A drag lands on a snap step (`steps`) it comes within 8 px of, and a double-click goes back to `defaultValue`.
+  - The arrow keys move the edge 8 px, Shift with them goes to the next step, and Home and End go to the ends. With `onCollapse`, Enter or a drag past half the smallest size collapses the box.
+  - It works on both axes, and a vertical one follows the reading direction, so right-to-left mirrors it.
+  
+  `Sidebar.Rail`, `SidePanel.Handle`, `SplitView`, `Drawer`, the drawers addressed by the URL and `BottomDock` now draw it, with the shell's steps (the sidebar 200, 280, 360 and 480; the side panel 300, 380, 480 and 600; a split view 360, 440 and 560; the dock 120, 220 and 360; the drawers 400, 640 and 960). Their props don't change, but their handles do: the arrow keys move 8 px instead of 16 (the drawers addressed by the URL step between 400, 640 and 960 with Shift now, and move 8 px without it), and every handle has a double-click reset. `useSidePanel()` also returns the panel's `defaultWidth`.
+- 7557c6f: New `StatusBar` on the web (STA-3811): the 26 px bar along the bottom of a desktop app's frame. It is a landmark named "Status" that holds a start group and an end group of 22 px items: `StatusBar.Item` for plain words and `StatusBar.Button` for an item that opens what it reports. An item can carry an icon, a dot and a tone from the feedback family; the tone is drawn in the theme's colours and also said in words, and `isLive` reads an item's changes out politely. The arrow keys move between the bar's buttons, the words truncate instead of wrapping, and right-to-left mirrors the bar. A phone has no status bar, so the part is web only. The words are in all seven languages.
+- 6e55de0: New `IdentityCheckDialog`, "Confirm it's you", on web and native (STA-3799). Before a sensitive action, it asks the person to prove it is them:
+  
+  - with their passkey, offered first;
+  - or with a code sent to their email, typed into an `OtpInput` that checks itself once it is full.
+  
+  If the passkey fails, the code can't be sent, or the code is wrong, the dialog says so. It closes once the person is confirmed, or when they give up.
+  
+  It confirms in place, so the page and the refused request stay. For a re-authentication through the provider's hosted sign-in, `@stackra/identity`'s `StepUpDialog` stays the part to use.
+  
+  New `retryAfterStepUp(send, confirm, options)` (from `.`) confirms, then retries. When the server refuses with `step_up_required` (`isStepUpRefusal`), it asks `confirm`, then re-sends the request with the same idempotency key. `useStepUpPrompt()` turns the dialog into that `confirm`.
+  
+  The words are in all seven languages.
+- 00530b1: `Turnstile` is invisible by default (STA-3681). It renders with `appearance: "interaction-only"` (a box shows only
+  when Cloudflare asks the visitor to act, and takes no room until then), `execution: "render"` (the check runs on
+  mount, so the token is ready before a submit) and `refresh-expired: "auto"` (an expiring token is renewed with no
+  visible change). Its theme and language follow the nearest `DesignSystemProvider`. Every Cloudflare render option
+  and callback is now a prop (`appearance`, `execution`, `refreshExpired`, `refreshTimeout`, `theme`, `language`,
+  `size`, `action`, `cData`, `tabIndex`, `responseField`, `retry`, `retryInterval`, `feedbackEnabled`, `onSuccess`,
+  `onExpired`, `onBeforeInteractive`, `onAfterInteractive`, `onTimeout`, `onUnsupported`). A `ref` holds a
+  `TurnstileHandle` with `waitForToken(timeoutMs)`, `getToken`, `reset` and `execute`, and `waitForTurnstileToken(form)`
+  does the same wait from a form; both reject with `TurnstileTimeoutError` so a submit can wait quietly instead of
+  showing a bot-check error. Pass `appearance="always"` to keep the old always-visible box.
+- 18abaa9: New `ViewerStack`, on web and native (STA-3799). It shows who else is on a record now: small avatars (three by default), a "+N" count that a screen reader hears as "N more people", and the counts as text ("5 viewing · 1 editing"). It draws nothing while nobody else is there. `RecordViewer` adds `isEditing` to `AvatarGroupItem`. The words are in all seven languages.
+
+### Patch Changes
+
+- 70f442b: A data table that keeps its state in the address now follows Back to the entry before its last change. The table's own writes do not announce, so React's snapshot of the address stayed one write behind, and a Back to exactly that entry looked like no change: the table stayed on the later page, sort or filter. It now renders once more after each write, so the snapshot is current (STA-3146).
+- d88fdaa: The native `RecordPager` no longer announces its place when it first shows. The list's order usually arrives a render after the pager mounts, so the first place drawn was announced as if the person had moved; the place is now said only when it changes from one shown place to another (STA-3747).
+- 7c3699c: Every `@deprecated` tag now says when it was deprecated, what to use instead and the release that removes it
+  (STA-3928, ADR 0131 amendment 2026-12-09): the old drawer `size` props and enums (`DrawerSize`, `RouteDrawerSize`,
+  `RouteDrawerLayer.size`) were deprecated in 0.37.0 and are removed in 0.38.0, as is the `useHaptics` alias of
+  `useHaptic()`. No behaviour changes.
+- 47cb720: Invite-first store accounts for member apps (STA-3666), the half after the key upload of #1616.
+  `@stackra/infra-mobile` adds the invite records and their moves: `storeInviteOf` starts a Google Play service-account
+  invite (`playServiceAccountEmail` builds the e-mail of the scope's own publishing account) or an App Store Connect App
+  Manager invite; `markStoreInviteSent`, `recordAppStoreKey` (the platform's individual key, by key id and vault name only),
+  `checkStoreInvite` (the `check()`: every app releasable through the `StoreAccessProbe` port, each claimed for one
+  scope at once through the atomic `StoreAppClaims` port) and `revokeStoreInvite` move it between `not_connected`, `invited`, `verified` and
+  `revoked` (`StoreAccountStatus`); `storeInviteSteps` lists the member and platform steps (`StoreInviteStep`) with the
+  e-mail to copy and the next step. Another scope's invite is refused (`StoreInviteRefusedError`). Other modules read the state through the
+  `StoreAccountStatusReader` port and the `storeAccountStatusOf` query (`StoreAccountStatusView`: state, usable or not,
+  the next step and who takes it, the apps; no e-mail and no key). `@stackra/ui` adds
+  `StoreAccountConnection` on web and native: the state per store, the next step, the numbered steps with copy buttons,
+  the apps covered, who added it and when, and the Start, "I've sent the invite", Check and Disconnect actions, in all
+  seven languages and right to left in Arabic.
+- 6374f52: Accessibility fixes the playground's axe and layout checks found (STA-3866):
+  
+  - `RequirementsChecklist` rows and `MarkerMap` list rows are named by all of their visible text, so axe's label-in-name rule (WCAG 2.5.3) passes.
+  - An idle `LiveCursor` fades only its arrow and its tag's border, so the collaborator's name keeps 4.5:1.
+  - `SuccessState`'s "What failed" and "What happens next" parts are named groups, not region landmarks, so two success states on a page no longer repeat a landmark.
+  - `TerminalDemo` paints each line's sign (`✓`, `❯`, `$`, `?`) as CSS generated content, so axe's contrast check is no longer left undecided.
+  - `BentoCard` draws its art under the heading and lines, not behind them, and the media over the art stands on the card's surface, so no text sits on the art's pixels.
+  - A static floating `TabBar` can shrink in a grid or flex parent, so the pill never runs off a 320 px phone.
+  - `SchedulingBoard` names every slot's column header (off the hour, for screen readers only) and draws the now marker inside the header of its column, as the grid pattern needs.
+- af62775: `@stackra/ui` declares `@gorhom/bottom-sheet` as an optional peer (`^5.2.9`, the range `heroui-native` asks for), as
+  it does every other native peer it probes (STA-3590 follow-up). An app that installs it now gets a version check from
+  its package manager; an app without it still opens `Drawer` and `Sheet` as the React Native `Modal` sheet. Nothing
+  changes at runtime.
+- ae71c4f: A selecting `List` names each option by its `label`, or else by all of its visible text, even when the app draws a
+  row's title, description or end content with `Text` (STA-3614). Before, React Aria handed the row's first `Text` the
+  option's label slot, so a screen reader heard only the name ("Walk Studio") and never the state, plan or counts, a
+  `label` had no effect, several parts shared one id, and axe reported `label-content-name-mismatch` on every row. The
+  list now clears React Aria's text slots around a row's content.
+- eb088e1: `SchedulingBoard` (STA-3866, owner ruling "clip labels"): the slot row has one column header per hour, spanning its slots with `aria-colspan`, and the hour's label is truncated to that cell, so no label lies over a neighbour or under the pinned corner. Under 2.5 rem a booking shows only its tone and edge, and its accessible name keeps its words. A parent's item and a parent's closure, on web and native, are drawn with a dotted edge instead of faded, so their words keep 4.5:1.
+- 9256b5b: `SchedulingBoard`: a booking is at least 24 px wide plus its 1 px inset (WCAG 2.2 SC 2.5.8), so a short booking on the two-week timeline can still be pressed. An hour's label in the slot header is drawn above the next slots' headers it runs over, so axe can read its background (STA-3866).
+- 7036724: A full-width `SearchField` squeezed under 5.5 rem (a phone's app header) hides its search glyph, so its input keeps a 24 px target (WCAG 2.2 SC 2.5.8) instead of shrinking to 16 px (STA-3866).
+- be114b6: `SegmentedControl` puts its selected highlight under the chosen option in Arabic and every other right-to-left
+  locale (STA-3708). On the web the thumb is placed with `inset-inline-start` from the option's logical start, so a
+  measurement taken before the page's `dir` flipped stays right, and it is measured again when the track resizes. On
+  native the thumb is anchored at the logical `start` edge and moved by the option's logical start, read from the
+  row's own layout, so it is right under a global RTL and a per-view `direction` alike. No new props.
+- a695726: `Stepper` keeps its labels apart at phone width (STA-3709). Across the top, each label now stays inside its own
+  step: it wraps at spaces, breaks a word longer than the column instead of running into the next step, and stops at
+  two lines. The steps keep at least 0.5rem between neighbours, at 360 and 390 px, in English and Arabic. The clamp is
+  visual only, so a screen reader still reads every label in full. A vertical stepper is unchanged.
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [1590f47]
+- Updated dependencies [6b6ea1e]
+- Updated dependencies [7974a56]
+- Updated dependencies [26fbc08]
+  - @stackra/tokens@0.37.0
+  - @stackra/shortcuts@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/i18n@0.37.0
+  - @stackra/icons@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @stackra/assets
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [efa4706]
+- Updated dependencies [befec98]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/filesystem@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

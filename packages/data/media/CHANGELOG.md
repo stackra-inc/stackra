@@ -1,5 +1,129 @@
 # @stackra/media
 
+## 0.37.0
+
+### Minor Changes
+
+- befec98: Resumable tus uploads (ADR 0222 decision 2). A large file now goes through a tus server (tusd) in chunks and resumes
+  after a dropped connection, while its bytes still never pass through a service.
+  
+  - `MediaLibrary.createResumableUpload(bucket, { mediaType, size })` checks the bucket's rules, records the upload
+    (bucket, media type, size, expiry) beside `uploads/<id>` and answers tusd's creation URL with the headers to start
+    it; nothing is signed, so it works on every disk tusd writes to (S3, R2, MinIO, GCS, a local folder).
+  - `media.upload.create_resumable@1` (`CreateResumableUploadAction`, `POST /uploads/create-resumable`, permission
+    `media.upload.create_resumable`, L2) exposes it; its output is `CreateResumableUploadOutput`.
+  - `TusHookController` (`POST /media/tus-hooks`, `./node`) answers tusd's `pre-create` hook: behind the new secret
+    `MEDIA_TUS_HOOK_SECRET` (`MediaConfig.tusHookSecret`), it lets an upload start once with exactly the recorded size
+    (`MediaLibrary.admitResumableUpload`) and stores it under a fresh key per admission (`<id>.<random>`, recorded, so
+    two racing starts never write the file a claim scans) and the server's media type, replacing the client's
+    metadata. A repeated, resized, deferred-length, concatenated, unknown or expired start is rejected.
+  - `TusUploaderDriver` (`uploader: tus`) sends `PATCH`es of `media.tus.chunkBytes`, and after a failed request pauses
+    (`media.tus.retryDelaysMs`), asks tusd for its offset and resumes from there. New settings:
+    `resumableUploadEndpoint`, `tus.endpoint`, `tus.chunkBytes`, `tus.retryDelaysMs`.
+  - A tus upload lives `media.resumableUploadExpiresIn` (new, a day by default, at most seven), not the signed-URL
+    lifetime `uploadExpiresIn`, so a long transfer is still claimable. tusd's `post-finish` hook
+    (`MediaLibrary.finishResumableUpload`) keeps a finished upload claimable for `uploadExpiresIn` from its last byte;
+    run tusd with `-hooks-enabled-events pre-create,post-finish`.
+  - `claim` of a tus upload takes the recorded media type, keeps an upload still short of its size (refused as
+    incomplete), refuses a larger one, and deletes tusd's `.info` file with the record. `UploadRejectedError.reason`
+    gains `started`.
+  - A tus upload goes through the malware scan gate: neither tusd hook places anything, and its `claim` scans it where
+    tusd left it, moves it to the bucket path only on a `clean` verdict and only when it is unchanged since the scan
+    (else `ScanPendingError`, scanned anew on the next claim), and deletes an infected or unscannable one with its record
+    and tusd's `.info` (`UploadRejectedError` `malware` / `unscannable`), so it can be neither claimed nor resumed;
+    `pending` and an unreachable scanner keep it. The returned `MediaFile` carries `scan: "clean"`.
+  - `claim` of a tus upload itself reads only the first 64 bytes for its type check (from `readStream`) and moves the
+    file with the disk's own move, so the service does not copy a multi-gigabyte upload through itself on the `s3`,
+    `gcs` and `local` disks. It hands the scanner the size it stat'ed (`FileScanner.scan` gains an optional `size`), so
+    no scanner reads a large upload whole: `guard_duty` calls a clean tag on an object of that size clean without
+    reading or fetching its bytes, and `clamav` calls a file above `media.clamav.maxBytes` unscannable before reading
+    it (one within the limit is still read whole, so raise it only as far as the service's memory allows). A signed
+    `PUT` upload's claim passes no size and still writes the very bytes it scanned, which `guard_duty` still compares
+    with the tagged object.
+  - New dependency: `@stackra/app` (the raw controller kind). New test tier: `test:int` runs a tusd integration test
+    (Testcontainers, or the binary `TUSD_BINARY` names).
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+
+### Patch Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- ed73bf9: **Generated code now typechecks, and every library member checks it.** The `library` preset of `@stackra/typescript-config` includes `.stackra/gen` and `.stackra/entry`, so a type error in what `stackra gen` writes (a schema, its `X$Check`, the wiring) fails the member's own `typecheck` instead of hiding until a consumer builds it. Every member of this repo passes with it (STA-1605).
+  
+  What gen writes differently:
+  
+  - **Object and array defaults** are `withDefault(schema)(() => literal)`, a new `@stackra/validation` export (with the type `DefaultLiteral`): the literal is typed by the field's output, so a nested code stays its literal type, a record keeps its value type and a nested `Duration` may be its ISO 8601 text. Before, zod's overloads widened `"page"` to `string` (TS2769).
+  - **`X$Check`** leaves out a model's computed getters and reads a generic shape (`ChangeBase<S>`) over `any` arguments (TS2344, TS2314). `Fields` and `InputFields` drop symbol keys such as MikroORM's `[OptionalProps]`.
+  - **The `~defaults` brand** is no longer written for a model or a generic shape, and the entity files no longer list it (TS2741, TS2428).
+  - **A driver-name field** whose port has no driver reaching the member is `z.string()` instead of `z.enum([])`, which refused every value.
+  - **Wiring**: an authored `DriverRegistry` augmentation (a package stand-in naming every driver of its port) is not declared a second time (TS2717); a client entry's same-named driver variant no longer duplicates the neutral one (TS1117); a package's `./worker` driver is listed only in a Worker member's wiring, except a portable one its `./node` entry also exports (`TurnstileCaptchaVerifierDriver`, ADR 0127): the manifest records that entry as `node` (`@stackra/platform`'s is regenerated), and a service or app lists it from `@stackra/platform/node`, so a service injecting `CaptchaVerifier` keeps `turnstile` beside `memory`; an imported class keeps the name its import gives it (`MikroORM` from `@mikro-orm/postgresql`, TS2305). `Wiring.platform` admits `Container`, whose constructor is private.
+  - **No module for a member off the container**: a member that does not declare `@stackra/container` gets no `module` class in its manifest, since gen writes it no `module.ts` (TS2307 in `.stackra/entry`).
+  
+  ### Driver names (manifest change)
+  
+  A port named after its member (`PlatformPushTransport` of `platform`, `RunwayProvider` of `runway`, `FiscalSigner` of `fiscal`) now also strips the rest of its name from a driver file's stem, as ADR 0263 names drivers by file prefix: `expo-push-transport.driver.ts` is `expo` (was `expo_push_transport`), `cloudflare-workers-provider.driver.ts` is `cloudflare_workers`, `cades-signer.driver.ts` is `cades`. These are the names the packages' own `DriverRegistry` stand-ins already used. A config that selected one of these drivers by its old long name selects it by the short name now; the committed manifests of `@stackra/platform`, `@stackra/runway` and `@stackra/fiscal` are regenerated. These three packages take a minor bump for it. An old name is no longer one of the port's drivers, so the container fails at boot naming the field, the value and the drivers, and never takes another driver in its place. A package that declares a port and the config field that selects its driver, but no driver of it (`@stackra/query`'s `QueueLeader`), now records that field in its manifest with no candidate: a host that lists another package's driver of the port selects it by that field and refuses a name that is none of its drivers, where before it took the only driver whatever the field said.
+  
+  Package schema fixes the new check found: `@stackra/analytics` destination `include` and `exclude` are optional, as `AnalyticsDestination` states (absent takes every event); `@stackra/panel`'s `pdfPage.heightMm` admits `undefined`; `@stackra/settings` stores a list of strings, as `SettingValue` allows; `@stackra/registry` states a catalogue action's `kind` and `dataClass`.
+  
+  Upgrading: run `stackra gen` and commit the regenerated manifests. A library member on the `library` preset now typechecks its generated files; fix what it reports in the source gen reads.
+- Updated dependencies [b28861a]
+- Updated dependencies [71615e0]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [befec98]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [fb4972d]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [7996edf]
+- Updated dependencies [2f680c0]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/app@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/iam@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/filesystem@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

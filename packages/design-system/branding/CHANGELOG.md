@@ -1,5 +1,41 @@
 # @stackra/branding
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [befec98]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [befec98]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [ff37f93]
+- Updated dependencies [57cf299]
+- Updated dependencies [ef7a475]
+- Updated dependencies [d27fa09]
+- Updated dependencies [0a5a949]
+- Updated dependencies [1590f47]
+- Updated dependencies [33a32a6]
+- Updated dependencies [f135059]
+- Updated dependencies [d80908e]
+- Updated dependencies [6b6ea1e]
+- Updated dependencies [7974a56]
+  - @stackra/tokens@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/media@0.37.0
+  - @stackra/settings@0.37.0
+  - @stackra/tenancy@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/filesystem@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/i18n@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

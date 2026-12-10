@@ -1,5 +1,18 @@
 # @stackra/contracts
 
+## 0.37.0
+
+### Minor Changes
+
+- 4c69ecf: `@stackra/cli` no longer installs the `@stackra/app` runtime (STA-3917, owner ruling "slim the cli"). `pnpm dlx @stackra/cli` used to pull in the app runtime and everything under it (CSP, cache, database, notifications' dependencies) for a handful of names. Counted from the lockfile, the CLI's production closure drops from 450 packages (66 workspace packages, 9 of them runtime) to 244 (19 workspace packages, none runtime).
+  
+  - The CLI signs dev tokens itself: `stackra dev`, `stackra dev token` and the console line of `stackra dev` use the CLI's own copy of the dev issuer's facts and signer. `@stackra/app` keeps the verifier; a parity test holds the two equal, and a CLI-made token is still checked against the app's `verifyCallToken`.
+  - `EdgeKvPrefix` and the `EdgeKvWriter` port moved from `@stackra/app/contracts` to `@stackra/contracts`. `@stackra/app/contracts` re-exports both, so existing imports keep working, and a driver bound to the port resolves as before; the port's manifest key is now `contracts.EdgeKvWriter`. `@stackra/runway` no longer depends on `@stackra/app`.
+  - A new CLI test counts `@stackra/cli`'s production dependency closure from `pnpm-lock.yaml` and fails when it holds a runtime package or grows past `CLI_INSTALL_BUDGET.packages`.
+  
+  ADR 0282 is amended (2026-12-09: the slim CLI).
+- 32bd94a: The runtime now emits the series the service-level objectives read (STA-2854, ADR 0184 decisions 1 and 3). `Metrics.histogram` takes optional `HistogramOptions` (a unit and explicit bucket bounds), and `@stackra/contracts` exports `HTTP_SERVER_DURATION` (`http.server.request.duration`, seconds, the semantic-convention bounds). `OtlpMetricsDriver` buckets a histogram by the bounds its first recording advises and writes the advised `unit`, so Prometheus names it `http_server_request_duration_seconds`; unusable bounds fall back to the default. `serveGuardedCall` (`@stackra/app/server`) records every answered call in that histogram with `http.request.method`, `http.route` and `http.response.status_code` (429 for a rate-limited call, 500 for one that throws) when given `metrics`, and the generated HTTP adapter hands it the bound `Metrics`. `prometheusSloRules` adds a `SloIndicatorMissing` warning per objective (the series absent for 15 minutes) and `PrometheusAlertingRule` an optional `for`; burn rates are never scaled below 1, so a short window no longer opens a ticket for a service inside its budget. The integration fixtures run the pinned collector and Prometheus as binaries when `STACKRA_OTELCOL_BIN` and `STACKRA_PROMETHEUS_DIR` name them, and an end-to-end test proves served calls reach the rules through a real collector and Prometheus.
+
 ## 0.36.1
 
 No changes in this release.

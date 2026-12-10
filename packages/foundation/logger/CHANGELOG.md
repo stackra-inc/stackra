@@ -1,5 +1,25 @@
 # @stackra/logger
 
+## 0.37.0
+
+### Minor Changes
+
+- 32bd94a: The runtime now emits the series the service-level objectives read (STA-2854, ADR 0184 decisions 1 and 3). `Metrics.histogram` takes optional `HistogramOptions` (a unit and explicit bucket bounds), and `@stackra/contracts` exports `HTTP_SERVER_DURATION` (`http.server.request.duration`, seconds, the semantic-convention bounds). `OtlpMetricsDriver` buckets a histogram by the bounds its first recording advises and writes the advised `unit`, so Prometheus names it `http_server_request_duration_seconds`; unusable bounds fall back to the default. `serveGuardedCall` (`@stackra/app/server`) records every answered call in that histogram with `http.request.method`, `http.route` and `http.response.status_code` (429 for a rate-limited call, 500 for one that throws) when given `metrics`, and the generated HTTP adapter hands it the bound `Metrics`. `prometheusSloRules` adds a `SloIndicatorMissing` warning per objective (the series absent for 15 minutes) and `PrometheusAlertingRule` an optional `for`; burn rates are never scaled below 1, so a short window no longer opens a ticket for a service inside its budget. The integration fixtures run the pinned collector and Prometheus as binaries when `STACKRA_OTELCOL_BIN` and `STACKRA_PROMETHEUS_DIR` name them, and an end-to-end test proves served calls reach the rules through a real collector and Prometheus.
+
+### Patch Changes
+
+- 74087a7: The OTLP log reporter, tracer and metrics driver have an integration test against a real OpenTelemetry Collector (STA-2854, ADR 0184 decision 1): `pnpm --filter @stackra/logger test:int` (Docker) starts the pinned contrib collector in Testcontainers with a basic-auth OTLP/HTTP receiver, and checks that each signal is accepted and re-exported with its `service.name`, attributes, trace ids, severities, sums, histogram buckets and gauges, and that a wrong headers secret is refused, dropped and counted. No runtime change.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

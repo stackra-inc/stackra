@@ -1,5 +1,27 @@
 # @stackra/licensing
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [7d6999a]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [7743733]
+- Updated dependencies [8e10606]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/transport@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

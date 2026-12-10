@@ -1,5 +1,31 @@
 # @stackra/documents
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [b28861a]
+- Updated dependencies [92c2e48]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [d9cf37e]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [256d144]
+  - @stackra/actions@0.37.0
+  - @stackra/integrations@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/data-transfer@0.37.0
+  - @stackra/errors@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

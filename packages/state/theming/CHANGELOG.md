@@ -1,5 +1,67 @@
 # @stackra/theming
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [6b6ea1e]
+- Updated dependencies [7974a56]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+  - @stackra/ui@0.37.0
+  - @stackra/tokens@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/assets@0.37.0
+  - @stackra/storage@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

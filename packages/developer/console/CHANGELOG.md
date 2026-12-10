@@ -1,5 +1,49 @@
 # @stackra/console
 
+## 0.37.0
+
+### Minor Changes
+
+- ef71f40: The local developer MCP behind `stackra mcp` describes only what exists and serves real commands as tools (STA-2873).
+  The hand-written `LOCAL_TOOLS` table, which promised manifest sections that do not exist, is gone: every tool is now
+  a console command declared `tool` (`DEV_TOOL_COMMANDS`) served through `toolsOf`, so its schema, hints and handler are
+  the command's. New tools: `app_info` (the repository's facts), `routes` (HTTP endpoints and app pages), `check`,
+  `test`, `typecheck` and `lint` beside `manifest`, `new`, `gen`, `validate` and `verify`, and `@stackra/cli` adds `ls`
+  beside `doctor`, `explain` and the database inspections. `new` takes the options of `stackra new` (the feature kinds
+  run in the service `member` names) and still lists exactly the kinds the CLI passes as `newKinds`, refusing any other
+  before it runs; the seven `design_*` tools are served as before, after the command tools. The runner tools return structured results (Vitest counts and
+  failures, TypeScript and oxlint diagnostics by file and line, gen refusals with their fix, `stackra check` findings by
+  phase) and take a `member` to run in. Every tool is listed with its MCP hints (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`); a tool that writes is refused with `deployed_target` unless `STACKRA_ENVIRONMENT` says `dev` or
+  `test` (an unset value is not local) and the call names no other environment, and `stackra mcp` and `stackra dev`
+  set `STACKRA_ENVIRONMENT=dev` themselves when it is unset; the proxied engine tools (`runtime_<name>`) follow `nextCursor`
+  across every page. `app_info` reports an unset environment as `name: null, deployed: true`.
+  `@stackra/console`'s `tool` option takes `destructive` and `idempotent`, and `ConsoleTool` carries both. `StackraRunner`
+  and the CLI's `context.cli` take an optional `{ cwd }`. `@stackra/mcp` exports the `DevToolHost` port.
+- 999fbe2: One `Diagnostic` contract for every local MCP tool result (STA-2886). `@stackra/console/contracts` exports
+  `Diagnostic` (`phase`, `code`, `severity`, `file`, `line`, `column`, `message`, `fix`, `docsUrl`) and
+  `DiagnosticReport` (`ok`, `diagnostics`). Every command tool of `stackra mcp` (its own, and the CLI's `doctor`,
+  `explain`, `ls` and `db_*`) now answers `structuredContent` `{ ok, diagnostics, data?, error? }`; the seven `design_*`
+  tools keep the stackra-design kit's own result shapes: a failed test, a type error, a lint finding, a gen refusal, a `stackra check`
+  finding and the command's own error (a bad input, an unknown member, `deployed_target`) are each one diagnostic, with
+  files from the repository root, and a failed run that printed no finding gets `command_failed`. A diagnostic's `code`
+  is what `stackra explain` takes (a check finding is `<tool>/<rule>`), and its `docsUrl` is the link gen printed or the
+  one `stackra explain <code> --json` gives, looked up once per code; no link is invented for an unlisted code. The full
+  plain log of each tool's last run is written to `.stackra/logs/last-<tool>.log` and named in `data.log`.
+  `@stackra/mcp/node` no longer exports its own `Diagnostic`; the `check` and `verify` tools answer `report` and their
+  findings as diagnostics instead of `findings`.
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

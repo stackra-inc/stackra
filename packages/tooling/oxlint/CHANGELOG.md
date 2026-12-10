@@ -1,5 +1,24 @@
 # @stackra/oxlint-config
 
+## 0.37.0
+
+### Minor Changes
+
+- 7743733: Two new house rules, at error under `packages/` in the base preset (ADR 0260 amendment 2026-12-09, STA-3923). `stackra/no-raw-fetch` refuses a call of the global `fetch` (bare, `globalThis.`, `window.`, `self.`) and the global handed on as a value (`fetcher = fetch`, `options.fetch ?? fetch`): call `outboundFetch` from `@stackra/transport` with a timeout from the package's configuration. A method named `fetch`, a file's own `fetch` binding, tests, test doubles, generated code and tooling are not checked. `stackra/aws-client-options` refuses an AWS SDK v3 client (`new S3Client(...)`, `new KMS(...)`, static or dynamic `@aws-sdk/client-*` import) whose options do not come from `awsClientOptions`.
+  
+  Upgrade note: the preset turns both rules off outside `packages/`, so an app's own code is unaffected. The call sites that existed on 2026-12-09 are listed in the preset's `LEGACY_OUTBOUND` override, which only shrinks as they move to `outboundFetch`.
+
+### Patch Changes
+
+- 0ed344a: New house rule `stackra/no-event-target-after-await`, at error in the base preset, so every member app's `oxlint .`
+  gets it. In an async React event handler it reports `event.currentTarget`, `event.target` and `event.form` read
+  after the first `await`: React clears them once the handler yields, so `new FormData(event.currentTarget)` after an
+  `await` reads `null` and throws. Read the form into a local before the first `await` (STA-3685).
+- Updated dependencies [7743733]
+- Updated dependencies [0ed344a]
+  - @stackra/coding-standard@0.37.0
+  - @stackra/feature-flags@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

@@ -1,5 +1,117 @@
 # @stackra/settings
 
+## 0.37.0
+
+### Patch Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- ed73bf9: **Generated code now typechecks, and every library member checks it.** The `library` preset of `@stackra/typescript-config` includes `.stackra/gen` and `.stackra/entry`, so a type error in what `stackra gen` writes (a schema, its `X$Check`, the wiring) fails the member's own `typecheck` instead of hiding until a consumer builds it. Every member of this repo passes with it (STA-1605).
+  
+  What gen writes differently:
+  
+  - **Object and array defaults** are `withDefault(schema)(() => literal)`, a new `@stackra/validation` export (with the type `DefaultLiteral`): the literal is typed by the field's output, so a nested code stays its literal type, a record keeps its value type and a nested `Duration` may be its ISO 8601 text. Before, zod's overloads widened `"page"` to `string` (TS2769).
+  - **`X$Check`** leaves out a model's computed getters and reads a generic shape (`ChangeBase<S>`) over `any` arguments (TS2344, TS2314). `Fields` and `InputFields` drop symbol keys such as MikroORM's `[OptionalProps]`.
+  - **The `~defaults` brand** is no longer written for a model or a generic shape, and the entity files no longer list it (TS2741, TS2428).
+  - **A driver-name field** whose port has no driver reaching the member is `z.string()` instead of `z.enum([])`, which refused every value.
+  - **Wiring**: an authored `DriverRegistry` augmentation (a package stand-in naming every driver of its port) is not declared a second time (TS2717); a client entry's same-named driver variant no longer duplicates the neutral one (TS1117); a package's `./worker` driver is listed only in a Worker member's wiring, except a portable one its `./node` entry also exports (`TurnstileCaptchaVerifierDriver`, ADR 0127): the manifest records that entry as `node` (`@stackra/platform`'s is regenerated), and a service or app lists it from `@stackra/platform/node`, so a service injecting `CaptchaVerifier` keeps `turnstile` beside `memory`; an imported class keeps the name its import gives it (`MikroORM` from `@mikro-orm/postgresql`, TS2305). `Wiring.platform` admits `Container`, whose constructor is private.
+  - **No module for a member off the container**: a member that does not declare `@stackra/container` gets no `module` class in its manifest, since gen writes it no `module.ts` (TS2307 in `.stackra/entry`).
+  
+  ### Driver names (manifest change)
+  
+  A port named after its member (`PlatformPushTransport` of `platform`, `RunwayProvider` of `runway`, `FiscalSigner` of `fiscal`) now also strips the rest of its name from a driver file's stem, as ADR 0263 names drivers by file prefix: `expo-push-transport.driver.ts` is `expo` (was `expo_push_transport`), `cloudflare-workers-provider.driver.ts` is `cloudflare_workers`, `cades-signer.driver.ts` is `cades`. These are the names the packages' own `DriverRegistry` stand-ins already used. A config that selected one of these drivers by its old long name selects it by the short name now; the committed manifests of `@stackra/platform`, `@stackra/runway` and `@stackra/fiscal` are regenerated. These three packages take a minor bump for it. An old name is no longer one of the port's drivers, so the container fails at boot naming the field, the value and the drivers, and never takes another driver in its place. A package that declares a port and the config field that selects its driver, but no driver of it (`@stackra/query`'s `QueueLeader`), now records that field in its manifest with no candidate: a host that lists another package's driver of the port selects it by that field and refuses a name that is none of its drivers, where before it took the only driver whatever the field said.
+  
+  Package schema fixes the new check found: `@stackra/analytics` destination `include` and `exclude` are optional, as `AnalyticsDestination` states (absent takes every event); `@stackra/panel`'s `pdfPage.heightMm` admits `undefined`; `@stackra/settings` stores a list of strings, as `SettingValue` allows; `@stackra/registry` states a catalogue action's `kind` and `dataClass`.
+  
+  Upgrading: run `stackra gen` and commit the regenerated manifests. A library member on the `library` preset now typechecks its generated files; fix what it reports in the source gen reads.
+- ff37f93: `SettingsConfig` now refuses a `memory` value store or revision store in a deployed environment, as `@stackra/tenancy`'s
+  stores do (ADR 0541, STA-3886). `settings.store` and `settings.revisions` default to `memory`, and nothing stopped
+  `preview`, `staging` or `production` from booting on them, which keeps every setting and its history in one process and
+  loses them on restart. Boot now fails with `ConfigInvalidError` naming the field: `the memory store keeps the stored
+  setting values ... select postgres (runway config.settings.store)`. `dev` and `test` keep `memory` as the default. The
+  environment is a new `environment` field, read from `STACKRA_ENVIRONMENT` only (a runway or test value cannot set it,
+  STA-2844), so a deployed environment must set `settings.store: postgres` and `settings.revisions: postgres` in its runway
+  values. `floors` is not refused. Its `registered_floor_guard` driver is node-only, so a Workers environment sets
+  `settings.floors: market_pack`; this is now written in the README and the field's docblock.
+- 57cf299: `SettingRevisionStore` now has a config selector, `settings.revisions` (`memory` by default, like `settings.store`, or `postgres`), and both Postgres stores, `PostgresSettingRevisionStoreDriver` and `PostgresSettingValueStoreDriver`, declare `runtimes: ["node", "worker"]` (ADR 0542 decision 5), so `stackra gen` no longer refuses a service on `@stackra/settings` sent to `cloudflare-workers` with `worker_driver_not_loadable settings.SettingRevisionStore` (STA-3883). Before, the port had two drivers and no field to pick one: the Workers wiring narrowed it to `memory` without a word, and on the engine the container failed with `UnresolvedPortError`. Both drivers reach Postgres only through their model services (`Database`, on Hyperdrive on Workers) and import no Node built-in, the same as tenancy's `PostgresTenantDataKeyStoreDriver`. Production sets `settings.revisions: postgres` beside `settings.store: postgres` in each deployed environment of runway.yaml, on the engine and on Workers alike.
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [ef7a475]
+- Updated dependencies [d27fa09]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [33a32a6]
+- Updated dependencies [f135059]
+- Updated dependencies [d80908e]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+- Updated dependencies [f30737a]
+  - @stackra/ui@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/tenancy@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/i18n@0.37.0
+  - @stackra/market-packs@0.37.0
+  - @stackra/icons@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

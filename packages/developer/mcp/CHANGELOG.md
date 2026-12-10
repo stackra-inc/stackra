@@ -1,5 +1,113 @@
 # @stackra/mcp
 
+## 0.37.0
+
+### Minor Changes
+
+- ef71f40: The local developer MCP behind `stackra mcp` describes only what exists and serves real commands as tools (STA-2873).
+  The hand-written `LOCAL_TOOLS` table, which promised manifest sections that do not exist, is gone: every tool is now
+  a console command declared `tool` (`DEV_TOOL_COMMANDS`) served through `toolsOf`, so its schema, hints and handler are
+  the command's. New tools: `app_info` (the repository's facts), `routes` (HTTP endpoints and app pages), `check`,
+  `test`, `typecheck` and `lint` beside `manifest`, `new`, `gen`, `validate` and `verify`, and `@stackra/cli` adds `ls`
+  beside `doctor`, `explain` and the database inspections. `new` takes the options of `stackra new` (the feature kinds
+  run in the service `member` names) and still lists exactly the kinds the CLI passes as `newKinds`, refusing any other
+  before it runs; the seven `design_*` tools are served as before, after the command tools. The runner tools return structured results (Vitest counts and
+  failures, TypeScript and oxlint diagnostics by file and line, gen refusals with their fix, `stackra check` findings by
+  phase) and take a `member` to run in. Every tool is listed with its MCP hints (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`); a tool that writes is refused with `deployed_target` unless `STACKRA_ENVIRONMENT` says `dev` or
+  `test` (an unset value is not local) and the call names no other environment, and `stackra mcp` and `stackra dev`
+  set `STACKRA_ENVIRONMENT=dev` themselves when it is unset; the proxied engine tools (`runtime_<name>`) follow `nextCursor`
+  across every page. `app_info` reports an unset environment as `name: null, deployed: true`.
+  `@stackra/console`'s `tool` option takes `destructive` and `idempotent`, and `ConsoleTool` carries both. `StackraRunner`
+  and the CLI's `context.cli` take an optional `{ cwd }`. `@stackra/mcp` exports the `DevToolHost` port.
+- 999fbe2: One `Diagnostic` contract for every local MCP tool result (STA-2886). `@stackra/console/contracts` exports
+  `Diagnostic` (`phase`, `code`, `severity`, `file`, `line`, `column`, `message`, `fix`, `docsUrl`) and
+  `DiagnosticReport` (`ok`, `diagnostics`). Every command tool of `stackra mcp` (its own, and the CLI's `doctor`,
+  `explain`, `ls` and `db_*`) now answers `structuredContent` `{ ok, diagnostics, data?, error? }`; the seven `design_*`
+  tools keep the stackra-design kit's own result shapes: a failed test, a type error, a lint finding, a gen refusal, a `stackra check`
+  finding and the command's own error (a bad input, an unknown member, `deployed_target`) are each one diagnostic, with
+  files from the repository root, and a failed run that printed no finding gets `command_failed`. A diagnostic's `code`
+  is what `stackra explain` takes (a check finding is `<tool>/<rule>`), and its `docsUrl` is the link gen printed or the
+  one `stackra explain <code> --json` gives, looked up once per code; no link is invented for an unlisted code. The full
+  plain log of each tool's last run is written to `.stackra/logs/last-<tool>.log` and named in `data.log`.
+  `@stackra/mcp/node` no longer exports its own `Diagnostic`; the `check` and `verify` tools answer `report` and their
+  findings as diagnostics instead of `findings`.
+- 5c1899e: `stackra mcp` serves the seven design tools of the stackra-design kit: `design_components`, `design_component`,
+  `design_search`, `design_icons`, `design_tokens`, `design_rules` and `design_check`, with the kit's names, inputs and
+  result shapes. They read the installed `@stackra/ui` (the default icon registries) and `@stackra/tokens` (the web
+  theme), and the components contract and hard rules of the `stackra-ui` skill (`STACKRA_UI_SKILL_DIR`, else the
+  project's skill folders). They are headless: `design_check` runs the project's own `tsc --noEmit` and the board lint,
+  reads only under the working directory (a solution tsconfig's references included) and writes nothing; each compiler
+  run stops after five minutes (`timeoutMs`), so a hung compiler never hangs the server. `./node` exports
+  `nodeDesignSources`, the file-system driver of the `DesignSources` port, and `checkBoards`, the board check, for a host
+  that runs it as a gate (STA-3660).
+
+### Patch Changes
+
+- 1b8afaf: The `new` tool of `stackra mcp` takes every kind `stackra new` takes, `app:console`, `app:mobile`, `app:desktop`,
+  `app:docs` and the feature kinds included. Its old `kind` pattern refused the colon of the app kinds. `serveLocalMcp`
+  takes the kinds as `newKinds` and lists them as an enum in the tool's `inputSchema`. `stackra mcp` passes the CLI's
+  own list (`newKinds()`, read from the command's usage), so there is one list and no copy of it (STA-3659).
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [ef71f40]
+- Updated dependencies [dac959f]
+- Updated dependencies [999fbe2]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [74087a7]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [f67e722]
+- Updated dependencies [7fd114b]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [cbc58a2]
+- Updated dependencies [607d63b]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [daf2fba]
+- Updated dependencies [92c12b9]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/repo-checks@0.37.0
+  - @stackra/console@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/logger@0.37.0
+  - @stackra/skills@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

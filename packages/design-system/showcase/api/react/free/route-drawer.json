@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bd0dd3efa6fc6c0d",
+    "hash": "c0df85cd78ebf402",
     "propsFiles": [
       "ui/src/react/route-drawer/drawer-area.props.ts",
       "ui/src/react/route-drawer/drawer-url-provider.props.ts",
@@ -40,7 +40,7 @@
           "type": "string"
         },
         {
-          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "deprecated": "Since 0.37.0. Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is\n`width=\"wide\"`. Removed in 0.38.0.",
           "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
           "name": "size",
           "required": false,
@@ -111,7 +111,7 @@
           "type": "string"
         },
         {
-          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "deprecated": "Since 0.37.0. Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is\n`width=\"wide\"`. Removed in 0.38.0.",
           "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
           "name": "size",
           "required": false,
@@ -196,7 +196,7 @@
           "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
         },
         {
-          "deprecated": "Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is `width=\"wide\"`.\nRemoved in the next minor release.",
+          "deprecated": "Since 0.37.0. Use `width`; the old `narrow` and `standard` are `width=\"standard\"`, the old `wide` is\n`width=\"wide\"`. Removed in 0.38.0.",
           "description": "The old width it opens at, drawn at the nearest step: `narrow` (560 px) and `standard` (760 px) as `standard`\n(640 px), `wide` (1040 px) as `wide` (960 px). `width` wins when both are given.",
           "name": "size",
           "required": false,

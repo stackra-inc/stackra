@@ -1,5 +1,243 @@
 # @stackra/identity
 
+## 0.37.0
+
+### Minor Changes
+
+- 26f603e: Default server limits on emailed sign-in code sends (STA-3683, lifted from Tanel's production limits). The new
+  `CodeSendLimitsService` counts each send per address (3 in 10 minutes and 10 a day on the web), per network address
+  (20 in 10 minutes; an IPv6 caller counts by its `/64` prefix, since one machine holds the whole prefix) and against a
+  global brake (120 a minute) that refuses every send and logs `identity_code_send_brake` at error level once a minute
+  for the operations alert. The limits are taken in turn, per network first and the brake last, and a refused send
+  spends nothing wider, so one caller cannot trip the brake for every member. Native apps get tighter numbers (2 and
+  10), and a native app with no verified device proof while attestation is enforced gets the strict tier
+  (`CodeSendTier.NativeUnattested`: 1 and 5). Every refusal is the same `RateLimitedError` with the same
+  `Retry-After: 600` and no bucket numbers, so an answer never tells which limit was hit or whether an account exists.
+  Every number is a `CodeSendLimitsConfig` setting (key `identity.code_send_limits`) with these defaults; the counters
+  are token buckets in `@stackra/actions`' `RateLimitStore`, and a store outage lets the send through with an
+  `identity_code_send_limits_unavailable` error line.
+- 86f49d2: A service now accepts other services' calls from a configured list (STA-3565). The new `ConfigServicePrincipalsDriver`
+  (`config`) answers the `ServicePrincipals` port from `ServicePrincipalsConfig.principals`
+  (`identity.service_principals`), one row per calling service: its token subject, its `svc_` id, its
+  `<product>.<member>` key and, for a tenant-bound service, its tenant. Runway renders the list per receiving service, so
+  adding a caller is configuration, not code. Gen binds the driver by default in any service that declares
+  `@stackra/app` and `@stackra/identity`. An empty list, the default, refuses every service token, as before; user tokens
+  still pass. The driver does no I/O and imports no Node-only module, so it also runs on the Workers target.
+- cca6ea8: Native device attestation instead of a web view bot check (STA-3682, lifted from Tanel's App Attest and Play Integrity
+  work). `DeviceAttestationService` issues single-use challenges (`DeviceChallenges`, with `MemoryDeviceChallengesDriver`),
+  registers an iOS App Attest key once, and judges a request's `x-device-proof` header into `verified`, `absent`,
+  `invalid` or `unverifiable` through the new `AppAttestVerifier` and `PlayIntegrityVerifier` ports, bound to the
+  challenge and the request's subject (`deviceProofPayload`). `DeviceAttestationConfig.mode` is `monitor` by default
+  (record, refuse nothing); in `enforce` an unverified native request is strict (the email-code send limits' unattested
+  tier) and `assertVerified` refuses it with `DeviceAttestationRefusedError`. `AppleAppAttestVerifierDriver` runs Apple's server checks (the chain to the App Attest root, the nonce, the key id, the
+  App ID, the counter, the environment) over `AppleAppAttestConfig.appId`, with its keys and counters in the new
+  `AppAttestKeys` port (`MemoryAppAttestKeysDriver`). `GooglePlayIntegrityVerifierDriver` asks Play to decode each
+  standard token as the owner's service account (the `IDENTITY_PLAY_INTEGRITY_SERVICE_ACCOUNT` secret) and passes only
+  this request hash and package, a Play-recognised app, a device meeting device integrity and a fresh verdict
+  (`GooglePlayIntegrityConfig`, key `identity.play_integrity`); without the key every Android proof is `unverifiable`. `proveDevice` (`./native`) makes the header
+  on the phone from `@expo/app-integrity`'s calls, which the app passes in. The README covers the store setup, the move
+  from monitor to enforce, and the web view settings an app that keeps Turnstile in a React Native web view needs.
+- f3d66e6: Native sign-in handoff and the email-code-only console BFF (STA-3684, STA-3699, lifted from Tanel's phone sign-in).
+  
+  - `NativeBffService` (`./node`) lets an Expo app sign in with Google, GitHub or any provider through the existing web
+    OAuth clients: `login?client=native&challenge=<S256>` binds the app's PKCE challenge, the unchanged callback mints a
+    one-time code (hashed at rest in the new `NativeSignInCodes` port, 60 seconds, single use) and redirects only to
+    `BffConfig.nativeCallbackUrl`, and `POST exchange { code, verifier }` answers the session cookie and the user. A
+    replayed code, a wrong verifier or an expired code is the one `native_sign_in_refused` and ends the session at the
+    provider. `exchange` requires the CSRF header (`IdentityConfig.csrfHeader`, 403 without it, the code left unspent),
+    so a cross-site form cannot sign a browser in to another account. `nativeCallbackUrl` must be an https Universal Link or App Link (the schema refuses a custom scheme);
+    Runway already serves `apple-app-site-association` and `assetlinks.json` for the app's `identity.links` hosts.
+    `signInWithProviderNatively` (`./native`) is the app half, and `MemoryNativeSignInCodesDriver` the one-process store.
+  - `ConsoleBffService` (`./node`) is the operator and staff console's BFF: it refuses a start that selects an external
+    provider and a callback whose ID token's `amr` lacks the emailed code (`CONSOLE_SIGN_IN_METHODS`), so a social
+    sign-in is refused on the server. It has no setting a stray value could flip.
+  - `BffService` gains three protected hooks (`admitLogin`, `admitClaims`, `completed`) the two subclasses use; its
+    routes and answers are unchanged.
+- 8fb3079: Postgres drivers for `ApiKeyStore`, `ServicePrincipals` and `AutomationPrincipals` (ADR 0541). API keys rest in
+  `identity.api_keys` as the SHA-256 of the key only: the driver and a check constraint refuse anything else. Service
+  principals rest in `identity.service_principals`, automation principals in `identity.automation_principals`. Each
+  table is tenant-owned under the forced policy, with platform rows kept under a null tenant. The gateway finds a key by
+  its hash, and a service token its principal by subject, through a `SECURITY DEFINER` lookup that returns ids only,
+  then reads the row inside its tenant. The new `IdentityStoresConfig` (`identity.identity_stores`) picks each driver,
+  and boot fails when a deployed environment (`preview`, `staging`, `production`) keeps any of them in memory.
+  `ApiKeyStore` now declares its port key, so `DriverName<ApiKeyStore>` is `"memory" | "postgres" | "service"`.
+  
+  Upgrade: run the three new migrations (`identity.0003` to `0005`; the migrating role needs `CREATEROLE` for the
+  system functions), then set `config.identity.identity_stores.apiKeys` (`postgres`, or `service` in a service that
+  reads keys from identity) and `.automationPrincipals` to `postgres` in runway for every deployed environment.
+  `.servicePrincipals` defaults to `config`, the configured callers (STA-3565), and takes `postgres` only in a service
+  that keeps its principals in the table.
+- dc08eed: Add a sign-up gate with a waitlist and invitations (STA-3546). The new `identity.signup.mode` setting (`open`,
+  `waitlist` or `invite_only`, `open` by default) is editable in the dashboard per platform and per tenant, sent to
+  clients and lockable. `./node` adds the `WaitlistEntry` model (table `identity.waitlist_entries`, migration
+  `identity.0002`, owned by the tenant or the platform), `WaitlistService`, `SignupGateService` (`check(email)` refuses
+  with `SignupClosedError` while sign-up is gated and the email holds no admitted entry or host invitation), the anonymous
+  `identity.waitlist_entry.join@1`, the admin `identity.waitlist_entry.admit@1` and `identity.waitlist_entry.invite@1`
+  actions with their permissions, and `WaitlistEntryResource`, the admin waitlist page. `.` adds `SignupClosedError`,
+  `WaitlistClosedError` and the `identity.waitlist_entry.admitted.v1` event; `./contracts` adds `SignupMode` and
+  `WaitlistStatus`. A host applies the new migration and calls the gate on its account-creation path.
+- 1d39530: Store review sign-in (STA-3694, lifted from Tanel's review path). `StoreReviewSignInService` lets one configured
+  review address (`StoreReviewSignInConfig.address`, key `identity.store_review_sign_in`) sign in with a fixed code from
+  the `IDENTITY_STORE_REVIEW_CODE` secret, so App Review and Google Play review can sign in to a code-only app with no
+  mail and no bot check. It ships off, fails closed while the code is missing or malformed (and logs
+  `identity_store_review_sign_in_code_not_ready`), compares the code in constant time, limits the review address to 5
+  checks a minute and 30 a day (`checksPerDay`, since the code never changes) across every network address, audits
+  every check (`identity.store_review_sign_in.check@1`), and answers every failure with the one `StoreReviewSignInRefusedError`. The address and the code never appear in an audit entry, a
+  log line or an error. The README section says how to set, rotate and turn it off.
+- b78ff0c: Service tokens now run on every server runtime, including the Workers target (STA-3567). `ZitadelServiceTokensDriver`
+  signs its RS256 JWT-profile assertion with Web Crypto instead of `node:crypto`, reads the same ZITADEL key file (PKCS#1,
+  as ZITADEL issues it, or PKCS#8) from the secret store by name, and moves to the root entry. `./node` still re-exports it
+  and `ServiceTokensConfig`, so existing imports keep working. A new fallback driver, `ClientCredentialsServiceTokensDriver`
+  (`client_credentials`), gets the token with the OAuth client-credentials grant from the secret
+  `IDENTITY_SERVICE_CLIENT_CREDENTIALS` (`clientId`, `clientSecret`). `ServiceTokensConfig.driver` chooses the driver;
+  the default stays `zitadel`. In a generated service that field decides: gen no longer writes a `zitadel` default for the
+  port, which the container would take ahead of config, so a follow-the-system default yields to any config field that
+  selects its port's driver. The receiving side does not change. Gen's generated service wiring now takes
+  `ServiceTokensConfig` from the root entry, so a Workers service does not load `./node` for it.
+- 01d434b: Identity's step-up check and API-key store run on Cloudflare Workers (STA-3670, ADR 0542 decision 5):
+  
+  - `IdentityStepUpCheckDriver` (`StepUpCheck`, `identity`) and `ServiceApiKeyStoreDriver` (`ApiKeyStore`, `service`)
+    declare `runtimes: ["node", "worker"]`. A service sent to `cloudflare-workers` keeps them, so an action with
+    `stepUp` is checked there and an API-key call reads identity, instead of gen refusing the service.
+  - On Workers the API-key cache is one per isolate; a revoked key still stops at the cache window at the latest.
+  - A new `worker` test tier (`test:worker`) bundles a fixture Worker with wrangler and runs both drivers on workerd.
+- 1ff0cb6: A deployed environment now refuses every dev-only config default that keeps state in one process (ADR 0541, amendment
+  of 2026-12-09; STA-3944). Each config below gains an `environment` field read from `STACKRA_ENVIRONMENT` only, and
+  `refuseDevOnly` fails boot in `preview`, `staging` and `production` with `ConfigInvalidError` naming the field, what
+  the value loses and the runway key to set; `dev` and `test` keep every default.
+  
+  - `tenancy.tenant_keys`: `driver` `ephemeral` or `memory` (set `secret` or `kms`) and `store` `memory` (set
+    `postgres`). Data sealed under a per-process key was unreadable after a restart (ADR 0541 decision 7.2).
+  - `tenancy.custom_hostnames.driver` `memory` (set `cloudflare`).
+  - `app.edge.nonces` `memory` (set `cache`, over a shared cache).
+  - `cache.driver` `memory` (set `valkey`, `postgres`, `durable_object` or `encore`).
+  - `queue.broker.driver` `memory` (set `valkey`, `topic` or `cloudflare_queues`).
+  - `realtime.driver` `memory` (set `sse`, `websocket` or `durable_object`).
+  - `filesystem.disk` `memory` (set `s3`, `gcs`, `r2`, `local` or `encore_bucket`).
+  - `media.uploader` `memory` (set `http` or `tus`).
+  - `notifications.driver` `memory` (set `notifications`).
+  - `identity.approvalChallenges` `memory` (set the records driver your product registers).
+  
+  `@stackra/runway`'s `WORKERS_PACKAGE_PRESETS` gains `@stackra/realtime` (`realtime.driver: durable_object`), so
+  `stackra create --target workers` writes it for a service that installs the package. `@stackra/repo-checks`'
+  `DEV_ONLY_DEFAULTS_BASELINE` shrinks to `SignerConfig.driver`. The 0.37 upgrade note lists each value to set.
+  
+  `@stackra/gen` writes a host override of a package configuration as `Base<X>$.safeExtend({...})` instead of
+  `.extend({...})`: zod refuses to overwrite a key of a refined object with `extend`, and a package schema now refines
+  its object to refuse dev-only values; `safeExtend` keeps the refusal.
+
+### Patch Changes
+
+- 12192e7: One way to say "this value runs in dev and test only" (ADR 0541, amendment of 2026-12-09; STA-3944).
+  `@stackra/config` adds `refuseDevOnly(key, fields)`, a zod `superRefine` callback, and `RUNNING_ENVIRONMENT_SCHEMA`,
+  the `environment` field it reads. In `preview`, `staging` and `production` a named field still on `memory` (or on the
+  values it lists, such as `ephemeral`) fails `buildConfig`, and so boot, with `ConfigInvalidError` naming the field,
+  what the value loses and the runway key to set. `@stackra/repo-checks` adds the `dev-only-defaults` rule
+  (`checkDevOnlyDefaults`, run by `pnpm validate`): a `memory` or `ephemeral` zod default must be named in a
+  `refuseDevOnly` call or listed in `DEV_ONLY_DEFAULTS_ALLOWED` with a reason; `DEV_ONLY_DEFAULTS_BASELINE` is the ratchet
+  of open gaps. The existing refusals of the actions, IAM, identity, tenancy and settings stores and the media scanner
+  now use the helper. Nothing they refuse changes; the message now reads `the memory driver keeps …` instead of
+  `the memory store keeps …`.
+- 5045381: The README now spells out the Sign in with Apple token checks a server makes for the native sheet (a nonce per attempt,
+  Apple's keys, issuer, audience, expiry, the nonce's SHA-256, single use) and how it sits beside the browser route and
+  the native OAuth handoff (STA-3693). The mobile release runbook lists App Store guideline 4.8 with the Apple setup
+  steps (capability, Services ID, key, identity provider) and the store review sign-in in its first-release checklist.
+- 7919c68: A failed BFF sign-in callback is no longer silent (STA-3966). `BffService` (and `ConsoleBffService`, `NativeBffService`) now classify every failure with the new `SignInFailureReason` (a missing sign-in cookie, a state mismatch, a provider error or missing code, a refused code, a provider outage, an unreadable token, a wrong issuer, audience, expiry, nonce or provider session, a surface refusal, or a failed handover) and record it three ways: an `identity.sign_in.failed@1` audit entry (`refused`, code `sign_in_<reason>`), a warn log `identity_sign_in_failed` and the counter `identity.sign_in.failed` labelled `reason`. None of them holds a token, code, state or nonce. The ports are read from an optional trailing `Container` constructor argument, each only when bound, so a host without a logger, metrics or audit trail signs in as before. The browser still gets `sign_in_error=1`; a provider outage or a failed handover also gets `sign_in_retry=1`, so the app can offer "try again" instead of a refusal.
+- 5a3cd4b: `IdentityConfig$`'s contract now says that a member's generated override extends it with `safeExtend`, which keeps the dev-only refusal on its object (STA-4029). No behaviour changes.
+- Updated dependencies [b28861a]
+- Updated dependencies [23f9404]
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [6aa3de5]
+- Updated dependencies [a758c17]
+- Updated dependencies [0b28e1c]
+- Updated dependencies [7d6999a]
+- Updated dependencies [63ce4ec]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [fb4972d]
+- Updated dependencies [7345f08]
+- Updated dependencies [9ae2cfa]
+- Updated dependencies [1026715]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+- Updated dependencies [ff37f93]
+- Updated dependencies [57cf299]
+- Updated dependencies [ef7a475]
+- Updated dependencies [d27fa09]
+- Updated dependencies [b90acb3]
+- Updated dependencies [70f442b]
+- Updated dependencies [d2a50af]
+- Updated dependencies [d88fdaa]
+- Updated dependencies [f1e402b]
+- Updated dependencies [324d78c]
+- Updated dependencies [5c7f443]
+- Updated dependencies [80dee5c]
+- Updated dependencies [7c3699c]
+- Updated dependencies [47cb720]
+- Updated dependencies [1590f47]
+- Updated dependencies [33a32a6]
+- Updated dependencies [f135059]
+- Updated dependencies [d80908e]
+- Updated dependencies [7743733]
+- Updated dependencies [8e10606]
+- Updated dependencies [6374f52]
+- Updated dependencies [c497af8]
+- Updated dependencies [bdefc19]
+- Updated dependencies [af62775]
+- Updated dependencies [b497540]
+- Updated dependencies [139b2f7]
+- Updated dependencies [bc5e0b6]
+- Updated dependencies [9c9cf95]
+- Updated dependencies [a519cb0]
+- Updated dependencies [e57ebe3]
+- Updated dependencies [ae71c4f]
+- Updated dependencies [e5cf005]
+- Updated dependencies [0c97d2f]
+- Updated dependencies [8144045]
+- Updated dependencies [26fbc08]
+- Updated dependencies [709c80a]
+- Updated dependencies [7d8d35f]
+- Updated dependencies [eb088e1]
+- Updated dependencies [9256b5b]
+- Updated dependencies [7036724]
+- Updated dependencies [be114b6]
+- Updated dependencies [a05c8a2]
+- Updated dependencies [cc206ea]
+- Updated dependencies [7557c6f]
+- Updated dependencies [6e55de0]
+- Updated dependencies [a695726]
+- Updated dependencies [00530b1]
+- Updated dependencies [18abaa9]
+- Updated dependencies [f30737a]
+  - @stackra/actions@0.37.0
+  - @stackra/ui@0.37.0
+  - @stackra/panel@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/iam@0.37.0
+  - @stackra/settings@0.37.0
+  - @stackra/tenancy@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/database@0.37.0
+  - @stackra/transport@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/query@0.37.0
+  - @stackra/outbox@0.37.0
+  - @stackra/privacy@0.37.0
+  - @stackra/queue@0.37.0
+  - @stackra/scheduler@0.37.0
+  - @stackra/events@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/clients@0.37.0
+  - @stackra/scope@0.37.0
+  - @stackra/model@0.37.0
+  - @stackra/storage@0.37.0
+  - @stackra/errors@0.37.0
+  - @stackra/market-packs@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

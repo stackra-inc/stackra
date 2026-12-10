@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2e65a343d5225c51",
+    "hash": "5b396bf158c5167c",
     "heroDoc": "vendor/heroui/native/bottom-sheet.json",
     "propsFiles": [
       "ui/src/native/drawer/drawer-back.props.ts",
@@ -61,7 +61,7 @@
           "type": "\"full\" | \"narrow\" | \"standard\" | \"wide\""
         },
         {
-          "deprecated": "Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640). Removed in the\nnext minor release.",
+          "deprecated": "Since 0.37.0. Use `width`: `sm` is `narrow` (400), `md` (560) and `lg` (720) are `standard` (640).\nRemoved in 0.38.0.",
           "description": "The old width of a side drawer, drawn at the nearest step of `width`; `width` wins when both are given.",
           "name": "size",
           "required": false,

@@ -1,5 +1,106 @@
 # @stackra/infra-observability
 
+## 0.37.0
+
+### Minor Changes
+
+- 32bd94a: The runtime now emits the series the service-level objectives read (STA-2854, ADR 0184 decisions 1 and 3). `Metrics.histogram` takes optional `HistogramOptions` (a unit and explicit bucket bounds), and `@stackra/contracts` exports `HTTP_SERVER_DURATION` (`http.server.request.duration`, seconds, the semantic-convention bounds). `OtlpMetricsDriver` buckets a histogram by the bounds its first recording advises and writes the advised `unit`, so Prometheus names it `http_server_request_duration_seconds`; unusable bounds fall back to the default. `serveGuardedCall` (`@stackra/app/server`) records every answered call in that histogram with `http.request.method`, `http.route` and `http.response.status_code` (429 for a rate-limited call, 500 for one that throws) when given `metrics`, and the generated HTTP adapter hands it the bound `Metrics`. `prometheusSloRules` adds a `SloIndicatorMissing` warning per objective (the series absent for 15 minutes) and `PrometheusAlertingRule` an optional `for`; burn rates are never scaled below 1, so a short window no longer opens a ticket for a service inside its budget. The integration fixtures run the pinned collector and Prometheus as binaries when `STACKRA_OTELCOL_BIN` and `STACKRA_PROMETHEUS_DIR` name them, and an end-to-end test proves served calls reach the rules through a real collector and Prometheus.
+- d855108: A production watch for every member app (STA-3695, lifted from Tanel's launch watch). Uptime monitors only say a host
+  answers; the watch is a read-only Playwright smoke against the live hosts that says the page works, every 15 minutes
+  and after each deploy.
+  
+  - `@stackra/testing/e2e` adds the watch:
+    - `prodWatchPreset`: the prod config, one project per locale, device and colour scheme (EN and AR, desktop and
+      phone, light and dark).
+    - `watchFaults`: page errors, first-party console errors, first-party 4xx and 5xx responses, broken images,
+      horizontal overflow and empty headings.
+    - `blockWrites`: every first-party write is answered in the browser, so production gets nothing.
+    - `faultSignature` and `dedupeFaults`: one fault across variants is one alert, and a quieted fault none.
+    - `appendFaults`: the findings file. `fileFaults` and `fileFindings` open one issue per fault, and a repeat comments
+      on the open one.
+    - `linearFaultTracker`: the Linear driver of the `FaultTracker` port.
+  - `@stackra/runway` reads `observability.prodWatch` (`config`, `environments`, `everyMinutes`, `afterDeploy`):
+    - `prodWatchPlan(root, environment)` is the watch of one environment, with `PROD_WATCH_DEFAULTS` filled in
+      (production, every 15 minutes, after each deploy).
+    - `prodWatchUnits` renders its systemd user timer and service.
+    - The root JSON schema lists the block.
+  - `@stackra/cli`: `stackra deploy` runs the watch once after a deploy of a watched environment. The watch files its own
+    faults and never changes the deploy's exit code. The new `stackra prod-watch run --env <environment>` runs it now,
+    and `stackra prod-watch units` prints the timer and the cron line.
+  - `@stackra/infra-observability` accepts the same block, so a runway that declares a watch keeps its monitors.
+- 74087a7: The root runway can declare service-level objectives (STA-2854, ADR 0184 decision 3): `observability.slos.objectives` lists, per service, an availability target, a latency target (percent of requests within `thresholdMs`, a bucket bound of `http.server.request.duration`) or both, over `slos.windowDays` (7 to 90, default 30). `observabilityPlan` now returns `slos.windowDays`, `slos.objectives` and `slos.burnRateAlerts`: the four multi-window, multi-burn-rate alerts of the Google SRE workbook per objective (page at 14.4x over 1h/5m and 6x over 6h/30m, ticket at 3x over 1d/2h and 1x over 3d/6h for 30 days, scaled to the window), and refuses an objective of an unknown service, one listed twice or an off-bucket threshold. The new `prometheusSloRules(plan, options?)` renders them as a Prometheus rule file for the LGTM stack (recording rules `slo:sli_error:ratio_rate<window>` and `SloErrorBudgetBurn` alerts with `severity`, both windows and the runbook link); `promtool test rules` on a real Prometheus proves them in the package's integration tests. `observabilityStack(plan).outputs` adds `slos`. The runway schema (`schema/root.json`) accepts the two new keys. A runbook for the alert is in the docs (`runbooks/slo-burn-rate`).
+  
+  Breaking only for code that builds an `ObservabilityPlan` by hand: `slos` now also needs `windowDays`, `objectives` and `burnRateAlerts`.
+- b94c94d: The uptime monitors no longer depend on the Better Stack MCP tools (STA-3706). At Tanel's launch those tools failed to
+  load, and nothing else could create the monitors.
+  
+  - `uptimeMonitorSpec(project, target)` is the one definition of a monitor, in the Better Stack Uptime API's own fields.
+    The Pulumi program (`uptimeMonitors`) now builds from it, and so do the API fallback and an agent's MCP path. A
+    monitor is the same whichever path made it.
+  - `./node` adds `applyUptimeMonitors({ token, specs, dryRun })`, which creates the missing monitors and updates the
+    changed ones by name, never deletes, and writes nothing in a dry run. It also adds `listUptimeMonitors({ token })`,
+    every monitor with its status, and `runUptimeCommand`.
+  - The new `stackra-uptime` binary runs `plan`, `list` and `apply [--dry-run]` from the root runway's
+    `observability.uptime`. The token is `BETTERSTACK_UPTIME_API_TOKEN` from the vault, in the environment only. `list`
+    exits 1 when a monitor is down. A refused call throws `UptimeApiError` with the method, path and status, never the
+    token. The client follows the list's next page only on the Better Stack origin, so the token is never sent elsewhere.
+  - The README lists the fallback next to the Pulumi and MCP paths.
+
+### Patch Changes
+
+- be4b2f7: The turbo cache example in `turboCache()` now names `turbo.figentra.com`, the shared main address of the Turborepo remote cache for every Figentra product (STA-3828). Core's own turbo settings (`TURBO_API`, kept with the team `stackra` in the `ci/build/turbo` scope), its uptime monitors and every `# yaml-language-server: $schema=` editor link now name `turbo.figentra.com` and `static.figentra.com`. The old hosts `turbo.stackra.figentra.com` and `static.stackra.figentra.com` stay attached to the same Workers as full aliases, never redirects: the static Worker accepts a schema `$id` on either host (`STATIC_HOSTS`) and serves every path on both, so published schemas already pinned to `static.stackra.figentra.com` keep resolving, and an existing schema's `$id` is not rewritten.
+  
+  The `@stackra/infra-observability` README example and its core monitoring test now name `turbo.figentra.com` and `static.figentra.com` for the turbo cache and static monitors.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [dac959f]
+- Updated dependencies [c9b8037]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [79db420]
+- Updated dependencies [11ecbb1]
+- Updated dependencies [7345f08]
+- Updated dependencies [d855108]
+- Updated dependencies [1ff0cb6]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [d114007]
+- Updated dependencies [fa3ae59]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [59bd64d]
+- Updated dependencies [66f4d11]
+- Updated dependencies [78766ae]
+- Updated dependencies [12b5b1e]
+- Updated dependencies [caed5a9]
+- Updated dependencies [1d4fa1d]
+- Updated dependencies [dff2483]
+- Updated dependencies [6de7369]
+- Updated dependencies [b4266e3]
+- Updated dependencies [6b7072c]
+- Updated dependencies [48f64bb]
+- Updated dependencies [91075e4]
+- Updated dependencies [dc7315a]
+- Updated dependencies [e945ca2]
+- Updated dependencies [c3f4c2e]
+- Updated dependencies [7996edf]
+- Updated dependencies [3b38a38]
+- Updated dependencies [f921977]
+- Updated dependencies [f4efc7c]
+- Updated dependencies [74087a7]
+- Updated dependencies [e8d4e36]
+- Updated dependencies [daf2fba]
+- Updated dependencies [256d144]
+- Updated dependencies [fd69880]
+- Updated dependencies [4157792]
+- Updated dependencies [f18c259]
+- Updated dependencies [f30737a]
+  - @stackra/runway@0.37.0
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

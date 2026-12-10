@@ -1,5 +1,32 @@
 # @stackra/seo
 
+## 0.37.0
+
+### Minor Changes
+
+- 7974a56: Every surface can now write a complete page head from the SEO chain instead of hand-written tags (STA-3788). `headTags` turns a resolved head into the title, description, robots, canonical and hreflang links, Open Graph (with `og:locale` and its alternates and the image's size, type and alt text), the X large-image card, `theme-color` for light and dark, and the JSON-LD blocks; `renderHeadTags` writes them as escaped HTML for a page built as a string. New builders: `breadcrumbListJsonLd`, `webSiteJsonLd` (with its `SearchAction`), `organizationJsonLd`, `ogLocale`, `webManifest` (`site.webmanifest`) and `writeIco` (`favicon.ico` from PNGs); `./server` adds `renderIconPng`, the brand mark as a square PNG. Share cards: `renderOgImage(card, { fonts })` sets a card in supplied faces with no font fetch, and a card can carry its `section` line, the site's `wordmark` and the `typeface` its fonts name (`OgFont` type in `./contracts`).
+- b99673e: Serve `/.well-known/security.txt` (RFC 9116) from `@stackra/seo` (STA-3552). `SeoConfig` gains a `securityTxt` field
+  (contacts, `expiresInDays`, encryption, acknowledgments, policy, hiring and preferred languages; no contact by default,
+  so nothing is served until a site sets one). `securityTxt()` writes the text and refuses a value that would add a field
+  or has the wrong scheme; `securityTxtResponse()` answers the well-known path with `text/plain; charset=utf-8`, a rolling
+  expiry at midnight UTC and the site's canonical URL, and redirects the legacy `/security.txt` with a `301`.
+
+### Patch Changes
+
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [e8c0bf2]
+- Updated dependencies [59bd64d]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/support@0.37.0
+  - @stackra/i18n@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes

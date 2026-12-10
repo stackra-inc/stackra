@@ -1,5 +1,27 @@
 # @stackra/native-spotlight
 
+## 0.37.0
+
+### Patch Changes
+
+- 7d6999a: These members now ship expo 57.0.29, the last release below 57.0.30 (STA-1177): the native members as their `expo`
+  peer, and the mobile template line as its `expo` dependency. pnpm's trust policy refused expo 57.0.30 and 57.0.31
+  because their trust evidence changed, and the mobile catalog stays below 57.0.30 until that change is explained. An
+  app on expo 57.0.30 sees a peer warning from the native members until it moves to 57.0.29.
+- Updated dependencies [4c69ecf]
+- Updated dependencies [12192e7]
+- Updated dependencies [efa4706]
+- Updated dependencies [ed73bf9]
+- Updated dependencies [32bd94a]
+- Updated dependencies [007c81a]
+- Updated dependencies [ea2d929]
+- Updated dependencies [e8c0bf2]
+  - @stackra/contracts@0.37.0
+  - @stackra/config@0.37.0
+  - @stackra/container@0.37.0
+  - @stackra/validation@0.37.0
+  - @stackra/platform@0.37.0
+
 ## 0.36.1
 
 ### Patch Changes
