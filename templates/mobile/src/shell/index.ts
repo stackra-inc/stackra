@@ -6,5 +6,5 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2).
  */
-export type { MobileScreen } from "./types/mobile-screen.type";
-export type { MobileShell } from "./types/mobile-shell.type";
+export type { MobileScreen } from "#src/shell/types/mobile-screen.type";
+export type { MobileShell } from "#src/shell/types/mobile-shell.type";

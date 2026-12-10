@@ -18,9 +18,9 @@ import type { ComponentType, ReactElement } from "react";
 import { ActivityIndicator, useColorScheme, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { HomeScreen } from "./screens/home-screen";
-import { titleOf } from "./shell/functions/title-of.function";
-import { useShellStart } from "./shell/hooks/use-shell-start";
+import { HomeScreen } from "#src/screens/home-screen";
+import { titleOf } from "#src/shell/functions/title-of.function";
+import { useShellStart } from "#src/shell/hooks/use-shell-start";
 
 void SplashScreen.preventAutoHideAsync();
 

@@ -10,11 +10,11 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2); ADR 0436 (decision 3).
  */
-import { SCREEN_NAME } from "../constants/screen-name.constant";
-import type { MobileScreen } from "../types/mobile-screen.type";
-import type { MobileShell } from "../types/mobile-shell.type";
-import type { ProductModule } from "../types/product-module.type";
-import type { RegisteredScreens } from "../types/registered-screens.type";
+import { SCREEN_NAME } from "#src/shell/constants/screen-name.constant";
+import type { MobileScreen } from "#src/shell/types/mobile-screen.type";
+import type { MobileShell } from "#src/shell/types/mobile-shell.type";
+import type { ProductModule } from "#src/shell/types/product-module.type";
+import type { RegisteredScreens } from "#src/shell/types/registered-screens.type";
 
 /** The message of a thrown value. */
 function messageOf(error: unknown): string {

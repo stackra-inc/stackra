@@ -6,9 +6,9 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2).
  */
-import { RTL_LANGUAGES } from "../constants/rtl-languages.constant";
-import { SHELL_MESSAGES } from "../constants/shell-messages.constant";
-import type { ShellMessages } from "../types/shell-messages.type";
+import { RTL_LANGUAGES } from "#src/shell/constants/rtl-languages.constant";
+import { SHELL_MESSAGES } from "#src/shell/constants/shell-messages.constant";
+import type { ShellMessages } from "#src/shell/types/shell-messages.type";
 
 /**
  * The shell's words for the device.

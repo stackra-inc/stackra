@@ -6,7 +6,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0439 (decision 2); the Arabic voice rules (plain, direct, no transliteration).
  */
-import type { ShellMessages } from "../types/shell-messages.type";
+import type { ShellMessages } from "#src/shell/types/shell-messages.type";
 
 /** The shell's words, by language. */
 export const SHELL_MESSAGES: Readonly<Record<string, ShellMessages>> = Object.freeze({
