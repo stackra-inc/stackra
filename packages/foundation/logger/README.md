@@ -102,16 +102,35 @@ sender (`fetch` only, no OpenTelemetry SDK):
   with the error's code or class name (never its message). Spans nest through `AsyncLocalStorage`, taken with
   `process.getBuiltinModule` so `.` keeps no `node:` import; without it (a browser) every span is a root.
   `continueTrace` joins an inbound `traceparent` and stamps every span with the edge's `requestId`; the server app of
-  `@stackra/app` calls it for each request. `traceSampleRatio` samples new traces; a continued trace follows its
+  `@stackra/app` calls it for each request. `traceSampleRatio(config)` samples new traces (below); a continued trace follows its
   caller's flag. `parseTraceparent` and `formatTraceparent` are the W3C helpers.
 - `OtlpMetricsDriver` (the `Metrics` port, driver name `otlp`) aggregates counters, gauges and explicit-bucket
   histograms per name and attribute set, and every `metricIntervalMs` POSTs their cumulative values to
   `<endpoint>/v1/metrics`. A histogram is bucketed by the bounds its first recording advises (`HistogramOptions`, such
   as `HTTP_SERVER_DURATION`'s seconds bounds) and carries the advised `unit`, so a Prometheus backend names it
   `<name>_seconds`; without advice it uses the OpenTelemetry default bounds, tuned for milliseconds. A lost send loses no count; past `maxQueue` series a new one is
-  dropped.
+  dropped and counted in `telemetry.dropped`.
 
 A failing collector never reaches the traced or measured code.
+
+### Hardening and per-environment defaults (STA-3956)
+
+- **Timeout and one retry.** Every request is abandoned after `exportTimeoutMs` (10 seconds). A network error, the
+  timeout, a 408, a 429 or a 5xx is sent once more after a jittered pause of 250 to 750 ms; another 4xx is the
+  collector refusing the batch and is dropped at once. `flush()` waits for the retry too.
+- **`telemetry.dropped{signal, reason}`.** Every drop of the three exporters (`queue_full`, `timeout`,
+  `send_failed`, `rejected`, `encode_failed`) and every series the metrics cap refuses (`series_cap`) is counted in one
+  per-process ledger (`telemetryDrops()`), which `OtlpMetricsDriver` exports on each collection as the monotonic
+  counter `TELEMETRY_DROPPED_METRIC`. Alert on its rate.
+- **Sampling by environment.** `traceSampleRatios` holds the share of new traces sampled in each environment
+  (`TRACE_SAMPLE_RATIOS`: `1` in `dev`, `test`, `preview` and `staging`, `0.1` in `production`), picked by
+  `STACKRA_ENVIRONMENT` (`runningEnvironment`, runtime only). Set one environment's share in runway
+  (`traceSampleRatios.production: 0.25`), or `traceSampleRatio` for one share everywhere. `traceSampleRatio(config)`
+  gives the share in effect.
+- **Better Stack.** Better Stack ingests OTLP: point `endpoint` at the source's OTLP host and keep its token in the
+  headers secret (`Authorization=Bearer <token>`); there is no separate driver (ADR 0184 amendment of 9 Dec 2026).
+- **Workers.** The tracer's async context is `process.getBuiltinModule("node:async_hooks")`, which a Worker with
+  `nodejs_compat` offers; without it (no `process`), every span is a root and the work still runs.
 
 `pnpm --filter @stackra/logger test:int` proves the three drivers against a real OpenTelemetry Collector (the pinned
 contrib 0.165.0 image in Testcontainers, or that release's binary when `STACKRA_OTELCOL_BIN` names it): the collector's

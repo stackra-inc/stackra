@@ -6,10 +6,12 @@
  *          bucketed by the bounds its first recording advises (`HistogramOptions`, e.g. the seconds bounds of
  *          `HTTP_SERVER_DURATION`) and carries the advised unit, else by `HISTOGRAM_BOUNDS` (milliseconds).
  * Boundary: no vendor SDK: web-standard `fetch` only. Recording never throws: a negative counter delta or a non-finite
- *           value is ignored, and past `maxQueue` distinct series a new one is dropped, so a runaway attribute cannot
- *           grow memory without bound. Values are cumulative, so a lost send loses no count: the next export carries
- *           it. With no endpoint nothing is recorded. `flush()` and shutdown export once more and wait. Advised bounds
- *           that are empty, not finite or not strictly ascending are ignored for the default.
+ *           value is ignored, and past `maxQueue` distinct series a new one is dropped and counted, so a runaway
+ *           attribute cannot grow memory without bound. Every export also carries `telemetry.dropped{signal, reason}`,
+ *           the per-process drop ledger of all three OTLP exporters and of this cap (STA-3956). Values are
+ *           cumulative, so a lost send loses no count: the next export carries it. With no endpoint nothing is
+ *           recorded. `flush()` and shutdown export once more and wait. Advised bounds that are empty, not finite or
+ *           not strictly ascending are ignored for the default.
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 1: OpenTelemetry, OTLP for every signal); ADR 0147 (decision 3); ADR 0173.
  */
@@ -20,9 +22,12 @@ import type { HistogramOptions, TraceAttributes } from "@stackra/contracts";
 
 import type { OtlpConfig } from "#config/otlp.config";
 import { HISTOGRAM_BOUNDS } from "#core/constants/histogram-bounds.constant";
+import { TELEMETRY_DROPPED_METRIC } from "#core/constants/telemetry-dropped-metric.constant";
 import { collectorEndpoint } from "#core/functions/collector-endpoint.function";
 import { otlpExporter } from "#core/functions/otlp-exporter.function";
 import { otlpMetricsBody } from "#core/functions/otlp-metrics-body.function";
+import { recordTelemetryDrop } from "#core/functions/record-telemetry-drop.function";
+import { telemetryDrops } from "#core/functions/telemetry-drops.function";
 import type { MetricPoint } from "#core/types/metric-point.type";
 import type { OtlpExporter } from "#core/types/otlp-exporter.type";
 
@@ -154,7 +159,11 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
     const key = `${kind}\u0000${name}\u0000${JSON.stringify(Object.entries(attributes).sort(([a], [b]) => (a < b ? -1 : 1)))}`;
     let series = this.series.get(key);
     if (series === undefined) {
-      if (this.series.size >= this.config.maxQueue) return undefined;
+      if (this.series.size >= this.config.maxQueue) {
+        // Counted, never silent: the recording is lost, and `telemetry.dropped{reason: series_cap}` says so.
+        recordTelemetryDrop("metrics", "series_cap", 1);
+        return undefined;
+      }
       const bounds = validBounds(options.bounds) ? [...options.bounds] : HISTOGRAM_BOUNDS;
       series = {
         kind,
@@ -174,7 +183,10 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
     return series;
   }
 
-  /** Queues one point per series with the values as they are now. */
+  /**
+   * Queues one point per series with the values as they are now, then one `telemetry.dropped` point per row of the
+   * drop ledger (outside the series cap, so the count of what the cap dropped is never itself dropped).
+   */
   private collect(): void {
     const timeMs = Date.now();
     for (const series of this.series.values()) {
@@ -201,6 +213,15 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
         ...(series.unit === undefined ? {} : { unit: series.unit }),
       });
     }
+    for (const { signal, reason, count } of telemetryDrops())
+      this.exporter.push({
+        kind: "sum",
+        name: TELEMETRY_DROPPED_METRIC,
+        attributes: { signal, reason },
+        startMs: this.startMs,
+        timeMs,
+        value: count,
+      });
   }
 
   /** Starts the export interval once. */

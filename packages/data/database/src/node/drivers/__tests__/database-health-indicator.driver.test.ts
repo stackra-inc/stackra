@@ -56,6 +56,24 @@ function indicator(
   return new DatabaseHealthIndicatorDriver(port, config);
 }
 
+/** An indicator whose capacity probe answers `capacity` (STA-3956); `health` overrides the shipped fields. */
+function withCapacity(
+  capacity: { share: number; lag: number },
+  health: Partial<DatabaseConfig["health"]> = {},
+): DatabaseHealthIndicatorDriver {
+  const execute = (sql: string): Promise<unknown> =>
+    Promise.resolve(sql.includes("pg_stat_activity") ? [capacity] : []);
+  const port = { em: () => ({ execute }) } as unknown as Database;
+  return new DatabaseHealthIndicatorDriver(
+    port,
+    buildConfig(DatabaseConfig, {
+      values: {
+        health: { timeout: Duration.seconds(2), critical: true, rowSecurity: false, ...health },
+      },
+    }),
+  );
+}
+
 afterEach(() => {
   calls.length = 0;
   vi.useRealTimers();
@@ -69,7 +87,9 @@ describe("DatabaseHealthIndicatorDriver", () => {
     const report = await probe.check();
     expect(report.status).toBe("up");
     expect(report.latency).toMatch(/^P/);
-    expect(calls).toEqual([["select 1"]]);
+    expect(
+      calls.map((call) => (String(call[0]).includes("pg_stat_activity") ? "capacity" : call[0])),
+    ).toEqual(["select 1", "capacity"]);
   });
 
   it("is down, without throwing, when the probe fails, naming the error but not its message", async () => {
@@ -96,13 +116,15 @@ describe("DatabaseHealthIndicatorDriver", () => {
 
   it("reads no role unless rowSecurity is on", async () => {
     await indicator("answer").check();
-    expect(calls).toEqual([["select 1"]]);
+    expect(
+      calls.map((call) => (String(call[0]).includes("pg_stat_activity") ? "capacity" : call[0])),
+    ).toEqual(["select 1", "capacity"]);
   });
 
   it("is up with rowSecurity when the role can't bypass row-level security", async () => {
     const report = await indicator("answer", { rowSecurity: true }).check();
     expect(report.status).toBe("up");
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     expect(String(calls[1]?.[0])).toContain("rolbypassrls");
   });
 
@@ -153,6 +175,29 @@ describe("DatabaseHealthIndicatorDriver", () => {
     expect(report).toEqual({
       status: "down",
       detail: "the database is open: its role could not be read",
+    });
+  });
+
+  describe("capacity (STA-3956)", () => {
+    it("is up while connections and replica lag are under their limits", async () => {
+      await expect(withCapacity({ share: 0.5, lag: 0 }).check()).resolves.toMatchObject({
+        status: "up",
+      });
+    });
+
+    it("is degraded, still serving, past the connection share", async () => {
+      const report = await withCapacity({ share: 0.95, lag: 0 }).check();
+      expect(report.status).toBe("degraded");
+      expect(report.detail).toContain("95% of the database's connections");
+    });
+
+    it("is degraded when a replica lags past its limit, which runway may set", async () => {
+      const report = await withCapacity(
+        { share: 0.1, lag: 12 },
+        { maxReplicaLag: Duration.seconds(10) },
+      ).check();
+      expect(report.status).toBe("degraded");
+      expect(report.detail).toContain("12 seconds behind");
     });
   });
 });

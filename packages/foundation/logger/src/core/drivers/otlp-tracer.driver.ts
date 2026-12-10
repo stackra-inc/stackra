@@ -23,6 +23,7 @@ import { formatTraceparent } from "#core/functions/format-traceparent.function";
 import { otlpExporter } from "#core/functions/otlp-exporter.function";
 import { otlpTracesBody } from "#core/functions/otlp-traces-body.function";
 import { parseTraceparent } from "#core/functions/parse-traceparent.function";
+import { traceSampleRatio } from "#core/functions/trace-sample-ratio.function";
 import type { FinishedSpan } from "#core/types/finished-span.type";
 import type { OtlpExporter } from "#core/types/otlp-exporter.type";
 import type { SpanContext } from "#core/types/span-context.type";
@@ -117,7 +118,8 @@ export class OtlpTracerDriver extends Driver(Tracer) {
     const context: SpanContext = {
       traceId: parent?.traceId ?? randomHex(16),
       spanId: randomHex(8),
-      sampled: parent?.sampled ?? Math.random() < this.config.traceSampleRatio,
+      // A new trace is sampled at the environment's share (`traceSampleRatios`) unless runway sets one share.
+      sampled: parent?.sampled ?? Math.random() < traceSampleRatio(this.config),
     };
     const recorded: Record<string, string | number | boolean> = {
       ...attributes,

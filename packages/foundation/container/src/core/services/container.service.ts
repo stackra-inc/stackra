@@ -3,7 +3,7 @@
  * Purpose: `Container`, the DI container: it merges the generated wirings of a member and its dependencies, loads the
  *          selected driver of every port, builds each binding with the constructor tokens gen read from its declared
  *          parameter types, keeps singletons per container and request instances per `forRequest()`, runs every
- *          Explorer once, shuts instances down on `close()`, and answers `getAll(Base)`, the multi-binding: every
+ *          Explorer once, shuts instances down on `close()` (each hook isolated and bounded, STA-3956), and answers `getAll(Base)`, the multi-binding: every
  *          booted class that extends a base another module owns (a guard contributed to a checkout gate). `bindings()`
  *          lists what it can build by name (token, scope, lifetime, class) for tooling, never an instance.
  * Boundary: classes (and `named(Port, "x")`) are the only tokens; no reflect-metadata, no `design:paramtypes`, no
@@ -21,12 +21,14 @@
 import { Clock, Port } from "@stackra/contracts";
 
 import { Explorer } from "#core/bases/explorer.base";
+import { CLOSE_HOOK_TIMEOUT_MS } from "#core/constants/close-hook-timeout.constant";
 import { Lifetime } from "#core/decorators/lifetime.decorator";
 import { SystemClockDriver } from "#core/drivers/system-clock.driver";
 import { UnboundTokenError } from "#core/errors/unbound-token.error";
 import { UnresolvedPortError } from "#core/errors/unresolved-port.error";
 import { kindOf } from "#core/functions/kind-of.function";
 import { named } from "#core/functions/named.function";
+import { shutdownWithin } from "#core/functions/shutdown-within.function";
 import { DiscoveryService } from "#core/services/discovery.service";
 import type { AnyClass } from "#core/types/any-class.type";
 import type { ContainerBindingEntry } from "#core/types/container-binding-entry.type";
@@ -349,16 +351,33 @@ export class Container {
 
   /**
    * Calls `onApplicationShutdown()` on every instance this container built that has one, last built first, and
-   * forgets them. Overrides belong to whoever passed them and are left alone.
+   * forgets them. Overrides belong to whoever passed them and are left alone. Each hook runs in its own try and is
+   * given at most `hookTimeoutMs` (STA-3956): one that throws, rejects or hangs never stops the hooks after it, so the
+   * telemetry drivers, built first and so shut down last, always flush. Once every hook has run, the failures are
+   * thrown together as one `AggregateError` naming each instance's class (never the hook's own message, which may
+   * carry a value).
+   *
+   * @param options - `hookTimeoutMs`: the longest one hook may take, in milliseconds (default 10 seconds).
+   * @throws AggregateError when a hook threw, rejected or ran past its timeout, after every other hook has run.
    */
-  async close(): Promise<void> {
+  async close(options: { readonly hookTimeoutMs?: number } = {}): Promise<void> {
+    const timeoutMs = options.hookTimeoutMs ?? CLOSE_HOOK_TIMEOUT_MS;
     // oxlint-disable-next-line unicorn/no-array-reverse -- reverses an array built here, which nothing else holds; toReversed is ES2023 and the base lib is ES2022
     const built = this.built.splice(0).reverse();
     this.cache.clear();
+    const failed: Error[] = [];
     for (const instance of built) {
       const shutdown = (instance as { onApplicationShutdown?: unknown }).onApplicationShutdown;
-      if (typeof shutdown === "function") await (shutdown as () => unknown).call(instance);
+      if (typeof shutdown !== "function") continue;
+      // oxlint-disable-next-line no-await-in-loop -- hooks run one at a time, last built first, by design
+      const failure = await shutdownWithin(instance, shutdown as () => unknown, timeoutMs);
+      if (failure !== undefined) failed.push(failure);
     }
+    if (failed.length > 0)
+      throw new AggregateError(
+        failed,
+        `${failed.length} shutdown hooks failed: ${failed.map((error) => error.message).join("; ")}`,
+      );
   }
 
   /** Builds or returns the instance of `token`, honouring its lifetime. */

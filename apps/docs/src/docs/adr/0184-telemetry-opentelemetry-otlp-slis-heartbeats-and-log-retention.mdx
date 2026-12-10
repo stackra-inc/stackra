@@ -40,3 +40,58 @@ planned — the telemetry port in `@stackra/logger` and the reporter port in `@s
 
 Supersedes: [0073](/adr/0073-observability-better-stack-sentry-encore) and [0020](/adr/0020-observability-and-crash-reporting). Sources: owner answers OB1–OB3, OB10, OB11 (`stackra-decisions-2026-10-19.md` L557, L560, 2026-10-20).
 Closes gaps C25 and C32.
+
+## Amendment, 9 Dec 2026 (STA-3956): the pipeline never drops silently, defaults per environment, health that sees capacity
+
+The observability audit of 9 Dec 2026 (theme T9) found that telemetry could be lost without anyone knowing, that
+every environment ran the same defaults, and that the health probes missed the problems that come before an outage.
+The owner approved the fix ("all approved"). It adds these rules to decisions 1, 4 and 5.
+
+1. **The exporter is bounded and retries once.** Every OTLP request of `@stackra/logger` (logs, traces, metrics) is
+   abandoned after `OtlpConfig.exportTimeoutMs` (10 seconds by default). A failure a retry can fix (a network error,
+   the timeout, a 408, a 429 or a 5xx) is sent once more after a jittered pause of 250 to 750 milliseconds, so a
+   collector restart loses nothing and many instances do not retry in step. Another 4xx is the collector refusing the
+   batch and is not retried.
+2. **Every drop is a metric.** What the exporters drop (queue overflow, a failed or refused send, a timeout, a batch
+   that cannot be encoded) and every series the metrics driver's cap refuses goes into one per-process ledger, which
+   the OTLP metrics driver exports on each collection as the monotonic counter `telemetry.dropped` with the attributes
+   `signal` and `reason`. An alert on its rate is how an operator learns the pipeline is losing data. The ledger
+   carries codes only, never a message or a URL (decision 6).
+3. **Defaults change by environment, as configuration.** The share of new traces sampled is
+   `OtlpConfig.traceSampleRatios`, one value per environment (`TRACE_SAMPLE_RATIOS`: all of them in `dev`, `test`,
+   `preview` and `staging`, one in ten in `production`), picked by `STACKRA_ENVIRONMENT` read in the runtime only. An
+   explicit `traceSampleRatio` still applies in every environment. A continued trace always follows its caller's flag.
+   Runway sets either per environment; no code branches on an environment name. The log reporter stays `console` by
+   default; a deployed environment selects `otlp` in runway's `defaults.service.config` (`logger.logging.reporter`),
+   which the app template writes (STA-4005).
+4. **Shutdown always flushes.** `Container.close()` runs each `onApplicationShutdown()` hook in its own try, bounded
+   by `hookTimeoutMs` (10 seconds), and reports the failures together once every hook has run. A hung pool or a
+   throwing hook can no longer stop the telemetry drivers, built first and shut down last, from flushing.
+5. **Health sees capacity, and answers in time.** The database indicator also reads the share of `max_connections` in
+   use and a read replica's replay lag, and reports `degraded` (still serving) past `health.maxConnectionShare` (0.9)
+   or `health.maxReplicaLag` (30 seconds). The service's `migrations` check is bounded (5 seconds), so a database
+   that hangs makes it `down` instead of holding `/readyz` open.
+6. **Heartbeats do not depend on an interval firing (decision 4).** `HeartbeatService.during` beats as the work starts
+   and as it settles, which a Worker keeps even when its isolate never fires an interval, and still beats every
+   `minInterval` in between where timers run.
+7. **Retention is checked (decision 5).** The repo check `log-retention` (`@stackra/repo-checks`) holds every runway
+   file's `observability.logs` to 30 days searchable and 13 months archived; a file that keeps less is listed in
+   `LOG_RETENTION_ALLOWED` with its reason and follow-up. Core's own root keeps `coldMonths: 0` as such an entry: it
+   has no AWS account, so its archive moves to Cloudflare R2 with Logpush once infra-observability can provision one (STA-4003).
+8. **Better Stack is reached through OTLP.** ADR 0147 decision 1 lists a Better Stack driver. Better Stack ingests
+   OTLP over HTTP, so its source is an `OtlpConfig.endpoint` with the source token in `headersSecret`; no separate
+   driver or vendor SDK is added.
+
+The async context of the OTLP tracer on Workers comes from `process.getBuiltinModule("node:async_hooks")`, which a
+Worker with `nodejs_compat` offers; a unit test simulates that runtime and one without `process`, and a run inside
+workerd is a follow-up (STA-4005).
+
+**Not yet applied (follow-ups under STA-3956):** an outbox backlog-age gauge and a scheduler last-tick indicator
+(STA-4002); Runway provisioning the OpenTelemetry Collector and writing each environment's endpoint, the CloudWatch
+archive and Cloudflare Logpush with an R2 archive (STA-4003); applying the SLO burn-rate rules and the Sentry projects
+from the members, with server-side scrubbing, and a dry run of the observability apply in CI (STA-4004); the app
+template's per-environment `defaults.service.config` and a workerd run of the tracer's context test (STA-4005).
+
+**Enforcement.** The exporter's conformance tests (`otlp-exporter.function.test.ts`: timeout, one retry, no retry
+on another 4xx, every drop in the ledger), the metrics driver's `telemetry.dropped` test, the container's
+`container-close.service.test.ts`, and the `log-retention` repo check in `pnpm validate`.

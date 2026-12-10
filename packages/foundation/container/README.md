@@ -77,7 +77,9 @@ class definition.
 driver (an override, then a test's choice, then the `default` a package's own wiring sets for its own tests, then the config field `selectedBy` names, then the only candidate), builds
 the singletons of the booted modules, and runs each Explorer once. A port nothing binds fails the boot with
 `UnresolvedPortError`, a plain `Error`. `forRequest()` gives a container that keeps `Lifetime.Request` instances;
-`close()` calls `onApplicationShutdown()` on what it built. `Clock` defaults to a system driver.
+`close()` calls `onApplicationShutdown()` on what it built, last built first, each hook in its own try and bounded by
+`hookTimeoutMs` (10 seconds), so a throwing or hung hook never stops the telemetry flush; the failures come back
+together as one `AggregateError` naming each class once every hook has run (STA-3956). `Clock` defaults to a system driver.
 
 ### Driver names and products' own drivers
 

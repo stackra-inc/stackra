@@ -15,6 +15,9 @@ export interface OtlpExporter<T> {
   /** Sends every queued item and resolves once every send has finished or failed. */
   flush: () => Promise<void>;
 
-  /** Items dropped so far: past `maxQueue`, or in a batch the collector refused or never answered. */
+  /**
+   * Items dropped so far: past `maxQueue`, in a batch that failed to encode, or in one the collector refused or never
+   * answered within the timeout on its try and its one retry. Each drop is also in the `telemetry.dropped` ledger.
+   */
   readonly dropped: number;
 }

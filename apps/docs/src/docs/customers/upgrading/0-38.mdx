@@ -1,0 +1,99 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+#### Production samples one in ten new traces by default (STA-3956)
+
+**What changes.** `@stackra/logger`'s `OtlpConfig` picks the share of new traces sampled by the running environment
+(`STACKRA_ENVIRONMENT`), from the new `traceSampleRatios` (all of them in `dev`, `test`, `preview` and `staging`,
+`0.1` in `production`). `traceSampleRatio` is now optional: when runway sets it, it still applies in every
+environment. A trace continued from a caller still follows the caller's sampled flag
+([ADR 0184](/adr/0184-telemetry-opentelemetry-otlp-slis-heartbeats-and-log-retention), amendment of 9 Dec 2026).
+
+**How to find it.** `git grep -n "traceSampleRatio" -- '*runway.yaml' '*.ts'`. No hit in a service that sends traces
+in production means it now sends one in ten new traces there.
+
+**The edit.** To keep every trace in production, set the share in the service's runway (or in the root's
+`defaults.service.config`):
+
+```yaml
+environments:
+  production:
+    config:
+      logger.otlp:
+        traceSampleRatios:
+          production: 1
+```
+
+A host class that assigned `traceSampleRatio = 1` keeps working and still wins in every environment.
+
+#### `Container.close()` runs every shutdown hook, then throws once (STA-3956)
+
+**What changes.** `@stackra/container` runs each `onApplicationShutdown()` hook in its own try, bounded by
+`hookTimeoutMs` (10 seconds by default), so the telemetry drivers always flush. After every hook has run it throws one
+`AggregateError` naming each class whose hook threw, rejected or timed out. Before, the first throwing hook stopped
+the rest.
+
+**How to find it.** `git grep -n "\.close()" -- '*.ts' | grep -i container`. A hit that catches the error and reads
+its message or type expects a single hook's error.
+
+**The edit.** Catch `AggregateError` and read `error.errors`; each entry's message names the class (`OrdersPool threw
+TypeError`) and its `cause` holds the hook's own error. To give a slow hook longer, pass
+`container.close({ hookTimeoutMs: 30_000 })`.
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

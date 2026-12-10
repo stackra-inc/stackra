@@ -121,8 +121,31 @@ expect(collector.logs()).toEqual([
 ]);
 ```
 
-The drivers batch and send in the background; a collector that fails never reaches the traced code, and a lost batch
-is counted, not retried forever. Locally the default `console` reporter writes one JSON line per log.
+The drivers batch and send in the background; a collector that fails never reaches the traced code. Each request is
+abandoned after `exportTimeoutMs` (10 seconds) and a retryable failure is sent once more after a short jittered pause;
+what is still lost is counted and exported as the metric `telemetry.dropped{signal, reason}`, so alert on its rate.
+Locally the default `console` reporter writes one JSON line per log.
+
+The share of new traces sampled follows the environment: all of them before production, one in ten in production
+(`traceSampleRatios`). Change one environment's share in runway, or set `traceSampleRatio` for every environment:
+
+```yaml
+# runway.yaml (root): every service of the environment gets these values
+environments:
+  production:
+    defaults:
+      service:
+        config:
+          logger.logging:
+            reporter: otlp
+          logger.otlp:
+            traceSampleRatios:
+              production: 0.25
+```
+
+On shutdown every hook runs, each bounded by 10 seconds, so a hung connection pool never stops the telemetry drivers
+from flushing. The database health check reports `degraded` when more than 90% of the server's connections are in
+use or a read replica is more than 30 seconds behind (`database.health.maxConnectionShare`, `maxReplicaLag`).
 
 ## 3. Keep personal data out
 

@@ -5,7 +5,8 @@
  *          batch, a sample ratio above 1 or a sub-second metric interval; and the collector's order: runway's
  *          `endpoint` wins over `OTEL_EXPORTER_OTLP_ENDPOINT`, the variable is used when runway sets none, and with
  *          neither nothing is sent; a malformed variable is ignored with one warning naming it (never its value), a
- *          malformed runway value still fails; and the committed manifest asks runway's secret sync for nothing.
+ *          malformed runway value still fails; the per-environment trace sample shares and the runtime-only running
+ *          environment (STA-3956); and the committed manifest asks runway's secret sync for no new name.
  * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The environment is a plain record handed to
  *           `buildConfig`, never the process's own.
  * Runtime: node (vitest)
@@ -24,6 +25,8 @@ import { OtlpConfig } from "#config/otlp.config";
 import { OTLP_CONFIG_SCHEMA } from "#core/constants/otlp-config-schema.constant";
 import { collectorEndpoint } from "#core/functions/collector-endpoint.function";
 import { OtlpTracerDriver } from "#core/drivers/otlp-tracer.driver";
+import { TRACE_SAMPLE_RATIOS } from "#core/constants/trace-sample-ratios.constant";
+import { traceSampleRatio } from "#core/functions/trace-sample-ratio.function";
 import { OtlpOptions } from "#core/schemas/otlp-options.schema";
 
 /** A secret store with nothing in it: the collector's headers are not under test here. */
@@ -59,8 +62,46 @@ describe("OtlpConfig", () => {
       { batchSize: 0 },
       { traceSampleRatio: 1.5 },
       { metricIntervalMs: 10 },
+      { exportTimeoutMs: 10 },
+      { traceSampleRatios: { ...TRACE_SAMPLE_RATIOS, production: 2 } },
     ])
       expect(() => buildConfig(OtlpConfig, { values })).toThrow(ConfigInvalidError);
+  });
+});
+
+/** The share of new traces sampled when the runtime names `STACKRA_ENVIRONMENT`. */
+const at = (STACKRA_ENVIRONMENT: string): number =>
+  traceSampleRatio(buildConfig(OtlpConfig, { env: { STACKRA_ENVIRONMENT } }));
+
+describe("OtlpConfig's per-environment trace sampling (STA-3956)", () => {
+  it("samples all new traces before production and one in ten in production by default", () => {
+    expect(at("dev")).toBe(1);
+    expect(at("staging")).toBe(TRACE_SAMPLE_RATIOS.staging);
+    expect(at("production")).toBe(0.1);
+  });
+
+  it("lets runway set one environment's share, or one share for every environment", () => {
+    const env = { STACKRA_ENVIRONMENT: "production" };
+    expect(
+      traceSampleRatio(
+        buildConfig(OtlpConfig, {
+          env,
+          values: { traceSampleRatios: { ...TRACE_SAMPLE_RATIOS, production: 0.25 } },
+        }),
+      ),
+    ).toBe(0.25);
+    expect(
+      traceSampleRatio(buildConfig(OtlpConfig, { env, values: { traceSampleRatio: 1 } })),
+    ).toBe(1);
+  });
+
+  it("reads the running environment from the runtime only, never from runway", () => {
+    expect(() =>
+      buildConfig(OtlpConfig, { values: { runningEnvironment: "production" } }),
+    ).toThrow();
+    expect(() => buildConfig(OtlpConfig, { env: { STACKRA_ENVIRONMENT: "prod" } })).toThrow(
+      ConfigInvalidError,
+    );
   });
 });
 
@@ -172,6 +213,10 @@ describe("the committed manifest and runway's secret sync (review M3)", () => {
       }),
     );
     // runway's deploy plan syncs every row whose kind is not public: a logger host gains no name there.
-    expect((rows ?? []).filter((row) => row.kind !== "public")).toEqual([]);
+    // Beside it, only the runtime's own STACKRA_ENVIRONMENT (STA-2844, read into `runningEnvironment` by STA-3956),
+    // which the IAM, identity and tenancy stores already declare: the logger adds no new name to the sync.
+    expect((rows ?? []).filter((row) => row.kind !== "public").map((row) => row.name)).toEqual([
+      "STACKRA_ENVIRONMENT",
+    ]);
   });
 });
