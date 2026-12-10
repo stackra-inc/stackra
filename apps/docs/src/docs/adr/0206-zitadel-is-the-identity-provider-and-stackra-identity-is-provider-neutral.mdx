@@ -132,3 +132,29 @@ production platform with no variable); `@stackra/cli` tests: `stackra dev token`
 `devSignInUser` and `devIssuerSet` (refused in every deployed environment), `@stackra/iam` `seedDevOwner` (owner at
 the root through the production decision point, no one else), `@stackra/gen` `emitBoot` (the seed only after the
 database and only through `devSignInUser`).
+
+## Amendment 2026-12-09 (STA-3978): an access token only, a bounded lifetime, and dev sign-in never beside a real issuer
+
+**Context.** The 9 December security audit (authentication lane) found that decision 8's verification accepted any
+JWT the issuer signed for the audience: an ID token passed as an access token (F5: no `typ` or `crit` check), a token
+of any lifetime passed (F3), a deployed Worker given the developer's bindings would take dev tokens (F9), and a login
+link could add any scope, such as another project's audience (F10).
+
+**Decision.**
+
+1. `verifyBearerToken` refuses a header `typ` other than `at+jwt` or `JWT` (RFC 9068, RFC 7519; none passes), any
+   `crit` header (no extension is understood, RFC 7515 section 4.1.11), and a token carrying `nonce`, `at_hash` or
+   `c_hash`, which only an ID token carries.
+2. `BearerConfig.maxLifetimeSeconds` (default 43 200, ZITADEL's own default) refuses a configured-issuer token whose
+   `exp` minus `iat` is longer. Runway setting the issuer's access-token lifetime to 5 to 15 minutes, and then this
+   value to match, is a follow-up.
+3. Runway refuses `STACKRA_DEV_ISSUER_KEYS` as a Worker var or secret (`WORKER_RESERVED_VARIABLES`), and the Workers
+   boot refuses dev keys beside an issuer on a public host (`refuseDeployedDevSignIn`).
+4. `BffService.login` refuses a `scope` parameter that is neither one of `IdentityConfig.scopes` nor
+   `IdentityConfig.externalProviderScope` naming one provider id.
+
+**Consequences.** A client that sent an ID token as its bearer is refused (401). An app whose issuer mints tokens
+longer than 12 hours sets `maxLifetimeSeconds`. A login link that asked for extra scopes answers 400.
+
+**Enforcement.** `verify-bearer-token.function.test.ts`, `refuse-deployed-dev-sign-in.function.test.ts`,
+`worker-reserved-variables.constant.test.ts` and `bff.service.test.ts`.

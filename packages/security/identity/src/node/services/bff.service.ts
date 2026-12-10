@@ -93,6 +93,9 @@ const SESSION = z.object({ user: SESSION_USER_SCHEMA, sid: z.string().min(1), ex
 /** The sign-in request parameters a login link may pass on to the provider. */
 const PASSED_ON = ["acr_values", "max_age", "prompt"] as const;
 
+/** An external provider's id inside `IdentityConfig.externalProviderScope`. */
+const PROVIDER_ID = /^[A-Za-z0-9_-]+$/;
+
 /** The provider's endpoints. */
 type Endpoints = z.output<typeof DISCOVERY>;
 
@@ -207,6 +210,9 @@ export class BffService extends Service {
       ...(admission.challenge === undefined ? {} : { challenge: admission.challenge }),
     };
     const extra = (query.get("scope") ?? "").split(" ").filter((scope) => scope !== "");
+    // a login link adds only a scope this app asks for anyway, or an external provider's selection; never a scope
+    // that widens the token, such as another project's audience (STA-3978, audit F10)
+    if (!extra.every((scope) => this.admitsScope(scope))) return this.status(400);
     const authorize = new URL(endpoints.authorization_endpoint);
     authorize.search = new URLSearchParams({
       response_type: "code",
@@ -357,6 +363,17 @@ export class BffService extends Service {
    */
   protected admitLogin(_query: URLSearchParams): BffLoginAdmission {
     return {};
+  }
+
+  /**
+   * Whether a login link may add `scope`: one of `IdentityConfig.scopes`, or `IdentityConfig.externalProviderScope`
+   * naming one provider id (letters, digits, `_` and `-`).
+   */
+  protected admitsScope(scope: string): boolean {
+    if (this.identity.scopes.includes(scope)) return true;
+    const [before = "", after = ""] = this.identity.externalProviderScope.split("{id}");
+    if (!scope.startsWith(before) || !scope.endsWith(after)) return false;
+    return PROVIDER_ID.test(scope.slice(before.length, scope.length - after.length));
   }
 
   /** Whether a verified ID token's claims are taken on this surface; the base takes every verified token. */

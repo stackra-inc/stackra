@@ -41,6 +41,17 @@ export class BearerOptions extends Schema {
   })
   keysSeconds = 3600;
 
+  /**
+   * The longest an access token may live, `exp` minus `iat`, in seconds (60 to 86,400): a longer one is refused,
+   * however its signature reads (STA-3978). The default is ZITADEL's own 12 hours; set it to the issuer's configured
+   * access-token lifetime (5 to 15 minutes is the target) once runway sets that.
+   */
+  @Int({
+    min: 60,
+    max: 86_400,
+  })
+  maxLifetimeSeconds = 43_200;
+
   /** The issuer URL exactly as tokens carry it in `iss` (`https://auth.figentra.com`); empty refuses every token. */
   issuer = "";
 

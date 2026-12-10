@@ -41,6 +41,7 @@ describe("BearerConfig", () => {
     expect(config.audience).toBe("");
     expect(config.leewaySeconds).toBe(60);
     expect(config.keysSeconds).toBe(3600);
+    expect(config.maxLifetimeSeconds).toBe(43_200);
   });
 
   it("reads the issuer and audience from the environment", () => {

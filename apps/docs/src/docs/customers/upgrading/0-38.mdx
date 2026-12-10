@@ -1,0 +1,84 @@
+---
+title: "Upgrade to 0.38"
+description: "Move an app from 0.37.x to 0.38.0: what changes in the release line opened by the 9 Dec 2026 release freeze, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.38 release line (ADR 0013 decision 5) for every app on 0.37.x, written ahead of the release from the changesets waiting on main while 0.37.0 is frozen (9 Dec 2026): each change of 0.38.0 that asks something of an app, with what changes, how to find it and the exact edit, then the pins, the ordered steps, the checks and the rollback. Modelled on the 0.37 note and keeps its five sections (What changes, Pins, Steps, Verify, Roll back) so the release-note rule (repo-checks, RELEASE_NOTE_SECTIONS) holds it. Layout: each change sits under the area heading it belongs to ("Observability", "Errors"), so lanes that land in any order add their change under their own heading without touching another lane's lines; numbering follows the page order. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and a later break of the 0.38 line adds its own change here. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0147; ADR 0232; STA-2835. */}
+
+From **0.37.x** to **0.38.0** (pending). An app on 0.36 or earlier upgrades to 0.37 first
+([Upgrade to 0.37](/customers/upgrading/0-37)). Every `@stackra/*` package moves together, so you
+move them all at once.
+
+Every package is still `0.x`, so these changes ship as a minor release. Each change below names the
+apps that have work.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+### Observability
+
+{/* Observability changes of the 0.38 line (traces, logs, metrics) go below this line. */}
+
+### Errors
+
+{/* Error contract and error reporting changes of the 0.38 line go below this line. */}
+
+### Tokens
+
+#### The API takes access tokens only, of a bounded lifetime
+
+**What changes.** The bearer check refuses an ID token sent as an access token (a `nonce`,
+`at_hash` or `c_hash` claim, or a header `typ` other than `at+jwt` or `JWT`), any `crit` header,
+and a token that lives longer than `BearerConfig.maxLifetimeSeconds` (43,200 seconds, ZITADEL's
+default). A Worker refuses dev sign-in keys beside a public issuer, and runway refuses
+`STACKRA_DEV_ISSUER_KEYS` as a Worker var or secret. A BFF login link may add only the app's own
+scopes or an external provider's selection
+([ADR 0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral),
+amendment of 2026-12-09).
+
+**Find it.**
+
+```bash
+git grep -nE "id_token|idToken" -- 'src/**/*.ts' | grep -i "authorization\|bearer"
+git grep -n "STACKRA_DEV_ISSUER_KEYS" -- runway.yaml '*.runway.yaml' 'wrangler.*'
+```
+
+**Edit.** Send the access token as the bearer, never the ID token. Remove `STACKRA_DEV_ISSUER_KEYS`
+from any deployed Worker's settings. If your issuer mints access tokens longer than 12 hours, set
+`maxLifetimeSeconds` to their lifetime (or, better, shorten the lifetime at the issuer).
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.38.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository.
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Move the pins and install">
+    Set the `stackra` catalog to `0.38.0`, then run `stackra install`.
+  </Step>
+  <Step title="Regenerate">Run `stackra gen` in every service and commit what it writes.</Step>
+  <Step title="Apply the edits">
+    Make the edit of each change above whose `git grep` lines found a hit in your app.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.38.0`.
+- `stackra gen --check`, `stackra validate --repository`, `stackra typecheck` and `stackra verify`
+  pass.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`.
+
+If 0.38.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.

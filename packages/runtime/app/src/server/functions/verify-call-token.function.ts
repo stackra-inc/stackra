@@ -59,5 +59,7 @@ export async function verifyCallToken(
     leewaySeconds: config.leewaySeconds,
     now,
     keys: (kid) => keys.find(kid),
+    // the configured issuer's tokens only: the dev issuer mints its own lifetimes under `stackra dev`
+    maxLifetimeSeconds: config.maxLifetimeSeconds,
   });
 }
