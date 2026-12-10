@@ -91,6 +91,12 @@ or it is an entry of `DEV_ONLY_DEFAULTS_ALLOWED` (`<path>#<field>`, or `<path>#*
 deployment. `DEV_ONLY_DEFAULTS_BASELINE` lists the open gaps; it only goes down, and an entry whose field is refused is
 itself a finding.
 
+`checkLogRetention` (rule `log-retention`, ADR 0184 decision 5, amendment of 9 Dec 2026, STA-3956) holds every
+runway file's `observability.logs` to `LOG_RETENTION`: at least 30 days searchable (`hotDays`) and 13 months archived
+(`coldMonths`); a block left out takes infra-observability's defaults, which pass. A file that keeps less is an entry
+of `LOG_RETENTION_ALLOWED` with its reason and follow-up issue, and an entry whose file meets the floor is itself a
+finding, so the list only shrinks.
+
 `releaseNoteFindings` (rule `release-notes`, ADR 0013 decision 5, STA-2835) holds every breaking `@stackra/*` release
 from `RELEASE_NOTES_FLOOR` (0.30.0) on to a written upgrade note. `breakingReleases` reads the `@stackra/*`
 `CHANGELOG.md` entries and the pending `.changeset/*.md` that carry a break mark (`RELEASE_BREAK_PATTERN`: "breaking"

@@ -3,15 +3,18 @@
  * Purpose: unit tests of `MigrationsHealthIndicatorDriver`: up on one clean ledger version with every model table
  *          present, never looking up an embeddable's or a virtual entity's table; down on a missing, empty, multi-row
  *          or dirty ledger, on a missing model table and on a database error; its report names an error's class, never
- *          its message.
+ *          its message; and down by `MIGRATIONS_PROBE_TIMEOUT` when the database never answers (STA-3956).
  * Boundary: test only; a stand-in `Database` answers the ledger and catalogue queries from a script. The real ledger
  *           and tables are the integration test's.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159 (`schema_migrations`); ADR 0190 (health).
  */
-import { HealthStatus } from "@stackra/contracts";
+import { Duration, HealthStatus } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
+
+import { MIGRATIONS_PROBE_TIMEOUT } from "#modules/health/constants/migrations-probe-timeout.constant";
 
 import { MigrationsHealthIndicatorDriver } from "#modules/health/drivers/migrations-health-indicator.driver";
 
@@ -149,5 +152,25 @@ describe(MigrationsHealthIndicatorDriver, () => {
     expect(report.status).toBe(HealthStatus.Down);
     expect(report.detail).toBe("the migration state could not be read (TableNotFoundException)");
     expect(JSON.stringify(report)).not.toContain("does not exist");
+  });
+
+  /** A database that never answers: down by the timeout, instead of holding `/readyz` open (STA-3956). */
+  it("is down once the reads run past the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const em = {
+        execute: () => new Promise(() => {}),
+        getMetadata: () => ({ getAll: () => new Map() }),
+      };
+      const database = { em: () => em } as unknown as Database;
+      const checking = new MigrationsHealthIndicatorDriver(database).check();
+      await vi.advanceTimersByTimeAsync(Duration.toMilliseconds(MIGRATIONS_PROBE_TIMEOUT));
+      await expect(checking).resolves.toEqual({
+        status: HealthStatus.Down,
+        detail: "the migration state could not be read (TimeoutError)",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

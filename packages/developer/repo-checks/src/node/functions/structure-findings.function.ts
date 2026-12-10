@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
- *          the runway schemas and files, member imports, raw SQL reasons, no platform actor made as a fallback in
+ *          the runway schemas and files, each runway's log retention against ADR 0184 (`log-retention`, STA-3956), member imports, raw SQL reasons, no platform actor made as a fallback in
  *          the runtime packages (ADR 0495, STA-3981), the Expo form factor and window sizing, the
  *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
@@ -32,6 +32,7 @@ import { SYSTEM_ACTOR_ALLOWED } from "#node/constants/system-actor-allowed.const
 import { TEST_FILE_PATTERN } from "#node/constants/test-file-pattern.constant";
 import { THREAT_MODEL } from "#node/constants/threat-model.constant";
 import { DEV_ONLY_DEFAULTS_ALLOWED } from "#node/constants/dev-only-defaults-allowed.constant";
+import { LOG_RETENTION_ALLOWED } from "#node/constants/log-retention-allowed.constant";
 import { DEV_ONLY_DEFAULTS_BASELINE } from "#node/constants/dev-only-defaults-baseline.constant";
 import { checkThreatModel } from "#node/functions/check-threat-model.function";
 import { checkThreatModelIndex } from "#node/functions/check-threat-model-index.function";
@@ -40,6 +41,7 @@ import { checkImports } from "#node/functions/check-imports.function";
 import { checkIosFormFactor } from "#node/functions/check-ios-form-factor.function";
 import { checkIsolationTier } from "#node/functions/check-isolation-tier.function";
 import { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
+import { checkLogRetention } from "#node/functions/check-log-retention.function";
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
@@ -256,6 +258,9 @@ export async function structureFindings(
         `validate: ${runwayFiles.length} runway file(s) not checked: @stackra/runway is not built (pnpm turbo run build --filter=@stackra/runway)`,
       );
   }
+  // ADR 0184 decision 5 (amendment of 9 Dec 2026, STA-3956): every runway keeps logs 30 days hot, 13 months archived.
+  for (const p of runwayFiles)
+    report("log-retention", "", checkLogRetention(p, text(p), LOG_RETENTION_ALLOWED));
   for (const p of files.filter(isMemberSource)) report("imports", "", checkImports(p, text(p)));
   // ADR 0542 Enforcement: a `./worker` entry reaches no Node-only module and no `./node` entry.
   for (const p of files.filter(isMemberSource))

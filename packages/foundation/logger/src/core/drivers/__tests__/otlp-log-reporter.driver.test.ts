@@ -112,6 +112,10 @@ describe(OtlpLogReporterDriver, () => {
     fetch.mockRejectedValue(new Error("down"));
     const driver = reporter({ endpoint: "https://otlp.example.test", batchSize: 1 });
     expect(() => driver.report(record(1))).not.toThrow();
-    await expect(driver.flush()).resolves.toBeUndefined();
+    // The one retry waits a jittered pause on the faked clock.
+    const flushed = driver.flush();
+    await vi.runAllTimersAsync();
+    await expect(flushed).resolves.toBeUndefined();
+    expect(driver.dropped).toBe(1);
   });
 });

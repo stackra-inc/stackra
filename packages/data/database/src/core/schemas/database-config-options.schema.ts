@@ -57,6 +57,16 @@ export class DatabaseConfigOptions extends Schema {
      * own runtime role.
      */
     rowSecurity: boolean;
+    /**
+     * Past this share (0 to 1) of the server's `max_connections` in use, the probe reports `degraded` (STA-3956), so a
+     * pool about to be refused connections shows before it is. Left out, `HEALTH_CAPACITY_DEFAULTS` (0.9).
+     */
+    maxConnectionShare?: number;
+    /**
+     * Past this replay lag on a read replica, the probe reports `degraded` (STA-3956); a primary has no lag. Left
+     * out, `HEALTH_CAPACITY_DEFAULTS` (30 seconds).
+     */
+    maxReplicaLag?: Duration;
   } = { timeout: Duration.seconds(2), critical: true, rowSecurity: false };
 
   /** The timeouts every runtime session starts with; the boot hands them to `connect` as `DatabaseOptions.timeouts`. */

@@ -897,6 +897,8 @@ schema.create("parties", (t) => {
 | ---------- | ------- | ------------------------------------------------------------------------- |
 | `timeout`  | `PT2S`  | How long the probe may take before it counts as failed.                   |
 | `critical` | `true`  | A failed probe is `down` and fails `/readyz`; `false` reports `degraded`. |
+| `maxConnectionShare` | `0.9` | Past this share of the server's `max_connections` in use, `degraded` (STA-3956). |
+| `maxReplicaLag` | `PT30S` | Past this replay lag on a read replica, `degraded` (STA-3956); a primary has none. |
 
 A failed probe never throws; its detail names the error type only.
 

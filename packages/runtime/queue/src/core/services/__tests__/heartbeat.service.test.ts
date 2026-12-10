@@ -5,7 +5,8 @@
  *          their own; a network error, a 408 and a 5xx are tried again twice within the call, a 404 and a 429 are not,
  *          and a beat past its timeout is abandoned with its retries; a beat that still failed is logged with the job
  *          name and the status or error name, never the URL, at most once per `minInterval` (then with the count it did
- *          not log), never throws, and the next one waits the retry gap. `during` beats every `minInterval` while its
+ *          not log), never throws, and the next one waits the retry gap. `during` beats as the work starts and as it
+ *          settles (STA-3956, which a Worker keeps when no interval fires), and every `minInterval` while its
  *          work runs and stops once it settles; with no URL it only runs the work.
  * Boundary: test only; `fetch` is stubbed (no network), the clock is one the test moves and the URLs are made up. Fake
  *           timers only in the `during` tests.
@@ -276,7 +277,7 @@ describe("HeartbeatService.during", () => {
     vi.useRealTimers();
   });
 
-  it("beats every minInterval while the work runs and stops once it settles", async () => {
+  it("beats as it starts, every minInterval while the work runs, and stops once it settles", async () => {
     vi.useFakeTimers();
     const { heartbeats, fetch, clock } = setup(URLS, undefined, {
       minInterval: Duration.seconds(1),
@@ -294,15 +295,31 @@ describe("HeartbeatService.during", () => {
       // oxlint-disable-next-line no-await-in-loop -- one second after the other
       await vi.advanceTimersByTimeAsync(1000);
     }
-    expect(fetch).toHaveBeenCalledTimes(3);
+    // The start beat, then one per second; the end beat is not due yet (a second has not passed since the last).
+    expect(fetch).toHaveBeenCalledTimes(4);
     finish?.("done");
     await expect(running).resolves.toBe("done");
     clock.at += 5000;
     await vi.advanceTimersByTimeAsync(5000);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 
-  it("only runs the work for a job with no URL, and passes its error through", async () => {
+  it("beats at the start and the end even when no interval ever fires, as on a Worker (STA-3956)", async () => {
+    vi.useFakeTimers();
+    const { heartbeats, fetch, clock } = setup(URLS, undefined, {
+      minInterval: Duration.seconds(1),
+    });
+    // The work takes five seconds of wall time, but the isolate's timers never run while it does.
+    const running = heartbeats.during("outbox-relay", async () => {
+      clock.at += 5000;
+      return "done";
+    });
+    await expect(running).resolves.toBe("done");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("only runs the work for a job with no URL, and passes a job's error through after its start beat", async () => {
     vi.useFakeTimers();
     const { heartbeats, fetch } = setup();
     await expect(heartbeats.during("queue-default", async () => 7)).resolves.toBe(7);
@@ -312,6 +329,8 @@ describe("HeartbeatService.during", () => {
     await expect(failing).rejects.toThrow("job failed");
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(fetch).not.toHaveBeenCalled();
+    // `queue-default` has no URL, so nothing; `outbox-relay` beat once as it started (STA-3956), and its end beat was
+    // not due yet.
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

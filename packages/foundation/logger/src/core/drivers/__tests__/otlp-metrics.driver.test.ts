@@ -3,7 +3,8 @@
  * Purpose: unit tests of `OtlpMetricsDriver`: it is the `Metrics` port; counters, gauges and histograms are POSTed to
  *          `<endpoint>/v1/metrics` as OTLP/JSON (cumulative monotonic sums, gauges, cumulative explicit-bucket
  *          histograms) with one data point per attribute set; values stay cumulative across exports; the interval
- *          exports on its own; bad values and a failing collector never reach the caller.
+ *          exports on its own; bad values and a failing collector never reach the caller; and a series the cap refuses
+ *          is counted and exported with the drop ledger as `telemetry.dropped{signal, reason}` (STA-3956).
  * Boundary: test only; `fetch` is stubbed and timers are faked, so nothing leaves the process.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1).
@@ -16,7 +17,10 @@ import { vi } from "vitest";
 
 import { OtlpConfig } from "#config/otlp.config";
 import { HISTOGRAM_BOUNDS } from "#core/constants/histogram-bounds.constant";
+import { TELEMETRY_DROPPED_METRIC } from "#core/constants/telemetry-dropped-metric.constant";
 import { OtlpMetricsDriver } from "#core/drivers/otlp-metrics.driver";
+import { resetTelemetryDrops } from "#core/functions/reset-telemetry-drops.function";
+import { telemetryDrops } from "#core/functions/telemetry-drops.function";
 
 class NoSecrets extends SecretStore {
   get(): string | undefined {
@@ -75,6 +79,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  // The drop ledger is per process: each test starts from an empty one.
+  resetTelemetryDrops();
 });
 
 describe(OtlpMetricsDriver, () => {
@@ -165,9 +171,10 @@ describe(OtlpMetricsDriver, () => {
     expect(metrics(fetch, 1)[0]?.sum?.dataPoints[0]?.asDouble).toBe(3);
   });
 
-  it("ignores bad values, caps the series and never throws when the collector fails", async () => {
+  it("ignores bad values, counts what the series cap drops and never throws when the collector fails", async () => {
     fetch.mockRejectedValue(new Error("down"));
-    const meter = driver({ maxQueue: 1 });
+    // batchSize 1: each point is its own request, so the export queue (also maxQueue) never overflows here.
+    const meter = driver({ maxQueue: 1, batchSize: 1 });
     expect(() => {
       meter.counter("a", -1);
       meter.counter("a", Number.NaN);
@@ -175,9 +182,35 @@ describe(OtlpMetricsDriver, () => {
       meter.gauge("c", 1);
       meter.gauge("d", 1);
     }).not.toThrow();
-    await expect(meter.flush()).resolves.toBeUndefined();
+    const flushed = meter.flush();
+    // Past the longest retry pause (750 ms); `runAllTimers` would spin the export interval forever.
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(flushed).resolves.toBeUndefined();
     expect(metrics(fetch, 0).map((metric) => metric.name)).toEqual(["c"]);
-    expect(meter.dropped).toBe(1);
+    // The series `d` the cap refused is counted, never silent: telemetry.dropped{signal: metrics, reason: series_cap}.
+    expect(telemetryDrops()).toContainEqual({ signal: "metrics", reason: "series_cap", count: 1 });
+    // Both requests failed on their try and their one retry.
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(meter.dropped).toBe(2);
+  });
+
+  it("exports the drop ledger as the counter telemetry.dropped{signal, reason} (STA-3956)", async () => {
+    const meter = driver();
+    meter.counter("jobs.run", 1);
+    meter.gauge("x", 1, { a: "1" });
+    const capped = driver({ maxQueue: 1 });
+    capped.gauge("y", 1, { a: "1" });
+    capped.gauge("y", 1, { a: "2" });
+    await meter.flush();
+    const dropped = metrics(fetch, 0).find((metric) => metric.name === TELEMETRY_DROPPED_METRIC);
+    expect(dropped?.sum?.isMonotonic).toBe(true);
+    expect(dropped?.sum?.dataPoints[0]?.asDouble).toBe(1);
+    expect(dropped?.sum?.dataPoints[0]?.attributes).toEqual(
+      expect.arrayContaining([
+        { key: "signal", value: { stringValue: "metrics" } },
+        { key: "reason", value: { stringValue: "series_cap" } },
+      ]),
+    );
   });
 
   it("records nothing without an endpoint", async () => {

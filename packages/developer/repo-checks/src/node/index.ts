@@ -90,6 +90,7 @@ export { pathsOfImports } from "#node/functions/paths-of-imports.function";
 export { checkMember } from "#node/functions/check-member.function";
 export { checkNativeModules } from "#node/functions/check-native-modules.function";
 export { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
+export { checkLogRetention } from "#node/functions/check-log-retention.function";
 export { checkPublicIdPrefixes } from "#node/functions/check-public-id-prefixes.function";
 export { checkRawSql } from "#node/functions/check-raw-sql.function";
 export { checkSystemActorFallback } from "#node/functions/check-system-actor-fallback.function";

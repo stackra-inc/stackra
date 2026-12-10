@@ -9,7 +9,9 @@
  *           missing, empty or dirty (a migration that crashed mid-file), or when a model's table is absent (the build
  *           is newer than the database). An embeddable or virtual entity has no table of its own and is not looked
  *           up, as MikroORM's schema generator skips both. A failure reports the error's name, never its message, and
- *           never throws; the detail never reaches the probe's body.
+ *           never throws; the detail never reaches the probe's body. The whole check is bounded by
+ *           `MIGRATIONS_PROBE_TIMEOUT` (STA-3956): past it the check is `down` (TimeoutError) and the reads are no
+ *           longer waited for.
  * Runtime: node
  * Governing contract: ADR 0159 (the compiled migration stream, `schema_migrations`); ADR 0238 (one logical database per
  *                     service); ADR 0091 (amendment of 2026-12-07: a service's own readiness checks); ADR 0457
@@ -19,6 +21,8 @@ import { Driver } from "@stackra/container";
 import { Duration, HealthIndicator, HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
+
+import { MIGRATIONS_PROBE_TIMEOUT } from "#modules/health/constants/migrations-probe-timeout.constant";
 
 /** A row of golang-migrate's ledger. */
 interface LedgerRow {
@@ -51,8 +55,31 @@ export class MigrationsHealthIndicatorDriver extends Driver(HealthIndicator) {
     this.database = database;
   }
 
-  /** Reads the ledger, then looks for each model's table. */
+  /**
+   * Reads the ledger, then looks for each model's table, within `MIGRATIONS_PROBE_TIMEOUT` (STA-3956): a database that
+   * hangs makes the check `down` in time instead of holding `/readyz` open.
+   */
   override async check(): Promise<HealthReport> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<HealthReport>((resolve) => {
+      timer = setTimeout(
+        () =>
+          resolve({
+            status: HealthStatus.Down,
+            detail: "the migration state could not be read (TimeoutError)",
+          }),
+        Duration.toMilliseconds(MIGRATIONS_PROBE_TIMEOUT),
+      );
+    });
+    try {
+      return await Promise.race([this.probe(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The ledger and catalogue reads themselves; never throws. */
+  private async probe(): Promise<HealthReport> {
     const started = Date.now();
     try {
       const em = this.database.em();

@@ -10,7 +10,8 @@
  *           variable is ambient: a value that is not a URL is ignored with one warning naming it, never a boot
  *           failure, while a malformed runway `endpoint` still fails. It is not a secret: gen lists it as a `public`
  *           manifest row, so runway's secret sync never asks for it. No other OpenTelemetry variable is read: the
- *           headers stay a secret by name (`headersSecret`). A host overrides it as
+ *           headers stay a secret by name (`headersSecret`). `STACKRA_ENVIRONMENT` is read into `runningEnvironment`
+ *           (runtime only, STA-2844), which picks the share of new traces sampled (`traceSampleRatios`, STA-3956). A host overrides it as
  *           `class OtlpConfig extends BaseOtlpConfig` with `override` members only.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 19 and 20); ADR 0146 as amended; ADR 0184 (decision 2); the loop 1
@@ -35,5 +36,9 @@ export class OtlpConfig extends Config({
   schema: OtlpOptions,
   // The one OpenTelemetry variable read, into its own unchecked field: a runway `endpoint` wins over it, and a
   // malformed value is ignored with a warning instead of failing boot (`collectorEndpoint`).
-  env: { fallbackEndpoint: "OTEL_EXPORTER_OTLP_ENDPOINT" },
+  // `runningEnvironment` is runtime only (STA-2844): it picks the environment's trace sample share (STA-3956).
+  env: {
+    fallbackEndpoint: "OTEL_EXPORTER_OTLP_ENDPOINT",
+    runningEnvironment: "STACKRA_ENVIRONMENT",
+  },
 }) {}

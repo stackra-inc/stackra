@@ -149,14 +149,19 @@ export class HeartbeatService extends Service {
   }
 
   /**
-   * Runs `work` and, while it runs, calls `beat(name)` every `minInterval`, so a job that runs longer than its
-   * heartbeat's period keeps it up; the timer stops when `work` settles. A job with no URL just runs `work`.
+   * Runs `work` and keeps job `name`'s heartbeat up while it runs: one beat as it starts and one when it settles, which
+   * every runtime keeps (STA-3956: a Worker invocation may end before an interval ever fires, and its isolate may be
+   * frozen between events), plus, where a timer does fire, a beat every `minInterval` in between, so a job that runs
+   * longer than its heartbeat's period stays up on Node too. The timer stops when `work` settles. A job with no URL
+   * just runs `work`. Each beat obeys `beat`'s own gap, so the start and end beats of a short job make one request.
    *
    * @returns what `work` returns.
    * @throws what `work` throws; a beat never does.
    */
   async during<T>(name: string, work: () => Promise<T>): Promise<T> {
     if (!this.has(name)) return work();
+    // Started, not awaited: the job never waits on its heartbeat.
+    const started = this.beat(name);
     const timer = setInterval(() => {
       void this.beat(name);
     }, this.minInterval);
@@ -164,6 +169,10 @@ export class HeartbeatService extends Service {
       return await work();
     } finally {
       clearInterval(timer);
+      // The start beat first, so the end one is not skipped as "in flight"; then the end one, awaited so a Worker's
+      // waitUntil (or the caller) keeps the request alive until it is sent. Neither ever throws.
+      await started;
+      await this.beat(name);
     }
   }
 

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: every value the template imports from `@stackra/logger`
  *          (`LoggingConfig`, `LoggingConfig$`, `TelemetryConfig`, `TelemetryConfig$`) and the registry row's channels,
- *          reporters, OTLP tracer and metrics drivers, traceparent helpers and redaction are exported, nothing else is (the redaction lists stay internal), the `$` names
+ *          reporters, OTLP tracer and metrics drivers, traceparent helpers, redaction, the telemetry drop ledger and the
+ *          per-environment trace sample shares (STA-3956) are exported, nothing else is (the redaction lists stay internal), the `$` names
  *          are the shipped schemas, and the public type resolves.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
@@ -29,12 +30,16 @@ describe("@stackra/logger", () => {
       "OtlpMetricsDriver",
       "OtlpOptions",
       "OtlpTracerDriver",
+      "TELEMETRY_DROPPED_METRIC",
+      "TRACE_SAMPLE_RATIOS",
       "TelemetryConfig",
       "TelemetryConfig$",
       "TelemetryOptions",
       "formatTraceparent",
       "parseTraceparent",
       "redact",
+      "telemetryDrops",
+      "traceSampleRatio",
     ]);
   });
 

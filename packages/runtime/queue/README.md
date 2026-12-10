@@ -173,7 +173,8 @@ A failed probe never throws; its detail names the error type only.
 Every background job beats a Better Stack heartbeat while it runs (ADR 0184 decision 4), so a dead scheduler, relay or
 worker opens an incident. `@stackra/infra-observability` declares one heartbeat per job and exports its URL; this
 package sends the beats. `HeartbeatService.beat(job)` requests the job's URL with a `GET`, and
-`HeartbeatService.during(job, work)` calls `beat(job)` every `minInterval` until `work` settles:
+`HeartbeatService.during(job, work)` calls `beat(job)` as `work` starts, every `minInterval` while it runs and once
+more as it settles, so a Worker whose interval never fires still beats (STA-3956):
 
 | Who beats                                     | Job name                                            | When                                                                   |
 | --------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
