@@ -1,5 +1,16 @@
 # @stackra/model
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [7b479cf]
+  - @stackra/contracts@0.38.0
+  - @stackra/money@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/events@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

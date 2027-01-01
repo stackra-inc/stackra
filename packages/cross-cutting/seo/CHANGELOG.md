@@ -1,5 +1,18 @@
 # @stackra/seo
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+- Updated dependencies [7b479cf]
+  - @stackra/support@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/i18n@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

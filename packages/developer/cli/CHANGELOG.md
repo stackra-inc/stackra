@@ -1,5 +1,41 @@
 # @stackra/cli
 
+## 0.38.0
+
+### Minor Changes
+
+- 9e9d8eb: Replace the retired `mintlify` Runway docs target with `fumadocs` (ADR 0514) and add a dedicated `static-site` target for prerendered and static asset exports (ADR 0284).
+  
+  - **New `static-site` target & `DeployKind.Static`**: adds `targets["static-site"]` (`STATIC_SITE_SETTINGS_SCHEMA`), `renderStaticSiteWranglerConfig`, and `StaticSiteProviderDriver` supporting `build`, `outputDir`, `notFound` (`404-page` | `single-page-application` | `none`), `htmlHandling`, `domain`, `routes`, `deployOn` (`pull-request` | `merge-to-main` | `promote`), `checks`, single-site or multi-`members`, and Cloudflare Workers static assets (default) or Cloudflare Pages (`provider: "cloudflare-pages"`).
+  - **`fumadocs` replaces `mintlify`**: removes `targets.mintlify`, `MintlifyProviderDriver`, and `mintlifyProjectDir`, replacing them with `targets.fumadocs` (`FUMADOCS_SETTINGS_SCHEMA`), `FumadocsProviderDriver` (delegating to `StaticSiteProviderDriver` with Fumadocs defaults), and `fumadocsProjectDir`.
+  - **Breaking-change note (pre-1.0)**: removing `targets.mintlify` and `MintlifyProviderDriver` is a breaking schema/API removal (previously deprecated with a one-release notice); under Stackra's `0.x` fixed version group (`@stackra/*`), this ships as a `minor` bump (`0.37.1` -> `0.38.0`). If Stackra's release policy treats breaking removals as `major`, adjust this changeset to `major`.
+
+### Patch Changes
+
+- 7b479cf: `@stackra/vite-plugin` no longer installs `@stackra/runway` (STA-3931). It used runway for one type, `DevServerOptions`, which now lives in `@stackra/contracts`; `@stackra/runway/node` re-exports it, so existing imports keep working. Counted from the lockfile, the Vite plugin's production closure drops from 453 packages (15 workspace) to 395 (13 workspace); runway's is 67 (6 workspace), none of them runtime.
+  
+  - `DevServerOptions` moved from `@stackra/runway/node` to `@stackra/contracts`. Import it from `@stackra/contracts`; the runway re-export stays for one release.
+  - A new guard beside the CLI's (STA-3917) counts the production install closures of `@stackra/runway` and `@stackra/vite-plugin` from `pnpm-lock.yaml` and fails when either holds a runtime package or grows past `TOOLING_INSTALL_BUDGETS`.
+  
+  ADR 0003 is amended (2026-12-09: developer tools never install a runtime package).
+- Updated dependencies [f9d7761]
+- Updated dependencies [198e842]
+- Updated dependencies [9e9d8eb]
+- Updated dependencies [7b479cf]
+- Updated dependencies [a77a7f3]
+- Updated dependencies [ad1a2b8]
+  - @stackra/support@0.38.0
+  - @stackra/gen@0.38.0
+  - @stackra/runway@0.38.0
+  - @stackra/repo-checks@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/mcp@0.38.0
+  - @stackra/agents@0.38.0
+  - @stackra/console@0.38.0
+  - @stackra/skills@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

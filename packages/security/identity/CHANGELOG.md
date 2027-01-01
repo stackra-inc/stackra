@@ -1,5 +1,72 @@
 # @stackra/identity
 
+## 0.38.0
+
+### Minor Changes
+
+- ad1a2b8: More drivers now run on Cloudflare Workers (STA-3922, ADR 0542 decision 5). Each lists `worker` in `runtimes`, and the `worker-driver-closure` repository check shows that its whole import closure is Workers-safe:
+  
+  - `notifications.driver: notifications` (`NotificationsNotifierDriver`)
+  - `search.driver: postgres` (`PostgresSearchDriver`, which reaches Postgres through Hyperdrive)
+  - `access_log.sink: postgres` (`PostgresAccessLogSinkDriver`)
+  - `reports.engine: postgres`, `reports.forecaster: http` and `reports.productAnalytics: posthog`
+  
+  gen's Workers wiring keeps these drivers instead of refusing the service.
+  
+  `@stackra/identity` adds `identity.approvalChallenges: none` (`NoneAppApprovalChallengesDriver`), for a product with no app approval. It fails closed: it stores nothing, it refuses to create a challenge or bind a device, and every read answers as for an unknown challenge. It runs on every runtime, so a product no longer needs its own copy.
+  
+  `WORKER_PORT_GAPS` now names the four ports that have no Workers driver in this release, so gen's refusal gives the reason and what to do: `ImageTransformer` (sharp), `ContentCredentials` (c2pa), `FileScanner` (clamd socket, AWS SDK) and `WebhookObjectSink` (AWS SDK).
+
+### Patch Changes
+
+- f9d7761: Code-scanning fixes from the 9 December security audit (STA-3975, SEC-08). `htmlToText` (`@stackra/support`) and
+  `richTextPlainOf` (`@stackra/ui`) strip tags and comments until nothing changes, so a nested fragment such as
+  `<scr<b>ipt>` no longer leaves a tag in the text. The XLSX reader's XML check (`@stackra/data-transfer`) drops comments
+  and CDATA the same way. The file-contract lint rule (`@stackra/coding-standard`) no longer backtracks exponentially on
+  a long shebang line. `stackra gen` writes generated import specifiers through one escaper that also escapes `<`, `>`,
+  U+2028 and U+2029; today's generated files do not change. Runway's Encore deploy tree replaces every `*` of a
+  package `imports` target, as Node does. The Electron sign-in listener draws its loopback port with `randomInt`. No
+  API changes and nothing to do on upgrade.
+- a77a7f3: Step-up measures the person behind the call (ADR 0406, amendment of 2026-12-09; STA-3978, audit finding F1).
+  `CallAuthenticator` now derives the call's assurance (`amr`, `auth_time` and the level `assuranceOf` gives under
+  `IdentityConfig.assuranceByMethod`) from the verified user token, or from a service's forwarded user token, and answers
+  it as `CallAuthData.assurance`; `serveGuardedCall` and `servedCallOptions` add it to the call options, and
+  `serveTypedCall` reads it back from the host's auth data (`authDataAssurance`). A user who stepped up now reaches
+  `stepUp` actions, which every user was refused before. The pipeline routes a `stepUp` action by caller
+  (`stepUpRoute`): a user, or a machine acting for a user, is measured; an agent runs only through a person's approval;
+  a job or the system is not asked; a service, API client, webhook or anonymous caller alone is refused `forbidden`
+  unless the action lists its kind in the new `stepUpExemptActors` option (`service`, `api_client` or `webhook` only,
+  beside a `stepUp` level). `identity.operator.bootstrap`, `identity.session.end_user`, `identity.login_policy.set` and
+  `privacy.hold.release` list `service`. See the 0.38 upgrade note, "Step-up".
+- Updated dependencies [f9d7761]
+- Updated dependencies [7b479cf]
+- Updated dependencies [a77a7f3]
+  - @stackra/support@0.38.0
+  - @stackra/ui@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/actions@0.38.0
+  - @stackra/privacy@0.38.0
+  - @stackra/panel@0.38.0
+  - @stackra/market-packs@0.38.0
+  - @stackra/scheduler@0.38.0
+  - @stackra/iam@0.38.0
+  - @stackra/scope@0.38.0
+  - @stackra/tenancy@0.38.0
+  - @stackra/settings@0.38.0
+  - @stackra/clients@0.38.0
+  - @stackra/database@0.38.0
+  - @stackra/model@0.38.0
+  - @stackra/storage@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/errors@0.38.0
+  - @stackra/events@0.38.0
+  - @stackra/transport@0.38.0
+  - @stackra/validation@0.38.0
+  - @stackra/outbox@0.38.0
+  - @stackra/queue@0.38.0
+  - @stackra/query@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

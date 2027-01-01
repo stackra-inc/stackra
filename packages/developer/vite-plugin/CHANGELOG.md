@@ -1,5 +1,27 @@
 # @stackra/vite-plugin
 
+## 0.38.0
+
+### Minor Changes
+
+- 7b479cf: `@stackra/vite-plugin` no longer installs `@stackra/runway` (STA-3931). It used runway for one type, `DevServerOptions`, which now lives in `@stackra/contracts`; `@stackra/runway/node` re-exports it, so existing imports keep working. Counted from the lockfile, the Vite plugin's production closure drops from 453 packages (15 workspace) to 395 (13 workspace); runway's is 67 (6 workspace), none of them runtime.
+  
+  - `DevServerOptions` moved from `@stackra/runway/node` to `@stackra/contracts`. Import it from `@stackra/contracts`; the runway re-export stays for one release.
+  - A new guard beside the CLI's (STA-3917) counts the production install closures of `@stackra/runway` and `@stackra/vite-plugin` from `pnpm-lock.yaml` and fails when either holds a runtime package or grows past `TOOLING_INSTALL_BUDGETS`.
+  
+  ADR 0003 is amended (2026-12-09: developer tools never install a runtime package).
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+- Updated dependencies [198e842]
+- Updated dependencies [7b479cf]
+- Updated dependencies [a77a7f3]
+- Updated dependencies [ad1a2b8]
+  - @stackra/gen@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/i18n@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

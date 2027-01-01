@@ -1,5 +1,14 @@
 # @stackra/tokens
 
+## 0.38.0
+
+### Patch Changes
+
+- @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/errors@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes
