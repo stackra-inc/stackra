@@ -7,15 +7,14 @@ the packages and the generator; product services live in Figentra OS
 
 | Service              | Package                     | Holds                                                |
 | -------------------- | --------------------------- | ---------------------------------------------------- |
-| [`example`](example) | `@figentra/service-example` | the reference service; root module `ExampleModule`   |
+| [`example`](example) | `@figentra/service-example` | the reference service: sign-in, tenancy, events, jobs |
 | [`health`](health)   | `@figentra/service-health`  | readiness checks (`migrations`, `pipeline`) behind the generated `/readyz` |
 
-`health` is a programming-model v3 member ([ADR 0294](../apps/docs/src/docs/adr/0294-programming-model-v3-grammar-folders-identities-and-naming.mdx), 0295):
-`stackra.config.ts`, a root module that gen derives, feature modules under `src/modules/`, and no `main.ts`.
-`stackra gen` writes the entry, the wiring and the Encore app into `.stackra/`. `example` still has an entry
-`src/main.ts` and a root module named by `"stackra": { "module": … }` in its `package.json`
-([ADR 0090](../apps/docs/src/docs/adr/0090-codegen-discovery-by-root-module.mdx)). What each one proves, and how to run
-it, is in its own README.
+Both are programming-model v3 members
+([ADR 0294](../apps/docs/src/docs/adr/0294-programming-model-v3-grammar-folders-identities-and-naming.mdx), 0295):
+`stackra.config.ts`, feature modules under `src/modules/`, and no `main.ts`; `stackra gen` writes the entry, the wiring
+and the Encore app into `.stackra/`. Each README says what the service proves and how to run it; the `example` README
+also says what each file shows and how to copy a pattern.
 
 ## Rules
 
