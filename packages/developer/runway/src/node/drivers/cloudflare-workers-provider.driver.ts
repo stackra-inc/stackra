@@ -62,7 +62,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 
 import { Driver } from "@stackra/container";
@@ -147,6 +147,10 @@ type Place = {
 
 /** The member's own wrangler, from its `catalog:deploy` dev dependency. */
 const WRANGLER = ["exec", "wrangler"] as const;
+
+/** Wrangler said it has no Cloudflare credentials. */
+const NO_CLOUDFLARE_CREDENTIALS =
+  /no credentials were found|not authenticated|non-interactive environment|wrangler login/i;
 
 /** A full commit SHA: the message of every deployment this provider makes. */
 const SHA = /^[0-9a-f]{40}$/;
@@ -874,8 +878,10 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       const output = await this.run(
         "pnpm",
         [...WRANGLER, "deployments", "list", "--json", ...place.select],
-        { cwd: place.cwd },
-      );
+        { cwd: place.cwd, ...this.cloudflareRunEnv() },
+      ).catch((error: unknown) => {
+        throw this.cloudflareAuthError(error);
+      });
       shas.add(this.latestSha(output));
     }
     const [sha] = shas;
@@ -969,6 +975,50 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     ];
   }
 
+  /**
+   * `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the deploy environment, passed to wrangler explicitly.
+   * Wrangler reads the same names itself; passing them makes a token in the environment the login, with no local
+   * `wrangler login`.
+   */
+  private cloudflareEnv(
+    extra?: Readonly<Record<string, string>>,
+  ): Record<string, string> | undefined {
+    const env: Record<string, string> = { ...extra };
+    const token = this.env["CLOUDFLARE_API_TOKEN"] ?? "";
+    const account = this.env["CLOUDFLARE_ACCOUNT_ID"] ?? "";
+    if (token !== "") env["CLOUDFLARE_API_TOKEN"] = token;
+    if (account !== "") env["CLOUDFLARE_ACCOUNT_ID"] = account;
+    return Object.keys(env).length === 0 ? undefined : env;
+  }
+
+  /** The `env` option of a wrangler command, when the deploy environment holds Cloudflare credentials. */
+  private cloudflareRunEnv(): { env?: Record<string, string> } {
+    const env = this.cloudflareEnv();
+    return env === undefined ? {} : { env };
+  }
+
+  /** Whether wrangler has a stored login (`wrangler login`) for this user. */
+  private hasWranglerLogin(): boolean {
+    const home = this.env["HOME"] ?? homedir();
+    const xdg = this.env["XDG_CONFIG_HOME"] ?? join(home, ".config");
+    return [
+      join(home, ".wrangler", "config", "default.toml"),
+      join(xdg, ".wrangler", "config", "default.toml"),
+    ].some((file) => existsSync(file));
+  }
+
+  /** A wrangler failure that is a missing login, rewritten to name the environment variables. */
+  private cloudflareAuthError(error: unknown): unknown {
+    const message = errorText(error);
+    const token = this.env["CLOUDFLARE_API_TOKEN"] ?? "";
+    if (token !== "" || this.hasWranglerLogin() || !NO_CLOUDFLARE_CREDENTIALS.test(message))
+      return error;
+    return new Error(
+      "Cloudflare credentials are missing: set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment, or run `wrangler login` for a local session",
+      { cause: error },
+    );
+  }
+
   /** Prints one phase line of member `key`, masked. */
   private say(key: string, text: string): void {
     this.log(this.mask(`runway: ${key}: ${text}`));
@@ -992,12 +1042,15 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     cwd: string,
     env?: Readonly<Record<string, string>>,
   ): Promise<string> {
-    const once = () =>
-      this.run(command, args, {
+    const once = () => {
+      const wrangler = args[0] === WRANGLER[0] && args[1] === WRANGLER[1];
+      const passed = wrangler ? this.cloudflareEnv(env) : env;
+      return this.run(command, args, {
         cwd,
-        ...(env === undefined ? {} : { env }),
+        ...(passed === undefined ? {} : { env: passed }),
         onLine: (line) => this.log(this.mask(`  | ${line}`)),
       });
+    };
     try {
       // Only wrangler talks to the platform: a transient answer there is retried with backoff, anything else is not.
       if (args[0] !== WRANGLER[0] || args[1] !== WRANGLER[1]) return await once();
@@ -1008,9 +1061,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         log: (line) => this.log(this.mask(line)),
       });
     } catch (error) {
-      const message = errorText(error);
+      const wrangler = args[0] === WRANGLER[0] && args[1] === WRANGLER[1];
+      const failure = wrangler ? this.cloudflareAuthError(error) : error;
+      const message = errorText(failure);
       const masked = this.mask(message);
-      if (masked === message) throw error;
+      if (masked === message) throw failure;
       // oxlint-disable-next-line eslint/preserve-caught-error -- the caught error carries the secret this masks; attached as the cause, it would print with it
       throw new Error(masked);
     }
@@ -1095,10 +1150,10 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     const status = await this.run(
       "pnpm",
       [...WRANGLER, "deployments", "status", "--json", ...place.select],
-      { cwd: place.cwd },
+      { cwd: place.cwd, ...this.cloudflareRunEnv() },
     ).catch((error: unknown) => {
       if (NOT_FOUND.test(String(error))) return undefined;
-      throw error;
+      throw this.cloudflareAuthError(error);
     });
     if (status === undefined) return undefined;
     return (

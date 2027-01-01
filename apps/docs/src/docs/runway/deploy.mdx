@@ -50,3 +50,14 @@ stackra runway deploy cloudflare-workers --dry-run
 [0468](/adr/0468-agents-deploy-dev-and-staging-production-waits-on-one-environment-approval) and
 [the runway runbook](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/runway.mdx). `runway <command>` is a deprecated alias of `stackra runway <command>` and goes
 in the next minor release ([0529](/adr/0529-naming-product-keys-and-one-figentra-cli)).
+
+## Cloudflare credentials
+
+`stackra deploy` and the Workers provider it runs read `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the
+environment and pass them to wrangler, so a deploy does not need a local `wrangler login`. A stored `wrangler login`
+still works when the token is unset. When wrangler reports that it has no credentials and neither the token nor a
+stored login is present, the deploy fails with: set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the
+environment, or run `wrangler login` for a local session.
+
+`stackra runway deploy` only dispatches the target's GitHub workflows. The job those workflows run is `stackra deploy`,
+which uses the same environment variables.

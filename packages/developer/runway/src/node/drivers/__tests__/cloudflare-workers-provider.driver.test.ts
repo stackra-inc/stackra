@@ -2121,3 +2121,51 @@ describe("CloudflareWorkersProviderDriver (the product's API gateway, STA-3827)"
     ]);
   });
 });
+
+
+
+/** A wrangler that has no Cloudflare credentials. */
+const refuseWithoutCredentials: CommandRunner = async () => {
+  throw new Error(
+    "Could not authenticate because no credentials were found and the environment is non-interactive. Set a CLOUDFLARE_API_TOKEN environment variable or run `wrangler login`",
+  );
+};
+
+/** Records the env of each wrangler call and answers a deployments list. */
+const recordWranglerEnv =
+  (seen: (Readonly<Record<string, string>> | undefined)[]): CommandRunner =>
+  async (_command, args, options) => {
+    if (args[1] === "wrangler") seen.push(options.env);
+    if (args[3] === "list") return deployments(SHA);
+    return "";
+  };
+
+describe("Cloudflare credentials from the environment", () => {
+  it("passes CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to wrangler", async () => {
+    const root = ".";
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    const run = recordWranglerEnv(seen);
+    const driver = workers(root, run, {
+      env: { CLOUDFLARE_API_TOKEN: "token-from-env", CLOUDFLARE_ACCOUNT_ID: "account-from-env" },
+    });
+    await driver.current(WEB);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen[0]).toMatchObject({
+      CLOUDFLARE_API_TOKEN: "token-from-env",
+      CLOUDFLARE_ACCOUNT_ID: "account-from-env",
+    });
+  });
+
+  it("names the environment variables when wrangler has no credentials and no login", async () => {
+    const run = refuseWithoutCredentials;
+    const driver = workers(".", run, {
+      env: {
+        HOME: "/tmp/stackra-no-wrangler-login",
+        XDG_CONFIG_HOME: "/tmp/stackra-no-wrangler-login",
+      },
+    });
+    await expect(driver.current(WEB)).rejects.toThrow(
+      "set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID",
+    );
+  });
+});
