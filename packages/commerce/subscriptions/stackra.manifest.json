@@ -494,6 +494,12 @@
             "name": "SubscriptionPayments",
             "from": "@stackra/subscriptions/contracts"
           }
+        },
+        {
+          "class": {
+            "name": "Container",
+            "from": "@stackra/container"
+          }
         }
       ]
     },

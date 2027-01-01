@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `Subscription`, one customer's subscription to a price: its state, the current period, the trial, a plan
  *          change waiting for the next renewal, cancellation and pause, the saved payment method renewals charge, and
- *          the dunning state (failed attempts, the next retry, since when it is past due).
+ *          the dunning state (failed attempts, the next retry, since when it is past due, and the last decline code).
  * Boundary: a type only. The payment method is the payments package's `SavedMethod` (a token on the connection that
  *           made it), never card data. `market` is the Market the payments package picks the provider by.
  * Runtime: isomorphic
@@ -61,6 +61,12 @@ export interface Subscription {
 
   /** Since when it is past due. */
   readonly pastDueSince?: Date;
+
+  /**
+   * The provider's decline code of the last failed renewal (`insufficient_funds`), so support and the dunning mail can
+   * say why. Cleared when a renewal or a hosted payment succeeds; a code, never card data.
+   */
+  readonly declineCode?: string;
 
   /** When it was created. */
   readonly createdAt: Date;
