@@ -143,7 +143,7 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 
 ## Create smoke test
 
-`create-smoke.yml` (core) and the template's `create-smoke.yml` run `tools/scripts/create-smoke.mjs`: they make an app with `stackra create` from the packages and template under test, start it with `stackra dev`, and call it the way a developer does. The step summary names the first step that failed; each step's log is in the `create-smoke` artifact.
+`create-smoke.yml` (core) and the template's `create-smoke.yml` run `tools/scripts/create-smoke.mjs`: they make an app with `stackra create` from the packages and template under test, start it with `stackra dev`, and call it the way a developer does. The step summary names the first step that failed; each step's log is in the `create-smoke` artifact. A first run is also timed: the `create` and `start` steps together may take 300 s on `--target workers` and 600 s on the default engine (compose) target, or the run fails at a closing `budget` row (`--budget <s>` sets another number for a slower host; STA-3942).
 
 | Step                                         | Fails when                                                                                                                                     |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
