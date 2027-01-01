@@ -1,5 +1,15 @@
 # @stackra/model
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/money@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/events@0.39.0
+  - @stackra/validation@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

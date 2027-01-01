@@ -1,5 +1,26 @@
 # @stackra/notifications
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/clients@0.39.0
+  - @stackra/money@0.39.0
+  - @stackra/integrations@0.39.0
+  - @stackra/assets@0.39.0
+  - @stackra/database@0.39.0
+  - @stackra/ui@0.39.0
+  - @stackra/config@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/errors@0.39.0
+  - @stackra/events@0.39.0
+  - @stackra/i18n@0.39.0
+  - @stackra/support@0.39.0
+  - @stackra/validation@0.39.0
+  - @stackra/outbox@0.39.0
+  - @stackra/csp@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

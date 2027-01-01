@@ -1,5 +1,16 @@
 # @stackra/gen
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/money@0.39.0
+  - @stackra/seo@0.39.0
+  - @stackra/tokens@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/errors@0.39.0
+  - @stackra/support@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

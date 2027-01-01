@@ -1,5 +1,12 @@
 # @stackra/validation
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

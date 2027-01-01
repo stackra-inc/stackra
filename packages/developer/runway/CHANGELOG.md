@@ -1,5 +1,19 @@
 # @stackra/runway
 
+## 0.39.0
+
+### Minor Changes
+
+- eb5fe8b: Add `neon` as a first-class managed Postgres driver in Runway's data cluster schema (`DATA_CLUSTER_SCHEMA`), with Neon REST API v2 cluster and provisioner drivers (`NeonDatabaseClusterDriver`, `NeonDatabaseProvisionerDriver`), direct TLS Cloudflare Hyperdrive wiring (caching off), and preview branch cluster unification (`previewDatabaseOf`).
+
+### Patch Changes
+
+- @stackra/console@0.39.0
+  - @stackra/config@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/validation@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

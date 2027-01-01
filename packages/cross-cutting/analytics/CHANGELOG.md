@@ -1,5 +1,21 @@
 # @stackra/analytics
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/actions@0.39.0
+  - @stackra/storage@0.39.0
+  - @stackra/platform@0.39.0
+  - @stackra/config@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/events@0.39.0
+  - @stackra/validation@0.39.0
+  - @stackra/consent@0.39.0
+  - @stackra/iam@0.39.0
+  - @stackra/privacy@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

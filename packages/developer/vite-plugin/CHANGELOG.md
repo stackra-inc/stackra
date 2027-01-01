@@ -1,5 +1,13 @@
 # @stackra/vite-plugin
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/gen@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/i18n@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

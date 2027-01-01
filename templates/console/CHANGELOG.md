@@ -1,5 +1,18 @@
 # @stackra/stackra-console
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/clients@0.39.0
+  - @stackra/tokens@0.39.0
+  - @stackra/ui@0.39.0
+  - @stackra/experience@0.39.0
+  - @stackra/navigation@0.39.0
+  - @stackra/panel@0.39.0
+  - @stackra/i18n@0.39.0
+  - @stackra/query@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

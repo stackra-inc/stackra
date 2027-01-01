@@ -1,5 +1,12 @@
 # @stackra/transport
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/contracts@0.39.0
+  - @stackra/errors@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

@@ -1,5 +1,35 @@
 # @stackra/identity
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/actions@0.39.0
+  - @stackra/clients@0.39.0
+  - @stackra/database@0.39.0
+  - @stackra/model@0.39.0
+  - @stackra/storage@0.39.0
+  - @stackra/ui@0.39.0
+  - @stackra/panel@0.39.0
+  - @stackra/config@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/errors@0.39.0
+  - @stackra/events@0.39.0
+  - @stackra/market-packs@0.39.0
+  - @stackra/support@0.39.0
+  - @stackra/transport@0.39.0
+  - @stackra/validation@0.39.0
+  - @stackra/outbox@0.39.0
+  - @stackra/queue@0.39.0
+  - @stackra/scheduler@0.39.0
+  - @stackra/iam@0.39.0
+  - @stackra/privacy@0.39.0
+  - @stackra/scope@0.39.0
+  - @stackra/tenancy@0.39.0
+  - @stackra/query@0.39.0
+  - @stackra/settings@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

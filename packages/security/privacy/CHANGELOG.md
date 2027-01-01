@@ -1,5 +1,27 @@
 # @stackra/privacy
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/actions@0.39.0
+  - @stackra/data-transfer@0.39.0
+  - @stackra/database@0.39.0
+  - @stackra/filesystem@0.39.0
+  - @stackra/model@0.39.0
+  - @stackra/search@0.39.0
+  - @stackra/testing@0.39.0
+  - @stackra/config@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/contracts@0.39.0
+  - @stackra/events@0.39.0
+  - @stackra/validation@0.39.0
+  - @stackra/outbox@0.39.0
+  - @stackra/queue@0.39.0
+  - @stackra/scheduler@0.39.0
+  - @stackra/workflow@0.39.0
+  - @stackra/iam@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes

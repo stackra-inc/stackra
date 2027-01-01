@@ -1,6 +1,6 @@
 {
   "name": "@stackra/typescript-config",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "private": false,
   "description": "Shared tsconfig presets. A workspace extends exactly one role preset and adds no compiler options of its own.",
   "keywords": [

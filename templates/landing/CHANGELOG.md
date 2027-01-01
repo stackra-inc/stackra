@@ -1,5 +1,15 @@
 # @stackra/stackra-landing
 
+## 0.39.0
+
+### Patch Changes
+
+- @stackra/tokens@0.39.0
+  - @stackra/ui@0.39.0
+  - @stackra/experience@0.39.0
+  - @stackra/container@0.39.0
+  - @stackra/i18n@0.39.0
+
 ## 0.38.0
 
 ### Patch Changes
