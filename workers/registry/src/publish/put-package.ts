@@ -171,7 +171,10 @@ export async function putPackage(
       return failure(400, "the provenance attachment is not base64");
     }
   }
-  const provenance = checkProvenance(bundle, computed, publisher);
+  const provenance = await checkProvenance(bundle, computed, publisher, {
+    trust: deps.sigstoreTrust,
+    issuer: deps.settings.oidcIssuer,
+  });
   if (!provenance.ok || bundle === null)
     return failure(400, provenance.ok ? "provenance bundle is missing" : provenance.reason);
 

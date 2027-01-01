@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `createTestRegistry()`, the whole registry over fakes for end-to-end tests: D1 over node:sqlite with the
  *          migrations, R2, KV and the licence check in memory, a fresh ECDSA P-256 signing key, a fake GitHub OIDC
- *          issuer (RSA key, key set served through a recorded `fetch`), a fixed clock, and helpers that build a
- *          GitHub ID token, a Sigstore bundle and an npm publish body.
+ *          issuer (RSA key, key set served through a recorded `fetch`), a fixed clock, the test Sigstore trust root
+ *          (`TEST_SIGSTORE`), and helpers that build a GitHub ID token, a signed Sigstore bundle and an npm publish
+ *          body.
  * Boundary: test fixture only; no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453.
@@ -26,6 +27,7 @@ import {
   MemoryLicenceCheck,
   MemoryR2,
 } from "#src/__tests__/fixtures/memory-bindings.fixture";
+import { type BundleOptions, TEST_SIGSTORE } from "#src/__tests__/fixtures/sigstore.fixture";
 import { sqliteD1 } from "#src/__tests__/fixtures/sqlite-d1.fixture";
 import { makeTarball } from "#src/__tests__/fixtures/tarball.fixture";
 
@@ -103,10 +105,16 @@ export const PRO_CLAIMS: GithubClaims = {
 };
 
 /**
- * A Sigstore bundle whose subject has `digest` and whose certificate names `identity`. npm's v1 statement names the
- * subject as a purl with `{ sha512: <hex> }`.
+ * A Sigstore bundle whose subject has `digest` and whose certificate names `identity`, signed by the test Sigstore
+ * instance (a test CA, a DSSE signature and a test log entry), so it verifies against `TEST_SIGSTORE`'s trust root
+ * as a real npm bundle verifies against the public-good one. npm's v1 statement names the subject as a purl with
+ * `{ sha512: <hex> }`.
  */
-export function sigstoreBundle(digest: Readonly<Record<string, string>>, identity: string): string {
+export async function sigstoreBundle(
+  digest: Readonly<Record<string, string>>,
+  identity: string,
+  options: BundleOptions = {},
+): Promise<string> {
   const statement = {
     _type: "https://in-toto.io/Statement/v1",
     predicateType: "https://slsa.dev/provenance/v1",
@@ -134,16 +142,7 @@ export function sigstoreBundle(digest: Readonly<Record<string, string>>, identit
       },
     },
   };
-  const der = new TextEncoder().encode(`\x30\x82fake-der\x86${identity}\x00`);
-  return JSON.stringify({
-    mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
-    verificationMaterial: { certificate: { rawBytes: toBase64(der) } },
-    dsseEnvelope: {
-      payloadType: "application/vnd.in-toto+json",
-      payload: toBase64(new TextEncoder().encode(JSON.stringify(statement))),
-      signatures: [],
-    },
-  });
+  return (await TEST_SIGSTORE).bundle(statement, identity, options);
 }
 
 /** The identity a release workflow's certificate carries. */
@@ -175,7 +174,7 @@ export async function publishBody(
     },
   };
   if (options.provenance !== false) {
-    const bundle = sigstoreBundle({ sha512: computed.sha512 }, identityOf(repository));
+    const bundle = await sigstoreBundle({ sha512: computed.sha512 }, identityOf(repository));
     attachments[`${pkg.name}-${pkg.version}.sigstore`] = {
       content_type: "application/vnd.dev.sigstore.bundle.v0.3+json",
       data:
@@ -238,6 +237,7 @@ export async function createTestRegistry(settings: Partial<RegistrySettings> = {
     cache,
     licences,
     signer,
+    sigstoreTrust: (await TEST_SIGSTORE).trust,
     oidcKeys: jwksSource(cache, fakeFetch, ISSUER, SETTINGS.oidcKeysSeconds),
     settings: { ...SETTINGS, ...settings },
     now: () => NOW,

@@ -12,6 +12,7 @@ import type { LicenceStore } from "#src/licence/licence-store";
 import type { R2Bucket } from "#src/interfaces/r2-bucket.interface";
 import type { RegistrySettings } from "#src/interfaces/registry-settings.interface";
 import type { Signer } from "#src/interfaces/signer.interface";
+import type { SigstoreTrust } from "#src/interfaces/sigstore-trust.interface";
 import type { RegistryStore } from "#src/store/registry-store";
 
 /** The registry's dependencies. */
@@ -30,6 +31,8 @@ export interface RegistryDeps {
   readonly signer: Signer;
   /** The source of the OIDC issuer's public keys. */
   readonly oidcKeys: KeySource;
+  /** The pinned Sigstore trust root a publish's provenance is verified against (`SIGSTORE_PUBLIC_GOOD`). */
+  readonly sigstoreTrust: SigstoreTrust;
   /** The registry's settings, read from its vars. */
   readonly settings: RegistrySettings;
   /** Returns the current time; tests pass a fixed clock. */

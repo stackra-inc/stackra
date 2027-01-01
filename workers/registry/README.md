@@ -222,10 +222,21 @@ package.json's name or version differs from the request, `stackra.kind` is unkno
 `@<scope>/<kind>-<name>` (a `contract` or `docs` item: `@<scope>/<name>-<kind>`), the scope's licence rule fails (commercial: the scope's licence string, a LICENSE file, and
 in an `open` or `licensed` scope no `src/` and no `.map`, which an `internal` scope such as `@figentra` may ship; open-source: MIT,
 or another open licence with a NOTICE), the client's integrity or shasum differs,
-or the Sigstore bundle is missing, is for another digest or was signed by another workflow. A brand kit (`@figentra`, commercial)
+or the Sigstore bundle is missing, is for another digest or does not verify: the Worker checks the Fulcio certificate chain,
+its exact SAN identity (the publisher row's repository, workflow and ref) and OIDC issuer, the DSSE signature and the
+Rekor signed entry timestamp against the pinned trust root (ADR 0453 amendment of 2026-12-09, STA-3976). A brand kit (`@figentra`, commercial)
 therefore names `"license": "SEE LICENSE IN LICENSE"` and ships a LICENSE file beside its assets. Each version is signed
 (ECDSA P-256 over `<name>@<version>:<integrity>`); every publish, tag change, deprecation and token exchange is an
 `audit_events` row naming the workflow run.
+
+### Sigstore trust root
+
+`src/constants/sigstore-public-good.constant.ts` pins the Sigstore public-good trust material: the Fulcio certificate
+chains and the Rekor v1 log key, copied from `targets/trusted_root.json` of
+[sigstore/root-signing](https://github.com/sigstore/root-signing) (the file names the commit). The Worker never fetches
+TUF metadata. When Sigstore announces a new Fulcio chain or Rekor key, copy the new `certificateAuthorities` or `tlogs`
+entries (ECDSA P-256 logs only) into the constant in a reviewed PR, keep the old entries with their `validTo`, and run
+`src/publish/sigstore/__tests__/verify-bundle.test.ts`. Until then, a publish signed under the new key is refused.
 
 Deprecations and dist-tag moves come from the same workflow: its `registry_maintenance` dispatch applies the reviewed
 list in `tools/release/registry-actions.json` through `tools/scripts/registry-maintain.mjs` (plan, scan, apply; a tag
@@ -276,7 +287,7 @@ or var and the next request serves normally; nothing else needs a restart.
 | `src/main.ts`             | the Worker entry: builds the dependencies, hands over to `handleRequest`                                                                                                                                                                                        |
 | `src/http/`               | `parsePath`, `splitName`, the router, `json` and `failure`                                                                                                                                                                                                      |
 | `src/npm/`                | the npm read routes (`handle*`), packument rendering and its KV cache, R2 keys                                                                                                                                                                                  |
-| `src/publish/`            | publish and dist-tag writes, publish auth, tarball reader, digests, content checks                                                                                                                                                                              |
+| `src/publish/`            | publish and dist-tag writes, publish auth, tarball reader, digests, content checks; `sigstore/` verifies provenance bundles (DER, X.509, ECDSA, Rekor)                                                                                                                                                                            |
 | `src/oidc/`               | GitHub OIDC verification, the key set, publisher matching, the token exchange                                                                                                                                                                                   |
 | `src/access/`             | the `LicenceCheck` port, the edge-cache wrapper, the read rule (`gate`, `readAccess`)                                                                                                                                                                           |
 | `src/licence/`            | the licence API, `LicenceStore`, `D1LicenceCheck`, token minting, grant folding                                                                                                                                                                                 |
