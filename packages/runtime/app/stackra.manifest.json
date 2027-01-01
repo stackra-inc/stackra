@@ -101,6 +101,7 @@
         }
       },
       "selectedBy": "config:app.edge.nonces",
+      "configDefault": "memory",
       "config": {
         "class": "EdgeConfig",
         "from": "@stackra/app/server"
@@ -150,6 +151,7 @@
         }
       },
       "selectedBy": "config:app.edge.keys",
+      "configDefault": "memory",
       "config": {
         "class": "EdgeConfig",
         "from": "@stackra/app/server"

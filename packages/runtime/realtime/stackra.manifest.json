@@ -52,6 +52,7 @@
         }
       },
       "selectedBy": "config:realtime.fanout",
+      "configDefault": "local",
       "config": {
         "class": "RealtimeConfig",
         "from": "@stackra/realtime"
@@ -133,6 +134,7 @@
         }
       },
       "selectedBy": "config:realtime.driver",
+      "configDefault": "memory",
       "config": {
         "class": "RealtimeConfig",
         "from": "@stackra/realtime"
@@ -161,6 +163,7 @@
         }
       },
       "selectedBy": "config:realtime.tokenSeal",
+      "configDefault": "process",
       "config": {
         "class": "RealtimeConfig",
         "from": "@stackra/realtime"
@@ -210,6 +213,7 @@
         }
       },
       "selectedBy": "config:realtime.localRelay",
+      "configDefault": "lan",
       "config": {
         "class": "RealtimeConfig",
         "from": "@stackra/realtime"

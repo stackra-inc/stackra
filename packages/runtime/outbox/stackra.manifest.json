@@ -70,6 +70,7 @@
         }
       },
       "selectedBy": "config:outbox.publisher",
+      "configDefault": "broker",
       "config": {
         "class": "OutboxConfig",
         "from": "@stackra/outbox"
@@ -240,6 +241,7 @@
         }
       },
       "selectedBy": "config:outbox.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "OutboxConfig",
         "from": "@stackra/outbox"

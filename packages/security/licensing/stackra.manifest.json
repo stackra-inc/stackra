@@ -80,6 +80,7 @@
         }
       },
       "selectedBy": "config:licensing.issuer.driver",
+      "configDefault": "registry",
       "config": {
         "class": "IssuerConfig",
         "from": "@stackra/licensing"

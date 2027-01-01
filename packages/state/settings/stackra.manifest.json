@@ -433,6 +433,7 @@
         }
       },
       "selectedBy": "config:settings.floors",
+      "configDefault": "memory",
       "config": {
         "class": "SettingsConfig",
         "from": "@stackra/settings"
@@ -473,6 +474,7 @@
         }
       },
       "selectedBy": "config:settings.revisions",
+      "configDefault": "memory",
       "config": {
         "class": "SettingsConfig",
         "from": "@stackra/settings"
@@ -502,6 +504,7 @@
         }
       },
       "selectedBy": "config:settings.store",
+      "configDefault": "memory",
       "config": {
         "class": "SettingsConfig",
         "from": "@stackra/settings"

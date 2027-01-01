@@ -543,6 +543,7 @@
         }
       },
       "selectedBy": "config:access_log.sink",
+      "configDefault": "postgres",
       "config": {
         "class": "AccessLogConfig",
         "from": "@stackra/access-log"

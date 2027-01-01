@@ -201,7 +201,7 @@ export const ERROR_CODES: readonly ErrorCodeEntry[] = [
     group: "Files, classes and kinds",
     anchor: "files-classes-and-kinds",
     cause:
-      "A service sent to Cloudflare Workers has a port whose production driver (its default, its only driver, or the one Runway's config selects for a Workers environment) a Worker cannot load, so the Worker would fall back to another driver or leave the port unbound; or a port that runs on Workers on one driver only (`KeyProvider` on `secret`) whose selecting config a Workers environment leaves unset.",
+      "A service sent to Cloudflare Workers has a port whose production driver (its default, its only driver, its config field's default, or the one Runway's Workers config selects) a Worker cannot load, so a Worker would take another driver or leave the port unbound; or a port that runs on Workers on one driver only (`KeyProvider` on `secret`) whose selecting config a Workers environment leaves unset.",
     fix: 'Use a driver that runs on workerd: a web-standard driver declares `Driver(Port, { runtimes: ["node", "worker"] })`, or the package adds a `./worker` driver; until then keep the service off `cloudflare-workers`. A port named in the message as not available on Workers (`KmsClient`), or as running there on one driver only (`KeyProvider`: select `secret` in each Workers environment), comes with its reason and its own fix.',
   },
   {

@@ -188,6 +188,7 @@
         }
       },
       "selectedBy": "config:media.uploader",
+      "configDefault": "memory",
       "config": {
         "class": "MediaConfig",
         "from": "@stackra/media"
@@ -228,6 +229,7 @@
         }
       },
       "selectedBy": "config:media.scanner",
+      "configDefault": "memory",
       "config": {
         "class": "MediaConfig",
         "from": "@stackra/media"

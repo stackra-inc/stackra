@@ -540,6 +540,7 @@
         }
       },
       "selectedBy": "config:actions.stores.idempotency",
+      "configDefault": "memory",
       "config": {
         "class": "StoresConfig",
         "from": "@stackra/actions"
@@ -581,6 +582,7 @@
         }
       },
       "selectedBy": "config:actions.stores.rateLimit",
+      "configDefault": "memory",
       "config": {
         "class": "StoresConfig",
         "from": "@stackra/actions"
@@ -783,6 +785,7 @@
         }
       },
       "selectedBy": "config:app.edge.nonces",
+      "configDefault": "memory",
       "config": {
         "class": "EdgeConfig",
         "from": "@stackra/app/server"
@@ -833,6 +836,7 @@
         }
       },
       "selectedBy": "config:app.edge.keys",
+      "configDefault": "memory",
       "config": {
         "class": "EdgeConfig",
         "from": "@stackra/app/server"
@@ -945,6 +949,7 @@
         }
       },
       "selectedBy": "config:cache.metrics",
+      "configDefault": "none",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -962,6 +967,7 @@
         }
       },
       "selectedBy": "config:cache.lock",
+      "configDefault": "local",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -1229,6 +1235,7 @@
         }
       },
       "selectedBy": "config:cache.driver",
+      "configDefault": "memory",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -1246,6 +1253,7 @@
         }
       },
       "selectedBy": "config:cache.namespace",
+      "configDefault": "shared",
       "config": {
         "class": "CacheConfig",
         "from": "@stackra/cache"
@@ -1303,6 +1311,7 @@
         }
       },
       "selectedBy": "config:config.secrets.store",
+      "configDefault": "memory",
       "config": {
         "class": "SecretsConfig",
         "from": "@stackra/config"
@@ -1364,6 +1373,7 @@
         }
       },
       "selectedBy": "config:config.signer.driver",
+      "configDefault": "ephemeral",
       "config": {
         "class": "SignerConfig",
         "from": "@stackra/config"
@@ -1642,6 +1652,7 @@
         }
       },
       "selectedBy": "config:database.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "DatabaseConfig",
         "from": "@stackra/database"
@@ -1906,6 +1917,7 @@
         }
       },
       "selectedBy": "config:iam.iam_stores.grants",
+      "configDefault": "memory",
       "config": {
         "class": "IamStoresConfig",
         "from": "@stackra/iam"
@@ -1983,6 +1995,7 @@
         }
       },
       "selectedBy": "config:queue.broker.driver",
+      "configDefault": "memory",
       "config": {
         "class": "BrokerConfig",
         "from": "@stackra/queue"
@@ -2066,6 +2079,7 @@
         }
       },
       "selectedBy": "config:queue.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "QueueConfig",
         "from": "@stackra/queue"
@@ -2137,6 +2151,7 @@
         }
       },
       "selectedBy": "config:storage.driver",
+      "configDefault": "memory",
       "config": {
         "class": "StorageConfig",
         "from": "@stackra/storage"

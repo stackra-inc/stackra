@@ -113,6 +113,7 @@
         }
       },
       "selectedBy": "config:queue.broker.driver",
+      "configDefault": "memory",
       "config": {
         "class": "BrokerConfig",
         "from": "@stackra/queue"
@@ -195,6 +196,7 @@
         }
       },
       "selectedBy": "config:queue.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "QueueConfig",
         "from": "@stackra/queue"

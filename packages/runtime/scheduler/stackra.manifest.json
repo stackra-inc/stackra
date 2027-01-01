@@ -95,6 +95,7 @@
         }
       },
       "selectedBy": "config:scheduler.driver",
+      "configDefault": "postgres",
       "config": {
         "class": "SchedulerConfig",
         "from": "@stackra/scheduler"

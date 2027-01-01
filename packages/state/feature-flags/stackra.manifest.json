@@ -52,6 +52,7 @@
         }
       },
       "selectedBy": "config:feature_flags.provider",
+      "configDefault": "config",
       "config": {
         "class": "FeatureFlagsConfig",
         "from": "@stackra/feature-flags"
