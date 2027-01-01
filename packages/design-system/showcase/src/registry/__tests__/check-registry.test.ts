@@ -159,4 +159,21 @@ describe("checkRegistry", () => {
     expect(ComponentEntrySchema.safeParse({ ...button, advanced: true }).success).toBe(true);
     expect(ComponentEntrySchema.safeParse({ ...button, advanced: false }).success).toBe(false);
   });
+
+  it("lists reveal and side-panel on every platform their @stackra/ui source ships", () => {
+    // STA-2697: both entries named one platform although `@stackra/ui` ships a react and a native build
+    // (`src/react/<slug>`, `src/native/<slug>`) and their API docs cover both. The entry follows the code.
+    const ui = join(PACKAGE, "../ui/src");
+    for (const slug of ["reveal", "side-panel"]) {
+      const entry = must(
+        COMPONENTS.find((candidate) => candidate.tier === "free" && candidate.slug === slug),
+        `free/${slug}`,
+      );
+      const shipped = (["react", "native"] as const).filter((platform) =>
+        existsSync(join(ui, platform, slug)),
+      );
+      expect(shipped).toEqual(["react", "native"]);
+      expect(new Set(entry.platforms)).toEqual(new Set(shipped));
+    }
+  });
 });
