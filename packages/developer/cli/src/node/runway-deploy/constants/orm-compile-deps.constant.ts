@@ -4,8 +4,10 @@
  *          member's own wrangler (the bundler that also bundles its Worker, so decorators are lowered the same way)
  *          bundles the member's files to one ES module with every package import left external, and a fresh Node
  *          child process imports it and runs its `compileOrmFunctions` once.
- * Boundary: the CLI does not depend on esbuild; the member's wrangler does, so a member without wrangler is refused
- *           with the fix. Only the member's own files (`#` imports and relative paths) are bundled: Node loads each
+ * Boundary: the CLI depends on esbuild, not on wrangler: wrangler's closure is larger than the CLI install budget
+ *           (STA-3917). The member's own wrangler is preferred, so decorators are lowered by the bundler that also
+ *           bundles its Worker; a member that does not resolve wrangler uses the CLI's esbuild. Only when neither
+ *           resolves is the export refused, naming the fix. Only the member's own files (`#` imports and relative paths) are bundled: Node loads each
  *           `@stackra/*` package once from the member's `node_modules`, so the entities register in the same
  *           `@stackra/database` the compile reads. The compile runs in a child process, never in the CLI's own:
  *           `registerEntities` keeps the first schema of each table for the life of a process, so a second compile in
@@ -96,17 +98,30 @@ function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   );
 }
 
-/** The esbuild of the member's wrangler: the bundler that also bundles the Worker. */
-async function memberEsbuild(folder: string): Promise<Esbuild> {
-  let wrangler: string;
+/**
+ * esbuild, from the member's wrangler when it resolves one (the bundler that also bundles its Worker), otherwise
+ * from `@stackra/cli`'s own esbuild. A service does not have to list wrangler for `workers:export`.
+ *
+ * @throws Error naming the fix when neither resolves a bundler.
+ */
+function resolveEsbuild(folder: string): string {
   try {
-    wrangler = createRequire(join(folder, "package.json")).resolve("wrangler");
+    const wrangler = createRequire(join(folder, "package.json")).resolve("wrangler");
+    return createRequire(wrangler).resolve("esbuild");
   } catch {
-    throw new Error(
-      `${folder} does not resolve wrangler, which bundles its Worker: add wrangler to its devDependencies (\`catalog:\`)`,
-    );
+    try {
+      return createRequire(import.meta.url).resolve("esbuild");
+    } catch {
+      throw new Error(
+        `${folder} does not resolve wrangler, and @stackra/cli does not resolve esbuild: add wrangler to the service's devDependencies (\`catalog:deploy\`) or esbuild to @stackra/cli's dependencies`,
+      );
+    }
   }
-  const esbuild = createRequire(wrangler).resolve("esbuild");
+}
+
+/** The esbuild of the member's wrangler, or the CLI's own esbuild: the bundler that lowers the entity decorators. */
+async function memberEsbuild(folder: string): Promise<Esbuild> {
+  const esbuild = resolveEsbuild(folder);
   return (await import(pathToFileURL(esbuild).href)) as Esbuild;
 }
 

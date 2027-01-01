@@ -10,7 +10,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 2 and 3).
  */
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -63,4 +63,23 @@ describe("ORM_COMPILE_DEPS.load", () => {
     await expect(ORM_COMPILE_DEPS.load(file)).rejects.toThrow("Duplicate entity names");
     expect(existsSync(`${file}.result.json`)).toBe(false);
   }, 30_000);
+});
+
+describe("ORM_COMPILE_DEPS.bundle", () => {
+  it("bundles a member that does not resolve wrangler, with the CLI's own esbuild", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "stackra-orm-bundle-"));
+    writeFileSync(
+      join(folder, "package.json"),
+      JSON.stringify({ name: "no-wrangler", type: "module" }),
+    );
+    writeFileSync(join(folder, "local.ts"), "export const answer = 42;\n");
+    const outfile = join(folder, "orm-compile.mjs");
+    await ORM_COMPILE_DEPS.bundle(
+      folder,
+      'import { answer } from "./local.ts";\nexport function compileOrmFunctions() { return { source: String(answer), count: 1, version: "test" }; }\n',
+      outfile,
+    );
+    expect(existsSync(outfile)).toBe(true);
+    expect(readFileSync(outfile, "utf8")).toContain("answer");
+  });
 });

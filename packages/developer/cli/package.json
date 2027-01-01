@@ -80,6 +80,7 @@
     "@stackra/support": "workspace:*",
     "@stackra/validation": "workspace:*",
     "cross-spawn": "catalog:",
+    "esbuild": "0.28.1",
     "vite": "catalog:frontend",
     "yaml": "catalog:"
   },
