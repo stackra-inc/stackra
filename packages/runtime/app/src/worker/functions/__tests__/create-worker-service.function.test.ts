@@ -11,7 +11,8 @@
  *          the upgrade hook after the guards (a refused guard is the generic 401) and falling through to the routes;
  *          `queue` handing a batch to its handler, retrying it on a throw or an unknown queue; `scheduled` running its
  *          handler, dropping an unknown expression with `noRetry` and rethrowing a handler's throw after reporting it;
- *          the correlation id from `cf-ray`.
+ *          the correlation id from `cf-ray`; the product API gateway's admission (STA-3827) answered before the route
+ *          table, refused when it cannot be verified.
  * Boundary: test only; in-memory bindings and a hand-written wiring stand in for gen's Workers wiring.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 2 and 4); ADR 0140; ADR 0296; STA-2844.
@@ -248,6 +249,30 @@ describe("createWorkerService", () => {
     );
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("vary")).toContain("Origin");
+  });
+
+  it("answers the gateway's admission before the routes, refusing one it cannot verify", async () => {
+    // No signing key is bound in this wiring, so no admission can verify (STA-3827): one generic 401, never a 404.
+    const service = createWorkerService(wiringOf(), { routes: ROUTES });
+    const admission = await service.fetch(
+      new Request("https://notes.gateway.internal/-/gateway/admit", { method: "POST", body: "{}" }),
+      ENV,
+      ctx,
+    );
+    expect(admission.status).toBe(401);
+    expect(await admission.json()).toEqual({
+      code: "request_refused",
+      category: "unauthenticated",
+      retryable: false,
+    });
+    expect(admission.headers.get("x-stackra-version")).toBe("ver-7");
+    // A GET of the same path is not the admission: the route table answers it.
+    const get = await service.fetch(
+      new Request("https://notes.gateway.internal/-/gateway/admit"),
+      ENV,
+      ctx,
+    );
+    expect(get.status).toBe(404);
   });
 
   it("boots once per isolate and retries a failed boot on the next invocation", async () => {

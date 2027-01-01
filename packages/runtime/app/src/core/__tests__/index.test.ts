@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: the shared boot (`bootApp`), the `AppWiring` token and
- *          `signEdgeRequest`, `signEdgeHeaders`, `verifyBearerToken`, `jwksKeySource` and the dev sign-in's
+ *          `signEdgeRequest`, `signEdgeHeaders`, the product API gateway's `GATEWAY_CALL` and `signGatewayMessage`
+ *          (STA-3827), `verifyBearerToken`, `jwksKeySource` and the dev sign-in's
  *          `DEV_ISSUER`, `createDevIssuerKey` and `mintDevToken` are exported, nothing else is (no `createApp`, no
  *          `Module`, `Service` or `define*`), its types resolve, and
  *          `RouteSession` adds `session` and `identity` to navigation's `RouteServices`.
@@ -28,12 +29,14 @@ describe("@stackra/app", () => {
     expect(Object.keys(app).sort()).toEqual([
       "AppWiring",
       "DEV_ISSUER",
+      "GATEWAY_CALL",
       "bootApp",
       "createDevIssuerKey",
       "jwksKeySource",
       "mintDevToken",
       "signEdgeHeaders",
       "signEdgeRequest",
+      "signGatewayMessage",
       "verifyBearerToken",
     ]);
   });

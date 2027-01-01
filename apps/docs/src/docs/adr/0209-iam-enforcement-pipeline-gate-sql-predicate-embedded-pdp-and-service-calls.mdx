@@ -1,6 +1,6 @@
 ---
 title: "0209 — IAM enforcement: the pipeline gate, an SQL predicate, an embedded PDP and service-to-service calls"
-description: "Accepted · 2026-10-20 · amended 2026-11-07 (STA-2558)"
+description: "Accepted · 2026-10-20 · amended 2026-11-07 (STA-2558) and 2026-12-09 (STA-3827)"
 ---
 
 <Note>
@@ -8,6 +8,14 @@ description: "Accepted · 2026-10-20 · amended 2026-11-07 (STA-2558)"
   below: the caller sends its own service token and, when it acts for a user, forwards that user's
   access token in `Stackra-On-Behalf-Of`; the receiver verifies both and checks both grants. RFC
   8693 token exchange is the upgrade path. Decisions 1, 2 and 4 stand.
+</Note>
+
+<Note>
+  Amended 2026-12-09 (STA-3827), in the section "Amendment 2026-12-09: the product API gateway
+  verifies once" below: on the Workers target, a product's API gateway can verify the caller once,
+  through one service's own `CallAuthenticator`, and sign the verified caller onto the call it
+  forwards; the service then runs the call as that caller without verifying again. Decisions 1 to 4
+  and the 2026-11-07 amendment stand.
 </Note>
 
 ## Context
@@ -68,3 +76,40 @@ Enforcement: planned (STA-2558), the generated `authHandler` and its tests: a fo
 token, with the wrong audience, expired, or for another tenant is refused; a bare user id header is ignored; a
 second hop is refused unless the action allows it; a Service actor with an unknown scope or one above every tenant
 gets `tenant_scope_mismatch`.
+
+## Amendment 2026-12-09: the product API gateway verifies once (STA-3827)
+
+ADR [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) (amendment of 2026-12-09) puts every
+product on Workers behind one API gateway, with the services private. The owner asked on 2026-12-09 for the gateway to
+work as Encore's does: authenticate the caller once, at the gateway, and let the services trust the result. The rules:
+
+1. **One authenticator.** The gateway runs no token code of its own. With `gateway.auth.mode: verify` in runway.yaml,
+   it sends the caller's `Authorization`, `Stackra-On-Behalf-Of` and `Origin` to one service, the verifier (the first
+   routed service unless `gateway.auth.verifier` names another), at the internal route `POST /-/gateway/admit`. That
+   service verifies them with its own `CallAuthenticator`, so the identity config, JWKS, service principals, API keys
+   and the 2026-11-07 two-token rules are the ones every service already applies (point 5 of that amendment: one auth
+   handler).
+2. **Signed both ways.** The admission request and the forwarded caller are signed with HMAC-SHA256 under the edge
+   signing keys of ADR [0437](/adr/0437-the-edge-worker-its-kv-copy-and-the-server-checks) decision 4 (the
+   `STACKRA_EDGE_SIGNING_KEYS` secret, two during a rotation), with a label per message, a timestamp inside 60 seconds
+   and a one-time nonce claimed in the edge nonce store. A caller's own `x-stackra-gateway-*` headers are dropped by the
+   gateway, and an unsigned, stale, replayed or forged one is refused by the service, so a `public: true` service
+   reached directly cannot be handed a caller.
+3. **The services trust the signed caller.** The edge guard checks the gateway's signature over the method, the path
+   and the caller, and only then records the caller for the request. `serveGuardedCall` runs the call as that actor,
+   with an API key's call options, and does not call the authenticator. The tenant rule is unchanged: a signed host
+   tenant that differs from the caller's is refused with 403.
+4. **Public endpoints stay public.** A route its service marks anonymous is never authenticated at the gateway; the
+   service handles it as before, including a credential sent to it.
+5. **Refusals.** A protected route with no credential, or one the verifier refuses, is answered by the gateway with
+   401 `request_refused` in the error envelope ([0140](/adr/0140-error-envelope-and-error-kinds)); a verifier that cannot be reached
+   is 503 `upstream_unavailable`. The gateway never logs a credential.
+6. **The forwarded token still travels.** The gateway passes `Authorization` and `Stackra-On-Behalf-Of` through
+   untouched, so the 2026-11-07 rules on forwarding a user's token to a second service still hold.
+7. **Default.** `gateway.auth.mode` is `passthrough` by default, the behaviour before this amendment: every service
+   verifies the credential itself. `verify` needs the signing key on the gateway and on every routed service.
+
+Enforcement: @stackra/app's `verifyGatewayMessage`, `answerGatewayAdmit`, the edge guard and `serveGuardedCall` tests (a
+signed caller runs without the authenticator; a forged, re-pointed, stale, replayed or incomplete one is 401; the
+tenant rule holds); gen's gateway tests (a protected route with no credential or a refused one is 401, a public route
+is never sent to the verifier, the forwarded call carries a caller the service verifies).

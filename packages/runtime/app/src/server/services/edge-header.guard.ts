@@ -18,23 +18,35 @@
  *           overrides (ADR 0306). Rate limits, CSRF and the later checks of the order are other guards and the actions
  *           pipeline, not this one; a request with no edge header is authenticated there (ADR 0437 note of 2026-11-09).
  *           A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE`, keyed by the request.
+ *           It also checks the caller a product's API gateway vouches for (STA-3827): a request carrying any
+ *           `x-stackra-gateway-*` header must carry the gateway's signature over its method, path and caller
+ *           (`verifyGatewayMessage`, the same keys, window and nonce store), and only then is the caller recorded in
+ *           `GATEWAY_VOUCHED_CALLS` for `serveGuardedCall`. The gateway drops those headers from every caller's request,
+ *           so only it can send them; a request with none is checked as before. Both checks run, in that order, on a
+ *           request that carries both kinds of header (an edge Worker in front of the gateway).
  * Runtime: node
  * Governing contract: ADR 0437 (decisions 4 and 8; Enforcement; STA-2946 note of 2026-11-30: header-only signing for
- *                     typed routes); ADR 0457 (RequestGuard); ADR 0306 (overrides).
+ *                     typed routes); ADR 0457 (RequestGuard); ADR 0306 (overrides); ADR 0209 (amendment of 2026-12-09:
+ *                     the gateway's signed caller); STA-3827.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { Enum, isPublicId } from "@stackra/contracts";
 
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
+import { GatewayHeader } from "#contracts/enums/gateway-header.enum";
 import type { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
 import type { EdgeSigningKeys } from "#contracts/ports/edge-signing-keys.port";
+import { GATEWAY_CALL } from "#core/constants/gateway-call.constant";
 import { signEdgeHeaders } from "#core/functions/sign-edge-headers.function";
 import { signEdgeRequest } from "#core/functions/sign-edge-request.function";
 import { RequestGuard } from "#server/bases/request-guard.base";
+import { GATEWAY_VOUCHED_CALLS } from "#server/constants/gateway-vouched-calls.constant";
 import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
+import { parseGatewayActor } from "#server/functions/parse-gateway-actor.function";
+import { verifyGatewayMessage } from "#server/functions/verify-gateway-message.function";
 
 /**
  * Verifies the signed edge headers on every inbound request.
@@ -78,10 +90,12 @@ export class EdgeHeaderGuard extends RequestGuard {
    * @throws EdgeSignatureInvalidError when a request carrying an edge header has no signature, or one that is wrong,
    *         stale or replayed, or when its signed scope is not a tenant's public id (`scp_…`), or a typed call's
    *         header-only signature comes without the signed host header.
-   * @remarks A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE` for `serveGuardedCall`.
+   * @remarks A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE` for `serveGuardedCall`, and a
+   *          gateway-verified caller in `GATEWAY_VOUCHED_CALLS`.
    */
   async check(request: Request): Promise<void> {
     const url = new URL(request.url);
+    await this.checkGateway(request, url);
     const header = (name: EdgeHeader) => request.headers.get(name);
     // no edge header at all: not edge traffic, so authentication (or the endpoint's own signature) decides
     if (Enum.values(EdgeHeader).every((name) => header(name) === null)) return;
@@ -151,5 +165,32 @@ export class EdgeHeaderGuard extends RequestGuard {
       if (!isPublicId(scope, "scp")) throw EdgeSignatureInvalidError.create();
       VERIFIED_EDGE_SCOPE.set(request, scope);
     }
+  }
+
+  /**
+   * Records the caller the product's API gateway vouches for on `request`, when it carries a gateway header.
+   *
+   * @throws EdgeSignatureInvalidError when a gateway header comes without a valid, fresh, unused gateway signature over
+   *         the request's method, path and caller, or with a caller that is not one.
+   */
+  private async checkGateway(request: Request, url: URL): Promise<void> {
+    // no gateway header at all: not a gateway-verified call, so the service verifies the credential itself
+    if (Enum.values(GatewayHeader).every((name) => request.headers.get(name) === null)) return;
+    const payload = request.headers.get(GatewayHeader.Actor);
+    if (payload === null) throw EdgeSignatureInvalidError.create();
+    const signed = await verifyGatewayMessage(
+      request.headers,
+      {
+        label: GATEWAY_CALL.labels.actor,
+        method: request.method,
+        path: url.pathname + url.search,
+        payload,
+      },
+      { keys: this.keys, nonces: this.nonces, maxAge: this.maxAge },
+    );
+    if (!signed) throw EdgeSignatureInvalidError.create();
+    const vouched = parseGatewayActor(payload);
+    if (vouched === undefined) throw EdgeSignatureInvalidError.create();
+    GATEWAY_VOUCHED_CALLS.set(request, vouched);
   }
 }
