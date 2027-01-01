@@ -246,6 +246,7 @@ import { FREE_SEGMENTED_CONTROL } from "#src/registry/components/free/segmented-
 import { FREE_SELECT } from "#src/registry/components/free/select";
 import { FREE_SEPARATOR } from "#src/registry/components/free/separator";
 import { FREE_SETTINGS_CELL } from "#src/registry/components/free/settings-cell";
+import { FREE_SETTINGS_PAGE } from "#src/registry/components/free/settings-page";
 import { FREE_SETTING_ROW } from "#src/registry/components/free/setting-row";
 import { FREE_SETUP_GUIDE } from "#src/registry/components/free/setup-guide";
 import { FREE_SHARE_BUTTON } from "#src/registry/components/free/share-button";
@@ -606,6 +607,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_SECTION,
   FREE_SECTION_DOCK,
   FREE_SEPARATOR,
+  FREE_SETTINGS_PAGE,
   FREE_SINGLE_COLUMN_LAYOUT,
   FREE_SPLIT_VIEW,
   FREE_SURFACE,

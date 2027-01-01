@@ -1637,5 +1637,15 @@
       "asc_create_key": "We create an API key in your team, kept for your account only.",
       "check_connection": "Check the connection. Every app must show up."
     }
+  },
+  "settings_page": {
+    "label": "Settings sections",
+    "section": "Section",
+    "close": "Close settings",
+    "pending": "Changes wait for Save",
+    "leave_title": "Discard unsaved changes?",
+    "leave_description": "Your changes on this page are not saved. Leaving drops them.",
+    "keep_editing": "Keep editing",
+    "discard": "Discard changes"
   }
 }

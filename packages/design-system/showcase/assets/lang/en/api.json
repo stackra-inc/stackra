@@ -6348,6 +6348,53 @@
         "value": "The value, for a controlled cell."
       }
     },
+    "settings_page": {
+      "SettingsPage": {
+        "Nav": {
+          "className": "Classes of the `nav`, from the page's breakpoint table (it hides the menu below the breakpoint).",
+          "currentId": "The id of the current section, drawn selected; undefined when none is.",
+          "groups": "The groups to draw.",
+          "label": "The landmark's spoken name.",
+          "onEntryClick": "Sees every click on an entry first (capture phase); it may `preventDefault()` to hold the navigation back.",
+          "onLinkRef": "Receives each entry's element by section id (null when it unmounts), so the page can follow it later.",
+          "routing": "How each entry links."
+        },
+        "actions": "Actions at the end of the content header, before the close button, for example a \"History\" button.",
+        "breadcrumbs": "The trail slot at the top of the content, usually a `Breadcrumbs` (\"Project / Settings / General\").",
+        "children": "The current section's content.",
+        "closeLabel": "The close button's accessible name. Defaults to the `ui` catalogue's \"Close settings\".",
+        "collapseBelow": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
+        "confirmLeave": "The app's own leave question, resolving true to drop the changes. Left out, the page asks through its own\n`LeaveConfirmation` with the words below.",
+        "defaultSectionId": "The first section shown when nothing else picks one (no `sectionId`, no matching fragment). Defaults to the first section.",
+        "description": "One line under the title, for example what the section controls.",
+        "discardLabel": "The discard button's text. Defaults to the SaveBar's own \"Discard\".",
+        "footerNote": "A muted note under the content, for example \"Shared with the project's members.\".",
+        "groups": "The side menu: groups of sections, in order. The last group is usually the `danger` one.",
+        "id": "Used to reference react managed views from native code.",
+        "isDirty": "True while the current section holds unsaved changes: the save bar shows and every way out asks first.",
+        "isSaveDisabled": "True to refuse Save, for example while the form is invalid.",
+        "isSaving": "True while a save runs that the bar did not start.",
+        "leaveDescription": "What leaving costs. Defaults to the `ui` catalogue's sentence.",
+        "leaveLabel": "The button that leaves and drops the changes. Defaults to the `ui` catalogue's \"Discard changes\".",
+        "leaveTitle": "The leave question. Defaults to the `ui` catalogue's \"Discard unsaved changes?\".",
+        "navLabel": "The spoken name of the side menu's `nav` landmark. Defaults to the `ui` catalogue's \"Settings sections\".",
+        "onClose": "Closes the settings page; given, the page draws a close button and Escape presses it (through the guard).",
+        "onDiscard": "Drops the changes: called by Discard and when the person confirms leaving a dirty section.",
+        "onSave": "Saves the changes; a returned promise keeps Save busy. Left out, the page draws no save bar (settings that save at once).",
+        "onSectionChange": "Called with the new section's id once a change is allowed (the guard passed).",
+        "ref": "Receives the guard as a `LeaveConfirmationHandle`, so the app's router blocker (React Router's `useBlocker`, a\nnative `beforeRemove` listener) asks the same question before a route change the page did not start.",
+        "routing": "How a section becomes a link: `hash` (the default) makes it `#<id>` and the page follows the fragment, back and\nforward buttons included; `route` follows each section's `href` through the app's router, and the app passes\nthe current section as `sectionId` from its route.",
+        "saveLabel": "The save button's text. Defaults to the SaveBar's own \"Save\".",
+        "saveMessage": "The save bar's message. Defaults to the `ui` catalogue's \"Changes wait for Save\".",
+        "search": "The settings search above the menu, for example a `SearchField`. The app filters `groups` itself.",
+        "sectionId": "The current section's id, when the app controls it (always in `route` routing).",
+        "sectionPickerLabel": "The label of the section picker that replaces the menu at narrow widths. Defaults to the `ui` catalogue's \"Section\".",
+        "stayLabel": "The button that stays. Defaults to the `ui` catalogue's \"Keep editing\".",
+        "switcher": "The scope or project switcher above the menu, for example a `Select` of the person's projects.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "title": "The page's `h1`, usually the current section's name (\"General\")."
+      }
+    },
     "setup_guide": {
       "SetupGuide": {
         "animation": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",

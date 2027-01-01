@@ -1604,6 +1604,12 @@
     "propsCount": 49,
     "react": true
   },
+  "free/settings-page": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 45,
+    "react": true
+  },
   "free/setup-guide": {
     "native": true,
     "partsCount": 1,

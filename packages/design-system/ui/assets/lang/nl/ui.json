@@ -1637,5 +1637,15 @@
       "asc_create_key": "Wij maken een API-sleutel in je team, alleen voor jouw account.",
       "check_connection": "Controleer de verbinding. Elke app moet verschijnen."
     }
+  },
+  "settings_page": {
+    "label": "Instellingsonderdelen",
+    "section": "Onderdeel",
+    "close": "Instellingen sluiten",
+    "pending": "Wijzigingen wachten op Opslaan",
+    "leave_title": "Niet-opgeslagen wijzigingen negeren?",
+    "leave_description": "Je wijzigingen op deze pagina zijn niet opgeslagen. Als je de pagina verlaat, gaan ze verloren.",
+    "keep_editing": "Verder bewerken",
+    "discard": "Wijzigingen negeren"
   }
 }
