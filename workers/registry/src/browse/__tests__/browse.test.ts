@@ -102,6 +102,13 @@ const page = async (
   return { status: response.status, html: await response.text(), headers: response.headers };
 };
 
+/**
+ * A page's HTML without its canonical and hreflang links: they name absolute URLs (STA-3788), but a browser fetches
+ * neither, so they are not requests.
+ */
+const fetched = (text: string): string =>
+  text.replaceAll(/<link rel="(?:canonical|alternate)"[^>]*>/g, "");
+
 describe("registry browser", () => {
   let registry: Registry;
 
@@ -194,12 +201,12 @@ describe("registry browser", () => {
       expect(csp).toMatch(/script-src 'sha256-[A-Za-z0-9+/]+=*'/);
       expect(csp).toMatch(/connect-src 'self'/);
       expect(csp).toMatch(/form-action 'self'/);
-      expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
+      expect(fetched(html)).not.toMatch(/<(script|link|img)[^>]+(src|href)="https?:/);
       expect(html.match(/<script>/g)).toHaveLength(1);
       for (const path of ["/@stackra", "/@tanel", "/package/@stackra/core"]) {
         const other = await page(registry, path);
         expect(other.headers.get("content-security-policy")).toBe(csp);
-        expect(other.html).not.toMatch(
+        expect(fetched(other.html)).not.toMatch(
           /<(script|link|img|image|use)[^>]+(src|href)="(https?:)?\/\//,
         );
         expect(other.html.match(/<script>/g)).toHaveLength(1);

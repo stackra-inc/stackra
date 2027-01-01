@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the host's one HTML page: generated as index.html and 404.html, branded (wordmark, footer),
- *          self-contained, free of any schema listing, and served for unknown paths by wrangler.jsonc's `404-page`.
+ *          self-contained, free of any schema listing, and served for unknown paths by wrangler.jsonc's `404-page`; and
+ *          its share and search head from `@stackra/seo` (title, description, canonical, Open Graph and X card with the
+ *          Figentra share card, light and dark theme colours, noindex) with the host's own icons (STA-3788).
  * Boundary: pure, apart from reading the member's wrangler.jsonc.
  * Runtime: node
- * Governing contract: ADR 0284 (hosted static files); ADR 0022 (test placement).
+ * Governing contract: ADR 0284 (hosted static files); ADR 0022 (test placement); STA-3788.
  */
 // @covers sta-401:FR-001 sta-401:FR-002 sta-401:P-001 sta-401:P-002
 import { readFileSync } from "node:fs";
@@ -50,10 +52,36 @@ describe("renderPage", () => {
     expect(page).toContain("@media (prefers-color-scheme: dark)");
   });
 
-  it("runs no script and loads nothing", () => {
+  it("runs no script and loads nothing but its own icons", () => {
     const page = renderPage();
-    expect(page).not.toMatch(/<script|<link|<img|<iframe|\ssrc=|url\(|@import/i);
+    expect(page).not.toMatch(/<script|<img|<iframe|\ssrc=|url\(|@import/i);
     expect(page).toContain("default-src 'none'");
+    expect(page).toContain("img-src 'self'");
+    // Every link is the canonical URL or one of the host's own icons, all on this host.
+    const links = [...page.matchAll(/<link ([^>]*)>/g)].map((match) => match[1] ?? "");
+    expect(links).toEqual([
+      'rel="canonical" href="https://static.figentra.com/"',
+      'rel="icon" href="/favicon.ico" sizes="32x32"',
+      'rel="icon" href="/favicon.svg" type="image/svg+xml"',
+      'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+    ]);
+  });
+
+  it("carries its share and search head, kept out of search", () => {
+    const page = renderPage();
+    for (const tag of [
+      '<meta name="description" content="The static host of Figentra products',
+      '<meta name="robots" content="noindex, nofollow">',
+      '<meta property="og:site_name" content="Figentra">',
+      '<meta property="og:url" content="https://static.figentra.com/">',
+      '<meta property="og:image" content="https://static.figentra.com/og/figentra.png">',
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
+      '<meta name="twitter:card" content="summary_large_image">',
+      '<meta name="theme-color" media="(prefers-color-scheme: light)"',
+      '<meta name="theme-color" media="(prefers-color-scheme: dark)"',
+    ])
+      expect(page).toContain(tag);
   });
 });
 

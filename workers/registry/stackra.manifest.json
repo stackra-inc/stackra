@@ -15,7 +15,20 @@
   "permissions": [],
   "errors": [],
   "models": [],
-  "drivers": [],
+  "drivers": [
+    {
+      "port": "OgRenderer",
+      "key": "seo.OgRenderer",
+      "candidates": ["satori"],
+      "classes": {
+        "satori": {
+          "class": "SatoriOgRendererDriver",
+          "from": "@stackra/seo/worker"
+        }
+      },
+      "from": "@stackra/seo"
+    }
+  ],
   "integrations": [],
   "sequences": [],
   "outcomes": [],

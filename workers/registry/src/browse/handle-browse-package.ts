@@ -240,6 +240,7 @@ ${releases}
   return browsePage({
     locale,
     title: `${name} · ${text.title}`,
+    description: item.description,
     body,
     query: "",
     path,

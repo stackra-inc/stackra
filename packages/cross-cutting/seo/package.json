@@ -51,6 +51,11 @@
       "./src/core/*.ts",
       "./src/core/*/index.ts"
     ],
+    "#head/*": [
+      "./src/head/*",
+      "./src/head/*.ts",
+      "./src/head/*/index.ts"
+    ],
     "#server/*": [
       "./src/server/*",
       "./src/server/*.ts",
@@ -78,6 +83,11 @@
       "@stackra/source": "./src/contracts/index.ts",
       "types": "./dist/contracts.d.mts",
       "default": "./dist/contracts.mjs"
+    },
+    "./head": {
+      "@stackra/source": "./src/head/index.ts",
+      "types": "./dist/head.d.mts",
+      "default": "./dist/head.mjs"
     },
     "./server": {
       "@stackra/source": "./src/server/index.ts",

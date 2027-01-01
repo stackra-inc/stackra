@@ -53,6 +53,7 @@
   "devDependencies": {
     "@stackra/cli": "workspace:*",
     "@stackra/licensing": "workspace:*",
+    "@stackra/seo": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
     "@stackra/vitest-config": "workspace:*",

@@ -24,6 +24,7 @@ export default {
     {
       index: "src/core/index.ts",
       contracts: "src/contracts/index.ts",
+      head: "src/head/index.ts",
       server: "src/server/index.ts",
       worker: "src/worker/index.ts",
     },

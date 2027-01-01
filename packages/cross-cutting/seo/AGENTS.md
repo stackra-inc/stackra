@@ -2,7 +2,7 @@
 
 Sitemaps, robots groups, the JSON-LD escaper, canonical redirects, alternates and locale paths, the SEO chain and the
 Open Graph renderer (ADR 0301). Member at `packages/cross-cutting/seo` (`tier:lib`), in the programming model v3.1
-shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./server`, `./worker`.
+shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./head`, `./server`, `./worker`.
 
 ## Where code goes
 
@@ -20,6 +20,8 @@ shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./server`, `./worker`.
 
 ## Entries and barrels
 
+- `src/head/index.ts` re-exports the page-head functions of `src/core/` for Worker bundles (STA-3788); keep every file
+  it names free of `@stackra/config`, and add a new page-head function to both barrels.
 - `src/{core,contracts,server,worker}/index.ts` are stand-in barrels until gen writes the entry barrels (STA-339); add
   every new public file to its barrel and to that entry's barrel test.
 - `SeoConfig$` mirrors `SeoOptions` by hand until gen compiles this package's schemas; change both together. Every field
