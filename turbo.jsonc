@@ -10,8 +10,11 @@
   "$schema": "https://turborepo.dev/schema.json",
 
   // Remote cache: active when TURBO_TOKEN/TURBO_TEAM are present; a no-op otherwise. `signature: true`
-  // HMAC-signs every uploaded artifact (key: TURBO_REMOTE_CACHE_SIGNATURE_KEY, from the vault) so a
-  // poisoned cache entry is rejected rather than handed to every developer and CI run.
+  // HMAC-signs every uploaded artifact (key: TURBO_REMOTE_CACHE_SIGNATURE_KEY, from the vault) and rejects a
+  // bad tag on download. The signature is not the trust boundary on its own (STA-3969, ADR 0026 amendment
+  // 2026-12-09): each cache token is bound on the server to a namespace (`pr` for pull requests, `trusted`
+  // for release builds) and the cache never overwrites an artifact. Pull requests and release builds hold
+  // different tokens and different signature keys; deploys use the local cache only.
   "remoteCache": { "enabled": true, "signature": true },
 
   "ui": "tui",

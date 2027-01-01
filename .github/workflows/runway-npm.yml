@@ -176,15 +176,17 @@ jobs:
           # shellcheck disable=SC2086 # word splitting of the argument list is the point
           pnpm install $INSTALL_ARGS
 
-      # STA-1393: Turborepo remote cache (turbo.figentra.com). Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
-      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from the sops scope ci/build/turbo (ADR 0525). The cache only speeds the build,
-      # so a caller without the turbo grant builds with the local cache instead of failing the release.
-      - name: Turborepo remote cache (sops)
+      # STA-1393, STA-3969: Turborepo remote cache (turbo.figentra.com), the trusted namespace only. Exports TURBO_API,
+      # TURBO_TOKEN, TURBO_TEAM and TURBO_REMOTE_CACHE_SIGNATURE_KEY from ci/production/turbo (vault ci-production
+      # /ci/turbo, read only by the protected release environments; never ci/build/turbo, which pull requests read).
+      # The cache only speeds the build, so a caller without that grant (the version-PR runs in `release-pr`), or an
+      # action pin older than the scope, fails this step and builds with the local cache instead of failing the release.
+      - name: Turborepo remote cache, trusted (vault)
         continue-on-error: true
         uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
-          scope: ci/build/turbo
+          scope: ci/production/turbo
 
       # Only what is published is built; each package's dist must exist before it is packed.
       - name: Build

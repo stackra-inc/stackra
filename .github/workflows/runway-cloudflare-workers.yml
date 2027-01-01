@@ -13,7 +13,8 @@
 #          secrets-decrypt action; figentra/infra estate/secret-callers.mjs grants each caller environment its scopes):
 #          CLOUDFLARE_API_TOKEN (core's own token, scoped to its Workers, ADR 0519) from `scope`, the `secret-name`s
 #          from `secret-scope`, with `bot-app` STACKRA_BOT_APP_ID and STACKRA_BOT_PRIVATE_KEY from `<scope>/release`,
-#          and the turbo values from ci/build/turbo (TURBO_TOKEN among them). A product caller also reads
+#          and the turbo values from ci/build/turbo (TURBO_TOKEN among them, for the turbo-cache member only: the
+#          job's turbo runs are local-only, STA-3969). A product caller also reads
 #          STACKRA_REGISTRY_TOKEN from ci/build/registry, which every figentra repository may read.
 # Owner: release-operations
 name: Runway cloudflare-workers
@@ -95,6 +96,12 @@ jobs:
     permissions:
       contents: read # checkout
       id-token: write # GitHub OIDC token: the secrets-decrypt sign-in to the vault (ADR 0525)
+    # STA-3969: a deploy never reads the Turborepo remote cache. The ci/build/turbo values below are the ones pull
+    # requests read (vault ci-build), kept only for the turbo-cache member's TURBO_CACHE_TOKEN and smoke bearer; with
+    # TURBO_CACHE local-only, every turbo run in this job (the build, gen and `stackra deploy`) uses the runner's cache
+    # and never fetches an artifact a pull request could have written (tools/scripts/__tests__/turbo-cache-trust.test.mjs).
+    env:
+      TURBO_CACHE: local:rw
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
       deployed: ${{ steps.deploy.outcome == 'success' }}
@@ -162,10 +169,10 @@ jobs:
           # shellcheck disable=SC2086 # word splitting of the argument list is the point
           pnpm install $INSTALL_ARGS
 
-      # STA-1393: Turborepo remote cache (turbo.figentra.com). Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
-      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from the sops scope ci/build/turbo (ADR 0525). The turbo-cache member's
-      # TURBO_CACHE_TOKEN secret and smoke bearer read this TURBO_TOKEN.
-      - name: Turborepo remote cache (sops)
+      # STA-1393: exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and TURBO_REMOTE_CACHE_SIGNATURE_KEY from the vault scope
+      # ci/build/turbo (ADR 0525). The turbo-cache member's TURBO_CACHE_TOKEN secret (the migration token, namespace
+      # `pr`) and smoke bearer read this TURBO_TOKEN; turbo itself does not use it here (job env TURBO_CACHE, STA-3969).
+      - name: Turbo cache token (vault)
         uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}

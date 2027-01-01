@@ -13,6 +13,9 @@
     "         folder in ci-production (the Tanel Workers' CLOUDFLARE_API_TOKEN), used only by that product",
     "         repository's `production` jobs (identities.json). The viewer role is project-wide, so every other",
     "         ci-production reader could read it too; keeping it to Tanel's callers is a caller rule, not a vault one.",
+    "Turbo cache trust (STA-3969): ci/build/turbo (ci-build /ci/turbo) is the pull-request cache identity, since pull",
+    "         requests and other branches read ci-build; ci/production/turbo (ci-production /ci/turbo) is the trusted",
+    "         one (namespace `trusted`, its own signature key), read only by the protected release environments.",
     "Runtime: data (JSON, no comments allowed, so this key holds the contract).",
     "Governing contract: ADR 0525 amendment 2026-12-05; ADR 0512 (layout by reader); STA-3262."
   ],
@@ -59,6 +62,11 @@
       "path": "/ci/product-release"
     },
     "ci/production/edge": { "project": "ci-production", "environment": "prod", "path": "/ci/edge" },
+    "ci/production/turbo": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/turbo"
+    },
     "ci/production/tanel": {
       "project": "ci-production",
       "environment": "prod",
