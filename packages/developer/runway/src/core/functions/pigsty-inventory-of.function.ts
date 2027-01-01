@@ -12,6 +12,7 @@ import { Enum } from "@stackra/contracts";
 
 import { PIGSTY_INVENTORY } from "#core/constants/pigsty-inventory.constant";
 import { DataRoleKind } from "#core/enums/data-role-kind.enum";
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { dataDatabaseName } from "#core/functions/data-database-name.function";
 import { derivedParameters } from "#core/functions/derived-parameters.function";
 import { dataManagedComment } from "#core/functions/data-managed-comment.function";
@@ -31,6 +32,10 @@ export function pigstyInventoryOf(
   cluster: DataCluster,
   databases: readonly DataDatabase[],
 ): { all: { vars: Record<string, unknown>; children: Record<string, unknown> } } {
+  if (cluster.driver === "neon")
+    throw new RunwayInvalidError(`cluster ${cluster.key}`, [
+      { path: "driver", message: `Pigsty inventory rendering applies to self-hosted clusters only, not neon` },
+    ]);
   const pgDatabases: Record<string, unknown>[] = [];
   const pgUsers: Record<string, unknown>[] = [];
   const hba: Record<string, unknown>[] = [];

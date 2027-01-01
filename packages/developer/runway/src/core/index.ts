@@ -358,6 +358,8 @@ export type { ServiceRunway } from "#core/types/service-runway.type";
 
 // Figentra Data: self-hosted Postgres provisioned by Runway (ADR 0544, STA-3616).
 export { DATA_CLUSTER_SCHEMA } from "#core/constants/data-cluster-schema.constant";
+export { NEON_CLUSTER_SCHEMA } from "#core/constants/neon-cluster-schema.constant";
+export { NEON_REGION_FOR_KEY } from "#core/constants/neon-region-for-key.constant";
 export { DATA_DATABASE_SCHEMA } from "#core/constants/data-database-schema.constant";
 export { DATA_DEFAULTS } from "#core/constants/data-defaults.constant";
 export { DATA_SERVER_PARAMETERS } from "#core/constants/data-server-parameters.constant";
@@ -414,6 +416,8 @@ export type { ClusterRender } from "#core/types/cluster-render.type";
 export type { ClusterState } from "#core/types/cluster-state.type";
 export type { DataApplyReport } from "#core/types/data-apply-report.type";
 export type { DataCluster } from "#core/types/data-cluster.type";
+export type { NeonDataCluster } from "#core/types/neon-data-cluster.type";
+export type { SelfHostedDataCluster } from "#core/types/self-hosted-data-cluster.type";
 export type { DataDatabase } from "#core/types/data-database.type";
 export type { DataDeclaration } from "#core/types/data-declaration.type";
 export type { DataLive } from "#core/types/data-live.type";

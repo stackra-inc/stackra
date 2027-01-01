@@ -121,7 +121,7 @@ function resolve(
     environment: options.environment,
     runway: options.runway,
   });
-  const adminUrl = declared.cluster.admin.secrets.adminUrl;
+  const adminUrl = declared.cluster.driver === "neon" ? declared.cluster.apiKey : declared.cluster.admin.secrets.adminUrl;
   if ((env[adminUrl] ?? "") === "") {
     if (!options.dryRun)
       throw new RunwayUnresolvedError(

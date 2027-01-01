@@ -87,6 +87,8 @@ export { EncoreCloudProviderDriver } from "#node/drivers/encore-cloud-provider.d
 export { MaestroSmokeDriver } from "#node/drivers/maestro-smoke.driver";
 export { FumadocsProviderDriver } from "#node/drivers/fumadocs-provider.driver";
 export { StaticSiteProviderDriver } from "#node/drivers/static-site-provider.driver";
+export { NeonDatabaseClusterDriver } from "#node/drivers/neon-database-cluster.driver";
+export { NeonDatabaseProvisionerDriver } from "#node/drivers/neon-database-provisioner.driver";
 export { NeonPreviewDatabaseDriver } from "#node/drivers/neon-preview-database.driver";
 export { PlaywrightSmokeDriver } from "#node/drivers/playwright-smoke.driver";
 export { WranglerEdgeKvDriver } from "#node/drivers/wrangler-edge-kv.driver";

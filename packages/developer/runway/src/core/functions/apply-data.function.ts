@@ -1,19 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: `applyData(declared, live, ports, options)`, `runway data apply` (ADR 0544 decision 8): plans first and,
- *          when
- *          the plan is not refused, runs every step in apply order through the ports: server settings through the
- *          cluster layer (a restart-only setting is scheduled in the maintenance window); then, per database, the
- *          database, its schemas, its extensions (each checked against the cluster's allowlist), its role groups and
- *          alternates, grants and default privileges; then credentials (the first password of every login group that
- *          has none, and a rotation of each kind in `options.rotate`); then Hyperdrive, whose repair (a missing
- *          configuration, or one found with caching on or a different origin) rotates the `hd` role so the
- *          configuration is written with a fresh password.
+ *          when the plan is not refused, runs every step in apply order through the ports: server settings through the
+ *          cluster layer (self-hosted only; a restart-only setting is scheduled in the maintenance window); then, per
+ *          database, the database, its schemas, its extensions (each checked against the cluster's allowlist), its role
+ *          groups and alternates, grants and default privileges; then credentials (the first password of every login
+ *          group that has none, and a rotation of each kind in `options.rotate`); then Hyperdrive, whose repair (a
+ *          missing configuration, or one found with caching on or a different origin) rotates the `hd` role so the
+ *          configuration is written with a fresh password. For Neon clusters, resolves the direct endpoint hostname
+ *          from the cluster layer before ensuring Hyperdrive.
  * Boundary: a refused plan writes nothing and answers `applied: false`. Every step is the ports' idempotent `ensure…`,
  *           so a re-run on an unchanged declaration answers `unchanged` throughout and rotates nothing. Each outcome and
  *           rotation carries names only; passwords stay inside the provisioner and `rotateDataLogin`.
  * Runtime: isomorphic
- * Governing contract: ADR 0544 (decisions 5 to 10, "Enforcement"; proposed, STA-3616); ADR 0542 (decision 3).
+ * Governing contract: ADR 0544 (decisions 5 to 10, "Enforcement"; proposed, STA-3616); ADR 0542 (decision 3); ADR 0238.
  */
 import { DataChangeKind } from "#core/enums/data-change-kind.enum";
 import { DataRoleKind } from "#core/enums/data-role-kind.enum";
@@ -39,7 +39,7 @@ function hyperdriveNeedsRepair(specs: DataSpecs, live: DataLive): boolean {
     found === undefined ||
     found === null ||
     found.caching ||
-    found.originHost !== specs.hyperdrive.originHost ||
+    (specs.hyperdrive.originHost !== "" && found.originHost !== specs.hyperdrive.originHost) ||
     found.database !== specs.hyperdrive.database ||
     found.originConnectionLimit !== specs.hyperdrive.originConnectionLimit
   );
@@ -79,49 +79,76 @@ export async function applyData(
   };
   const { cluster } = declared;
 
-  // 1. Server settings, through Patroni's dynamic configuration.
-  const changes: SettingChange[] = plan.lines
-    .filter((line) => line.step === "settings")
-    .map((line) => {
-      const name = line.target.replace(/^setting /, "");
-      const from = live.cluster?.settings[name];
-      return {
-        name,
-        ...(from === undefined ? {} : { from }),
-        to: String(cluster.settings.overrides[name]),
-        context: line.kind === DataChangeKind.RestartRequired ? "restart" : "reload",
-      };
-    });
-  if (changes.length > 0) {
-    if (ports.cluster === undefined)
-      throw new RunwayUnresolvedError(
-        `cluster ${cluster.key}: ${changes.length} server setting(s) change, which needs the cluster driver`,
-      );
-    const settled = await ports.cluster.applySettings(cluster, changes);
-    for (const name of settled.applied) log(`altered setting ${name}`);
-    pendingRestart.push(...settled.pendingRestart);
-    if (settled.pendingRestart.length > 0)
-      record(
-        `cluster ${cluster.key} restart`,
-        await ports.cluster.scheduleRestart(cluster, cluster.maintenance),
-      );
+  // 1. Server settings, through Patroni's dynamic configuration (self-hosted only).
+  if (cluster.driver !== "neon") {
+    const changes: SettingChange[] = plan.lines
+      .filter((line) => line.step === "settings")
+      .map((line) => {
+        const name = line.target.replace(/^setting /, "");
+        const from = live.cluster?.settings[name];
+        return {
+          name,
+          ...(from === undefined ? {} : { from }),
+          to: String(cluster.settings.overrides[name]),
+          context: line.kind === DataChangeKind.RestartRequired ? "restart" : "reload",
+        };
+      });
+    if (changes.length > 0) {
+      if (ports.cluster === undefined)
+        throw new RunwayUnresolvedError(
+          `cluster ${cluster.key}: ${changes.length} server setting(s) change, which needs the cluster driver`,
+        );
+      const settled = await ports.cluster.applySettings(cluster, changes);
+      for (const name of settled.applied) log(`altered setting ${name}`);
+      pendingRestart.push(...settled.pendingRestart);
+      if (settled.pendingRestart.length > 0)
+        record(
+          `cluster ${cluster.key} restart`,
+          await ports.cluster.scheduleRestart(cluster, cluster.maintenance),
+        );
+    }
   }
 
-  for (const specs of declaredSpecs(declared)) {
-    const name = specs.database.database;
+  let resolvedEndpointHost = live.cluster?.endpointHost;
+
+  for (const rawSpecs of declaredSpecs(declared)) {
+    const name = rawSpecs.database.database;
     // 2. The database, its schemas and extensions.
-    record(`database ${name}`, await ports.provisioner.ensureDatabase(specs.database));
-    for (const schema of specs.schemas)
+    record(`database ${name}`, await ports.provisioner.ensureDatabase(rawSpecs.database));
+    for (const schema of rawSpecs.schemas)
       record(`schema ${name}.${schema.schema}`, await ports.provisioner.ensureSchema(schema));
-    for (const extension of specs.extensions)
+    for (const extension of rawSpecs.extensions)
       record(
         `extension ${name}.${extension.name}`,
         await ports.provisioner.ensureExtension(extension, cluster.extensions.allowlist),
       );
     // 3. Roles, then 4. grants, default privileges and lock-down.
-    for (const role of specs.roles)
+    for (const role of rawSpecs.roles)
       record(`role ${role.role}`, await ports.provisioner.ensureRole(role));
-    record(`grants ${name}`, await ports.provisioner.grant(specs.grant));
+    record(`grants ${name}`, await ports.provisioner.grant(rawSpecs.grant));
+
+    // For managed clusters (Neon), resolve the direct endpoint host after database ensure in case the project was just created.
+    if (
+      cluster.driver === "neon" &&
+      rawSpecs.hyperdrive !== undefined &&
+      rawSpecs.hyperdrive.originHost === "" &&
+      (resolvedEndpointHost === undefined || resolvedEndpointHost === "") &&
+      ports.cluster !== undefined
+    ) {
+      const inspected = await ports.cluster.inspect(cluster);
+      resolvedEndpointHost = inspected.endpointHost;
+    }
+
+    const specs: DataSpecs =
+      rawSpecs.hyperdrive !== undefined &&
+      rawSpecs.hyperdrive.originHost === "" &&
+      resolvedEndpointHost !== undefined &&
+      resolvedEndpointHost !== ""
+        ? {
+            ...rawSpecs,
+            hyperdrive: { ...rawSpecs.hyperdrive, originHost: resolvedEndpointHost },
+          }
+        : rawSpecs;
 
     // 5. Credentials: a first password where none is set, and the rotations asked for; 6. Hyperdrive with `hd`.
     const state = live.databases[name];

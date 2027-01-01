@@ -7,6 +7,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (decisions 1, 2, 5; Contract; proposed, STA-3616, STA-3617).
  */
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { DataCluster } from "#core/types/data-cluster.type";
 
 /**
@@ -16,6 +17,10 @@ import type { DataCluster } from "#core/types/data-cluster.type";
  * dataClusterTfvars(euMain).nodes[0]; // { name: "data-fsn1-1", role: "primary", location: "fsn1", … }
  */
 export function dataClusterTfvars(cluster: DataCluster): Record<string, unknown> {
+  if (cluster.driver === "neon")
+    throw new RunwayInvalidError(`cluster ${cluster.key}`, [
+      { path: "driver", message: `OpenTofu tfvars rendering applies to self-hosted clusters only, not neon` },
+    ]);
   return {
     cluster_key: cluster.key,
     region: cluster.region,

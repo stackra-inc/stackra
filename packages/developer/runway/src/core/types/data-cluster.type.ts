@@ -3,7 +3,7 @@
  * Purpose: `DataCluster`, one parsed Figentra Data cluster file (`DATA_CLUSTER_SCHEMA` with `DATA_DEFAULTS` applied).
  * Boundary: type only; no value in it is a secret.
  * Runtime: isomorphic
- * Governing contract: ADR 0544 (Contract section; proposed, STA-3616); ADR 0544 decision 5.
+ * Governing contract: ADR 0544 (Contract section; proposed, STA-3616); ADR 0544 decision 5; ADR 0238.
  */
 import type { z } from "zod";
 

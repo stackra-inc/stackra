@@ -6,10 +6,15 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (decisions 1, 2, 3, 5, 6, 7, 9, 10, 12; Contract; proposed, STA-3616); Pigsty v4.6.
  */
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { DataCluster } from "#core/types/data-cluster.type";
 
 /** The part of a cluster file Pigsty has no var for; it travels in the `runway` var. */
 export function runwayPartOf(cluster: DataCluster): Record<string, unknown> {
+  if (cluster.driver === "neon")
+    throw new RunwayInvalidError(`cluster ${cluster.key}`, [
+      { path: "driver", message: `Pigsty inventory round-trip applies to self-hosted clusters only, not neon` },
+    ]);
   return {
     driver: cluster.driver,
     pigstyVersion: cluster.pigstyVersion,

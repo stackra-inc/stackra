@@ -41,6 +41,10 @@ function stampOf(target: string): string {
  * // [{ command: "ssh", args: ["data-hel1-1", "pgbackrest", "--stanza=eu-main", …, "restore"] }, …]
  */
 export function dataRestorePlan(cluster: DataCluster, request: RestoreRequest): DeployStep[] {
+  if (cluster.driver === "neon")
+    throw new RunwayInvalidError(`cluster ${cluster.key}`, [
+      { path: "driver", message: `pgBackRest restore planning applies to self-hosted clusters only, not neon` },
+    ]);
   const at = Date.parse(request.target);
   const newName =
     request.newName ?? `${request.database}_restored_${stampOf(request.target)}`.slice(0, 63);

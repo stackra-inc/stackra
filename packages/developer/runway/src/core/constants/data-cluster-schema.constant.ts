@@ -1,24 +1,23 @@
 /**
  * Stackra file contract:
- * Purpose: `DATA_CLUSTER_SCHEMA`, the strict schema of a Figentra Data cluster file, the "master" as configuration
- *          (ADR 0544 decision 5): identity (`key`, `driver`, `pigstyVersion`, `region` and its `jurisdiction`, the
- *          Postgres `version`), topology (`nodes`, `admin`, `etcd`, `replication`, `failover`), the settings fixed at
- *          creation, the settings `profile` and `overrides`, the `pooler`, the `extensions` allowlist and preload, the
- *          Hyperdrive origin, `backup`, `maintenance`, `monitoring`, the HAProxy `endpoints` and
- *          `deletionProtection`. Every field a file leaves out takes `DATA_DEFAULTS.cluster`.
- * Boundary: internal; `parseDataCluster` is its reader. It refuses (ADR 0544 "Enforcement"): a server parameter
- *           outside `DATA_SERVER_PARAMETERS`; an allowlist name outside `PostgresExtension`; a VIP across locations;
- *           a cluster with a replica and fewer than three etcd members; more than one primary or replica; a region
- *           outside `RegionKey` or a jurisdiction that is not its preset's. Credentials appear only as the NAMES of
- *           job variables (`admin.secrets`, `hyperdrive.access*`), never as values.
+ * Purpose: `DATA_CLUSTER_SCHEMA`, the strict discriminated-union schema of a Figentra Data cluster file
+ *          (ADR 0544 decision 5): either a self-hosted Postgres cluster (`driver: "pigsty" | "postgres"`, default
+ *          `"pigsty"`) with nodes, admin, etcd, HAProxy endpoints, Patroni settings and backups, or a managed Neon
+ *          Postgres cluster (`driver: "neon"`) with `project`, `region` / `neonRegion`, `branch`, `pgVersion`,
+ *          optional `computeUnits` and `suspendTimeout`, and `apiKey` by secret NAME.
+ * Boundary: internal; `parseDataCluster` is its reader. Self-hosted-only fields (`nodes`, `etcd`, `pigstyVersion`,
+ *           `endpoints`, `pooler`, `admin`, etc.) are refused on `driver: "neon"` via strict discriminated union.
+ *           Credentials appear only as the NAMES of job variables (`admin.secrets`, `hyperdrive.access*`, `apiKey`),
+ *           never as values.
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (decisions 1, 2, 3, 5, 9, 10, 11, 12, 13; proposed, STA-3616); ADR 0354 (regions);
- *                     ADR 0173 (secrets by name); ADR 0231.
+ *                     ADR 0238 (decision 1: Neon); ADR 0173 (secrets by name); ADR 0231.
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
 import { DATA_DEFAULTS } from "#core/constants/data-defaults.constant";
+import { NEON_CLUSTER_SCHEMA } from "#core/constants/neon-cluster-schema.constant";
 import { DATA_SERVER_PARAMETERS } from "#core/constants/data-server-parameters.constant";
 import { REGION_PRESETS } from "#core/constants/region-presets.constant";
 import { PigstyRtoProfile } from "#core/enums/pigsty-rto-profile.enum";
@@ -61,11 +60,11 @@ const PARAMETER_VALUE = z.union([z.string(), z.number(), z.boolean()]);
 /** `name` or `name@version` (a pinned extension). */
 const ALLOWED_EXTENSION = z.string().regex(/^[a-z][a-z0-9_-]*(@[0-9][0-9A-Za-z.]*)?$/);
 
-/** One cluster file. */
-export const DATA_CLUSTER_SCHEMA = z
+/** Self-hosted Postgres cluster (Pigsty or plain Postgres). */
+const SELF_HOSTED_CLUSTER_SCHEMA = z
   .strictObject({
     key: NAME,
-    driver: z.enum(["pigsty", "postgres"]).default("pigsty"),
+    driver: z.enum(["pigsty", "postgres"]),
     pigstyVersion: z
       .string()
       .regex(/^v[0-9]+\.[0-9]+\.[0-9]+$/)
@@ -254,3 +253,12 @@ export const DATA_CLUSTER_SCHEMA = z
         );
     }
   });
+
+/** One cluster file: self-hosted (`pigsty` | `postgres`, default `pigsty`) or managed (`neon`). */
+export const DATA_CLUSTER_SCHEMA = z.preprocess(
+  (document) =>
+    typeof document === "object" && document !== null && !("driver" in document)
+      ? { ...(document as Record<string, unknown>), driver: "pigsty" }
+      : document,
+  z.discriminatedUnion("driver", [SELF_HOSTED_CLUSTER_SCHEMA, NEON_CLUSTER_SCHEMA]),
+);

@@ -20,6 +20,7 @@ import type { ClusterImport } from "#core/types/cluster-import.type";
 import type { ClusterRender } from "#core/types/cluster-render.type";
 import type { ClusterState } from "#core/types/cluster-state.type";
 import type { DataCluster } from "#core/types/data-cluster.type";
+import type { SelfHostedDataCluster } from "#core/types/self-hosted-data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
 import type { DataClusterHealth } from "#core/types/data-cluster-health.type";
@@ -52,6 +53,9 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
   /** Replication lag by node name, in bytes; a test sets it. */
   lag: Record<string, number> = {};
 
+  /** Optional direct endpoint host reported for a managed Neon cluster in tests. */
+  endpointHost?: string;
+
   /** The clock; a test fixes it. */
   now: () => Date = () => new Date();
 
@@ -70,6 +74,19 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
 
   /** The held facts. */
   override async inspect(cluster: DataCluster): Promise<ClusterState> {
+    if (cluster.driver === "neon")
+      return {
+        postgresVersion: String(cluster.pgVersion),
+        leader: `ep-${cluster.key}`,
+        ...(this.endpointHost === undefined
+          ? {}
+          : {
+              endpointHost: this.endpointHost,
+              pooledEndpointHost: this.endpointHost.replace(/^([^.]+)\./, "$1-pooler."),
+            }),
+        nodes: [{ name: `ep-${cluster.key}`, role: "leader", state: "active", pendingRestart: false }],
+        settings: {},
+      };
     const leader = this.leaderOf(cluster);
     return {
       ...(leader === undefined ? {} : { leader }),
@@ -90,6 +107,7 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
     cluster: DataCluster,
     changes: readonly SettingChange[],
   ): Promise<SettingsOutcome> {
+    if (cluster.driver === "neon") return { applied: [], pendingRestart: [] };
     const applied: string[] = [];
     const pendingRestart: string[] = [];
     for (const change of changes) {
@@ -119,6 +137,8 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
 
   /** Moves the leader to `target`; refused when it lags more than the RPO. */
   override async switchover(cluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord> {
+    if (cluster.driver === "neon")
+      throw new RunwayUnresolvedError(`cluster ${cluster.key}: Neon manages failover automatically`);
     const from = this.leaderOf(cluster);
     if (from === undefined)
       throw new RunwayUnresolvedError(`cluster ${cluster.key}: no leader to switch over from`);
@@ -136,6 +156,11 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
 
   /** Up when there is a leader and every replica is within the lag threshold. */
   override async health(cluster: DataCluster): Promise<DataClusterHealth> {
+    if (cluster.driver === "neon")
+      return {
+        status: "up",
+        checks: [{ name: "neon-endpoint", status: "up", detail: this.endpointHost ?? cluster.project }],
+      };
     const leader = this.leaderOf(cluster);
     const checks: DataClusterHealth["checks"][number][] = [
       leader === undefined
@@ -155,7 +180,7 @@ export class MemoryDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** The leader in effect. */
-  private leaderOf(cluster: DataCluster): string | undefined {
+  private leaderOf(cluster: SelfHostedDataCluster): string | undefined {
     return this.leader ?? cluster.nodes.find((node) => node.role === "primary")?.name;
   }
 }

@@ -96,6 +96,8 @@ describe("@stackra/runway/node", () => {
       "MemoryVaultReaderDriver",
       "MemoryVaultWriterDriver",
       "MemoryWorkersForPlatformsDriver",
+      "NeonDatabaseClusterDriver",
+      "NeonDatabaseProvisionerDriver",
       "NeonPreviewDatabaseDriver",
       "PREVIEW_SERVE_SETTINGS",
       "PRODUCT_BUILD_SETTINGS",

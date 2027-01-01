@@ -81,13 +81,17 @@ function onlySpecs(
 /** The data job's own credentials by name, blanked in a migration child: it needs the migrator URL only. */
 function jobSecretNames(cluster: DataCluster): string[] {
   return [
-    cluster.admin.secrets.adminUrl,
-    ...(cluster.admin.secrets.patroniPassword === undefined
-      ? []
-      : [cluster.admin.secrets.patroniPassword]),
-    ...(cluster.hyperdrive === undefined
-      ? []
-      : [cluster.hyperdrive.accessClientId, cluster.hyperdrive.accessClientSecret]),
+    ...(cluster.driver === "neon"
+      ? [cluster.apiKey]
+      : [
+          cluster.admin.secrets.adminUrl,
+          ...(cluster.admin.secrets.patroniPassword === undefined
+            ? []
+            : [cluster.admin.secrets.patroniPassword]),
+          ...(cluster.hyperdrive === undefined
+            ? []
+            : [cluster.hyperdrive.accessClientId, cluster.hyperdrive.accessClientSecret]),
+        ]),
     "INFISICAL_CLIENT_ID",
     "INFISICAL_CLIENT_SECRET",
     "CLOUDFLARE_API_TOKEN",
@@ -310,11 +314,18 @@ export async function runData(
         throw new RunwayUnresolvedError(
           `${name} is not set in this job: it comes from the vault at ${target.vault.project}/${target.vault.environment}:${target.vault.path}/migrator`,
         );
-      const port = portOf(url);
-      if (port === cluster.endpoints.primary)
-        throw new RunwayUnresolvedError(
-          `${name} points at the pooled port ${port}: migrations run on the direct service (${cluster.endpoints.default}), never through PgBouncer`,
-        );
+      if (cluster.driver === "neon") {
+        if (url.includes("-pooler."))
+          throw new RunwayUnresolvedError(
+            `${name} points at a Neon pooler endpoint (-pooler.): migrations run on the direct Neon endpoint, never through PgBouncer`,
+          );
+      } else {
+        const port = portOf(url);
+        if (port === cluster.endpoints.primary)
+          throw new RunwayUnresolvedError(
+            `${name} points at the pooled port ${port}: migrations run on the direct service (${cluster.endpoints.default}), never through PgBouncer`,
+          );
+      }
       const runner = options.runner ?? runProgram;
       log(
         `stackra db ${options.action} --env ${options.environment} (DATABASE_DIRECT_URL from ${name})`,
@@ -347,6 +358,10 @@ export async function runData(
         log(
           `${check.status.padEnd(4)} ${check.name}${check.detail === undefined ? "" : `: ${check.detail}`}`,
         );
+      if (cluster.driver === "neon") {
+        log("neon manages compute failover automatically");
+        return health.status === "up" ? 0 : 1;
+      }
       const state = await ports.cluster.inspect(cluster);
       const candidates = state.nodes.filter(
         (node) =>

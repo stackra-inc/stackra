@@ -11,6 +11,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0544 (decisions 1, 2, 5; Contract; proposed, STA-3616, STA-3617).
  */
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { dataClusterTfvars } from "#core/functions/data-cluster-tfvars.function";
 import { renderPigstyInventory } from "#core/functions/render-pigsty-inventory.function";
 import type { ClusterRender } from "#core/types/cluster-render.type";
@@ -27,6 +28,10 @@ export function renderDataCluster(
   cluster: DataCluster,
   databases: readonly DataDatabase[],
 ): ClusterRender {
+  if (cluster.driver === "neon")
+    throw new RunwayInvalidError(`cluster ${cluster.key}`, [
+      { path: "driver", message: `Pigsty and OpenTofu rendering applies to self-hosted clusters only, not neon` },
+    ]);
   const inventory = renderPigstyInventory(cluster, databases);
   const tfvars = `${JSON.stringify(dataClusterTfvars(cluster), null, 2)}\n`;
   return {

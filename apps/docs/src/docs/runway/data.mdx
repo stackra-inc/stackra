@@ -80,6 +80,76 @@ backup: { bucket: figentra-data-eu-main, endpoint: https://<account>.r2.cloudfla
 The file refuses a server parameter outside Runway's allowlist (`DATA_SERVER_PARAMETERS`), an extension outside the
 approved list, a VIP across locations, and a replica with fewer than three etcd members.
 
+## Managed Postgres with Neon (`driver: neon`)
+
+A cluster file can declare managed serverless Postgres on [Neon](https://neon.tech) instead of a self-hosted Pigsty cluster. Self-hosted fields (`nodes`, `etcd`, `pigstyVersion`, `endpoints`, `pooler`, `admin`, `settings`, `hyperdrive`) are refused on `driver: neon`.
+
+```yaml
+# data/eu-neon.yaml
+key: eu-neon
+driver: neon
+project: organza
+region: eu
+neonRegion: aws-eu-central-1
+jurisdiction: eu
+branch: main
+pgVersion: 17
+computeUnits:
+  min: 0.25
+  max: 2
+suspendTimeout: 300
+apiKey: NEON_API_KEY
+```
+
+- `project` names an existing Neon project ID or a project name to create on first `apply`.
+- `region` pins the Stackra `RegionKey` (`eu`, `me`, `ksa`) and its `jurisdiction`; `neonRegion` defaults to `aws-eu-central-1` for `eu` and is required explicitly for other presets.
+- `apiKey` is the **name** of the job variable holding the Neon API token (default `NEON_API_KEY`), never the token value.
+
+Reference the cluster from `runway.yaml` the same way as a self-hosted cluster, and optionally unify PR preview branches with the same Neon cluster:
+
+```yaml
+# runway.yaml
+resources:
+  pos-db:
+    kind: postgres
+    engine: figentra-data
+    data:
+      database: pos
+      cluster:
+        staging: eu-neon
+        production: eu-neon
+      region: eu
+      hyperdrive:
+        enabled: true
+        originConnectionLimit: 20
+      vault:
+        project: organza-prod
+        path: /runtime/data/pos-db
+
+environments:
+  preview:
+    shared:
+      database:
+        from: branch
+        branch:
+          provider: neon
+          cluster: eu-neon
+```
+
+### What `runway data apply` does for Neon
+
+1. Ensures the Neon project, branch, and read-write endpoint exist through the Neon REST API v2 (`/api/v2`).
+2. Ensures the database owner role (`<db>_owner`), the database itself, and the enabled login role alternates (`app`, `migrator`, `hd`, `ro`, `analytics`).
+3. Rotates initial passwords through Neon's API and writes credentials to the vault:
+   - `migrator` (`DATABASE_DIRECT_URL`) and `hd` receive the **direct (non-pooled)** Neon endpoint URI (`ep-….<region>.aws.neon.tech:5432`, ADR 0542 decision 3).
+   - `app` (`DATABASE_URL`), `ro`, and `analytics` receive Neon's **pooled** endpoint URI (`ep-…-pooler.<region>.aws.neon.tech:5432`).
+4. When `hyperdrive.enabled: true`, ensures the Cloudflare Hyperdrive configuration pointing directly at Neon's non-pooled endpoint on port `5432` over TLS (without Cloudflare Access tunnel credentials) with `caching: { disabled: true }`.
+
+### Neon role and API limitations
+
+- Neon's REST API v2 creates login roles as members of `neon_superuser` and does not expose `NOLOGIN` group roles, per-role SQL settings (`statement_timeout`, `lock_timeout`, `connectionLimit`), schemas, extensions, or fine-grained schema `GRANT`/`REVOKE` statements. Runway validates extensions against the cluster's `extensions.allowlist`, while SQL-level schemas, extensions, and grants are managed through database migrations.
+- Self-hosted actions (`render`, `import`, `restore-plan`) are refused on `driver: neon`.
+
 ## The database
 
 Each database is a resource of the root runway with `engine: figentra-data`:

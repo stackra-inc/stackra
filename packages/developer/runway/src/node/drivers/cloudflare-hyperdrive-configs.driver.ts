@@ -2,17 +2,18 @@
  * Stackra file contract:
  * Purpose: `CloudflareHyperdriveConfigsDriver`, the `cloudflare-api` driver of the `HyperdriveConfigs` port (ADR 0544
  *          decision 3, ADR 0542 decision 3): finds a Hyperdrive configuration by name in the account, creates it or
- *          updates it in place, reads it back for plan and drift, and removes it. The origin is the cluster's
- *          Cloudflare Tunnel host behind Access (`origin.host` with `access_client_id` and `access_client_secret`), so no
- *          database port is open to the internet.
+ *          updates it in place, reads it back for plan and drift, and removes it. Supports both Cloudflare Tunnel
+ *          origins behind Access (`access_client_id` + `access_client_secret` for self-hosted clusters) and direct
+ *          public TLS origins (`host` + `port` for managed clusters such as Neon).
  * Boundary: caching is ALWAYS sent disabled (`caching: { disabled: true }`), whatever the spec says, and a live
  *           configuration with caching on reads back as `caching: true` so plan and drift report it. The account id,
- *           API token and Access service token are read from the job's environment by NAME (`CLOUDFLARE_ACCOUNT_ID`,
- *           `CLOUDFLARE_API_TOKEN`, and the two names the cluster file gives); the role's password is the one value a
- *           caller passes in memory. None of them is logged, returned or put in an error: `requestJson` errors carry
- *           the status and Cloudflare's message only. The answer is the configuration's id, which is not a secret.
+ *           API token and (when present) Access service token are read from the job's environment by NAME
+ *           (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and the two names the cluster file gives); the role's
+ *           password is the one value a caller passes in memory. None of them is logged, returned or put in an error:
+ *           `requestJson` errors carry the status and Cloudflare's message only. The answer is the configuration's id,
+ *           which is not a secret.
  * Runtime: node
- * Governing contract: ADR 0544 (decisions 3, 7, 9; Contract; proposed, STA-3616); ADR 0542 (decision 3); ADR 0173.
+ * Governing contract: ADR 0544 (decisions 3, 7, 9; Contract; proposed, STA-3616); ADR 0542 (decision 3); ADR 0238; ADR 0173.
  */
 import { Driver } from "@stackra/container";
 
@@ -81,17 +82,29 @@ export class CloudflareHyperdriveConfigsDriver extends Driver(HyperdriveConfigs)
   /** Creates or updates `spec.name`, caching off, and answers its id. */
   override async ensure(spec: HyperdriveSpec, password: string): Promise<HyperdriveRef> {
     const found = (await this.list()).find((config) => config.name === spec.name);
+    const useAccess =
+      spec.accessClientIdName !== undefined && spec.accessClientSecretName !== undefined;
+    const origin = useAccess
+      ? {
+          scheme: "postgres",
+          host: spec.originHost,
+          database: spec.database,
+          user: spec.user,
+          password,
+          access_client_id: secretOf(this.env, spec.accessClientIdName),
+          access_client_secret: secretOf(this.env, spec.accessClientSecretName),
+        }
+      : {
+          scheme: "postgres",
+          host: spec.originHost,
+          port: spec.port ?? 5432,
+          database: spec.database,
+          user: spec.user,
+          password,
+        };
     const body = {
       name: spec.name,
-      origin: {
-        scheme: "postgres",
-        host: spec.originHost,
-        database: spec.database,
-        user: spec.user,
-        password,
-        access_client_id: secretOf(this.env, spec.accessClientIdName),
-        access_client_secret: secretOf(this.env, spec.accessClientSecretName),
-      },
+      origin,
       // ADR 0542 decision 3: never cache query results in front of a transactional database.
       caching: { disabled: true },
       origin_connection_limit: spec.originConnectionLimit,

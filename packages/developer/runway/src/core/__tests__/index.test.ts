@@ -76,6 +76,8 @@ describe("@stackra/runway", () => {
       "HyperdriveConfigs",
       "IDENTITY_BOOTSTRAP_SETTINGS",
       "IdentityProviderAdmin",
+      "NEON_CLUSTER_SCHEMA",
+      "NEON_REGION_FOR_KEY",
       "OnboardStepState",
       "PLANNED_DESTINATIONS",
       "PROD_WATCH_DEFAULTS",

@@ -25,6 +25,7 @@ import type { ClusterImport } from "#core/types/cluster-import.type";
 import type { ClusterRender } from "#core/types/cluster-render.type";
 import type { ClusterState } from "#core/types/cluster-state.type";
 import type { DataCluster } from "#core/types/data-cluster.type";
+import type { SelfHostedDataCluster } from "#core/types/self-hosted-data-cluster.type";
 import type { DataDatabase } from "#core/types/data-database.type";
 import type { EnsureOutcome } from "#core/types/ensure-outcome.type";
 import type { DataClusterHealth } from "#core/types/data-cluster-health.type";
@@ -63,6 +64,13 @@ function roleOf(value: unknown): ClusterState["nodes"][number]["role"] {
  * const cluster = new PigstyDatabaseClusterDriver();
  * const state = await cluster.inspect(euMain); // { leader: "data-fsn1-1", nodes: [...], settings: {...} }
  */
+/** Narrows to a self-hosted cluster; Neon is served by NeonDatabaseClusterDriver. */
+function selfHostedOf(cluster: DataCluster): SelfHostedDataCluster {
+  if (cluster.driver === "neon")
+    throw new RunwayUnresolvedError(`cluster ${cluster.key}: Pigsty cluster driver does not handle neon`);
+  return cluster;
+}
+
 export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   /** The driver's name. */
   readonly driver: string = "pigsty";
@@ -139,9 +147,10 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
 
   /** A scheduled restart of each node with a pending restart, at the next start of `window`. */
   override async scheduleRestart(
-    cluster: DataCluster,
+    rawCluster: DataCluster,
     window: MaintenanceWindow,
   ): Promise<EnsureOutcome> {
+    const cluster = selfHostedOf(rawCluster);
     const pending = (await this.members(cluster)).filter(
       (member) => member.pending_restart === true,
     );
@@ -167,7 +176,8 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** A planned switchover to `target`; refused when it lags more than the cluster's RPO. */
-  override async switchover(cluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord> {
+  override async switchover(rawCluster: DataCluster, target: NodeRef): Promise<SwitchoverRecord> {
+    const cluster = selfHostedOf(rawCluster);
     const members = await this.members(cluster);
     const leader = members.find((member) => roleOf(member.role) === "leader");
     const candidate = members.find((member) => member.name === target.name);
@@ -200,7 +210,8 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** Leader present, every declared node a running member, lag within the alert threshold, failsafe as declared. */
-  override async health(cluster: DataCluster): Promise<DataClusterHealth> {
+  override async health(rawCluster: DataCluster): Promise<DataClusterHealth> {
+    const cluster = selfHostedOf(rawCluster);
     const checks: DataClusterHealth["checks"][number][] = [];
     try {
       const state = await this.inspect(cluster);
@@ -243,7 +254,8 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** Patroni's base URL on each data node, primary first. */
-  private bases(cluster: DataCluster): string[] {
+  private bases(rawCluster: DataCluster): string[] {
+    const cluster = selfHostedOf(rawCluster);
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     const nodes = [...cluster.nodes].sort((left, right) =>
       left.role === "primary" ? -1 : right.role === "primary" ? 1 : 0,
@@ -260,7 +272,8 @@ export class PigstyDatabaseClusterDriver extends Driver(DatabaseCluster) {
   }
 
   /** The Authorization header for a write; refused when the cluster file names no Patroni password. */
-  private writeHeaders(cluster: DataCluster): Record<string, string> {
+  private writeHeaders(rawCluster: DataCluster): Record<string, string> {
+    const cluster = selfHostedOf(rawCluster);
     const name = cluster.admin.secrets.patroniPassword;
     if (name === undefined)
       throw new RunwayUnresolvedError(
