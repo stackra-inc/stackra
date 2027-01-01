@@ -18,7 +18,7 @@ export const MEMBER_ROOT = Object.freeze({
   rootModule: "src/<name>.module.ts",
   packageRootModule: "src/node/<name>.module.ts",
   exempt: Object.freeze([
-    Object.freeze({ dir: "apps/docs", label: "the Mintlify docs app" }),
+    Object.freeze({ dir: "apps/docs", label: "the Fumadocs docs app" }),
     Object.freeze({ dir: `packages/${TOOLING.name}/`, label: "the `tier:config` presets" }),
   ]),
   reason: "one member shape; gen writes the entries, the tool configs and the barrels",

@@ -14,15 +14,15 @@ export const ROOT_RUNWAY = {
   project: "acme",
   providers: { github: { org: "acme", repo: "platform" } },
   environments: {
-    production: { destinations: { web: "cloudflare-workers", docs: "mintlify" } },
+    production: { destinations: { web: "cloudflare-workers", docs: "fumadocs" } },
   },
   targets: {
     "cloudflare-workers": { workflows: { web: "deploy-web.yml", static: "deploy-static.yml" } },
-    mintlify: { workflows: { docs: "deploy-docs.yml" } },
+    fumadocs: { workflows: { docs: "deploy-docs.yml" } },
     npm: { workflows: { packages: "release.yml" } },
   },
   secrets: { sync: "on-deploy", ci: ["CLOUDFLARE_API_TOKEN"] },
-  release: { buildOrder: ["npm", "cloudflare-workers", "encore-cloud", "mintlify"] },
+  release: { buildOrder: ["npm", "cloudflare-workers", "encore-cloud", "fumadocs"] },
 };
 
 /** Two member runways: one with a secret and a var, one with neither. */

@@ -74,12 +74,12 @@ const SHA = "c".repeat(40);
 
 const ROOT = {
   project: "core",
-  environments: { production: { destinations: { web: "cloudflare-workers", docs: "mintlify" } } },
+  environments: { production: { destinations: { web: "cloudflare-workers", docs: "fumadocs" } } },
   targets: {
     "cloudflare-workers": {
       members: { static: { path: "workers/static" }, registry: { path: "workers/registry" } },
     },
-    mintlify: { branch: "docs-site" },
+    fumadocs: { outputDir: ".stackra/site/build/client" },
   },
 } as unknown as RootRunway;
 
@@ -202,7 +202,8 @@ describe("runRunwayDeploy", () => {
     expect(providers?.map((provider) => provider.destination)).toEqual([
       "encore-cloud",
       "eas",
-      "mintlify",
+      "fumadocs",
+      "static-site",
       "cloudflare-workers",
       "cloudflare-wfp",
       "compose",
@@ -218,7 +219,8 @@ describe("runRunwayDeploy", () => {
     const providers = vi.mocked(deploy).mock.calls[0]?.[3];
     expect(providers?.map((provider) => provider.destination)).toEqual([
       "eas",
-      "mintlify",
+      "fumadocs",
+      "static-site",
       "cloudflare-workers",
       "cloudflare-wfp",
       "compose",
@@ -264,7 +266,7 @@ describe("runRunwayDeploy", () => {
     expect(context?.values).toMatchObject({ product: true, env: "production" });
     expect(context?.values).not.toHaveProperty("surfaces-only");
     expect(context?.values).not.toHaveProperty("mobile-only");
-    expect(vi.mocked(deploy).mock.calls[0]?.[4]).toEqual(["services", "desktop", "docs"]);
+    expect(vi.mocked(deploy).mock.calls[0]?.[4]).toEqual(["services", "desktop", "docs", "static"]);
   });
 
   it("scopes the product publish to the kind asked for, and skips deploy() when nothing else is left", async () => {

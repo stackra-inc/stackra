@@ -33,7 +33,7 @@ describe("checkDestinations", () => {
             staging: {
               destinations: { services: "encore-cloud", web: "cloudflare-workers", mobile: "eas" },
             },
-            production: { destinations: { docs: "mintlify" } },
+            production: { destinations: { docs: "fumadocs", static: "static-site" } },
             preview: { destinations: { services: "cloudflare-wfp" } },
           },
           targets: {
@@ -54,7 +54,7 @@ describe("checkDestinations", () => {
           dev: { destinations: { services: "helm", web: "vite-dev" } },
           staging: { destinations: { desktop: "electron-release", services: "encore-cloud" } },
         },
-        targets: { helm: {}, "aws-ecs": {}, mintlify: {} },
+        targets: { helm: {}, "aws-ecs": {}, fumadocs: {}, "static-site": {} },
       }),
     );
     expect(issues.map(({ path }) => path)).toEqual([

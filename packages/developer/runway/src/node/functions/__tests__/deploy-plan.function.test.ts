@@ -24,7 +24,7 @@ describe("deployPlan", () => {
     expect(p.steps.map(({ target, destination }) => [target, destination])).toEqual([
       ["npm", false],
       ["cloudflare-workers", true],
-      ["mintlify", true],
+      ["fumadocs", true],
     ]);
     expect(p.ci).toEqual(["CLOUDFLARE_API_TOKEN"]);
     expect(p.sync).toEqual([

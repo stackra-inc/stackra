@@ -41,7 +41,7 @@ describe("deployTargets", () => {
     const root = parseRunway("root", {
       version: 3,
       project: "acme",
-      environments: { staging: { destinations: { services: "encore-cloud", docs: "mintlify" } } },
+      environments: { staging: { destinations: { services: "encore-cloud", docs: "fumadocs" } } },
     });
     expect(deployTargets(root, "staging").map((target) => target.id)).toEqual([
       "staging/services",

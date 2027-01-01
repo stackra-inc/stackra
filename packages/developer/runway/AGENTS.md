@@ -5,7 +5,7 @@ Stackra file contract:
 Purpose: the agent rules of @stackra/runway: where code goes, the schema, deploy, secrets and event fan-out rules, PII.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
-Governing contract: ADR 0296; ADR 0352; ADR 0002 (2026-10-27 amendment, the `mintlify` provider); ADR 0400; ADR 0444 (`providers.tools`); ADR 0441; ADR 0439 (the mobile job); ADR 0545 (white-label store accounts); ADR 0441 as amended (D17 brand step, D19 capture job); ADR 0453 (`providers.npm`); ADR 0437 and app-shells 5.3, 15.7, 16.3, 16.4, 16.7 (the publish step); STA-863; STA-2860 (the masked deploy log); ADR 0260 (decision 4: the relay fan-out
+Governing contract: ADR 0296; ADR 0352; ADR 0514 (Fumadocs replaces Mintlify); ADR 0284 (`static-site` provider); ADR 0400; ADR 0444 (`providers.tools`); ADR 0441; ADR 0439 (the mobile job); ADR 0545 (white-label store accounts); ADR 0441 as amended (D17 brand step, D19 capture job); ADR 0453 (`providers.npm`); ADR 0437 and app-shells 5.3, 15.7, 16.3, 16.4, 16.7 (the publish step); STA-863; STA-2860 (the masked deploy log); ADR 0260 (decision 4: the relay fan-out
                     is gen's).
 -->
 
@@ -42,8 +42,9 @@ and only parses and prints; the work stays in the functions it calls.
   print a raw `onLine` line or error, and give a new secret source to the mask before its first command runs.
 - Agents never call `deploy`, `promote` or `rollback` against a real provider, and never run `git push encore://`,
   `eas build`, `eas update` or a push of a docs deploy branch: tests use fake command runners; a real run is the deploy workflow's (ADR 0352 d6).
-- The `mintlify` provider publishes a docs app's generated `.stackra/site/` to `targets.mintlify.branch`; it reads
-  no Mintlify key (the GitHub app deploys the branch) and never pushes `src/` (ADR 0002 amendment, STA-1316).
+- The `static-site` provider builds static exports and deploys them to Cloudflare Workers static assets (or Pages) via
+  a generated `.stackra/static-site/wrangler.jsonc`; the `fumadocs` provider delegates to `static-site` with Fumadocs
+  defaults (ADR 0514, ADR 0284).
 - The `cloudflare-workers` provider never smokes by override a version outside the current deployment (Cloudflare routes
   such a request to the version serving): it stages the new version at 0% first, and every smoke step asserts the
   answering version is the one under test (`servedVersionProblem`; `x-stackra-version` or `/-/version`, STA-2786).

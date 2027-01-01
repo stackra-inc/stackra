@@ -31,5 +31,5 @@ export const RunwayConfig$ = z.object({
   encoreExternalId: z.string().default(""),
   encoreCwd: FOLDER.default(""),
   easProjectDir: FOLDER.default("apps/mobile"),
-  mintlifyProjectDir: FOLDER.default("apps/docs"),
+  fumadocsProjectDir: FOLDER.default("apps/docs"),
 });

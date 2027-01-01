@@ -44,7 +44,7 @@ decides on `rollout` only. `release.strategy` in the root runway is descriptive 
 | Target and member                                                                                        | `destructive`                                                                                                         |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | A service target (`compose`, `aws-ecs`, `helm`)                                                          | from each shipped service's `.stackra/migration-safety.json`, `services/<member>` or every service without `--member` |
-| A client target (`eas`, `mintlify`, `npm`, `electron-release`)                                           | `false`: it ships no database                                                                                         |
+| A client target (`eas`, `fumadocs`, `static-site`, `npm`, `electron-release`)                                           | `false`: it ships no database                                                                                         |
 | A Workers member whose `wrangler.jsonc` has neither `migrations` nor `d1_databases`                      | `false`                                                                                                               |
 | A Workers member with Durable Object migrations or a D1 binding, or no config read; an undeclared target | `null`                                                                                                                |
 

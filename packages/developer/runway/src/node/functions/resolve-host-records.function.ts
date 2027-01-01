@@ -28,7 +28,7 @@ const codeOf = (error: unknown): string =>
  * @param resolver - the lookups (node:dns by default).
  * @returns its CNAME target when it has one (`found: true`), else whether it resolves to an address.
  * @example
- * await resolveHostRecords("docs.stackra.figentra.com"); // { cname: "cname.mintlify.builders", found: true }
+ * await resolveHostRecords("docs.stackra.figentra.com"); // { cname: "docs.pages.dev", found: true }
  * await resolveHostRecords("static.figentra.com"); // { found: false } while no record exists
  */
 export async function resolveHostRecords(

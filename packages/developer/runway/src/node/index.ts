@@ -4,7 +4,7 @@
  *          (STA-339): `RUNWAY_COMMANDS`, which `stackra runway` runs (ADR 0529 decision 4, STA-2214), the build-time helpers the generated Vite configs import (`definesFor`, `devServer`, folded in
  *          from the old `./vite` entry, owner Q4), the runway file reader, the fields a runway `config` block may never set
  *          (`runtimeOnlyFieldsOf`, STA-2844), and the deploy providers that run a
- *          destination's own CLI (`encore-cloud`, `eas`, `mintlify` for a docs site, STA-1316, `cloudflare-workers`, STA-1921) with the command runner they share (ADR 0352 decision 3),
+ *          destination's own CLI (`encore-cloud`, `eas`, `fumadocs` for a docs site, `static-site` for static exports, `cloudflare-workers`, STA-1921) with the command runner they share (ADR 0352 decision 3),
  *          the `cloudflare-wfp` provider that ships an app's services as one Workers for Platforms user Worker, with the
  *          `cloudflare` and `memory` drivers of its `WorkersForPlatforms` port (ADR 0542 amendment of 2026-12-08,
  *          STA-3622),
@@ -85,7 +85,8 @@ export { ZitadelServiceAccountsDriver } from "#node/drivers/zitadel-service-acco
 export { ElectronSmokeDriver } from "#node/drivers/electron-smoke.driver";
 export { EncoreCloudProviderDriver } from "#node/drivers/encore-cloud-provider.driver";
 export { MaestroSmokeDriver } from "#node/drivers/maestro-smoke.driver";
-export { MintlifyProviderDriver } from "#node/drivers/mintlify-provider.driver";
+export { FumadocsProviderDriver } from "#node/drivers/fumadocs-provider.driver";
+export { StaticSiteProviderDriver } from "#node/drivers/static-site-provider.driver";
 export { NeonPreviewDatabaseDriver } from "#node/drivers/neon-preview-database.driver";
 export { PlaywrightSmokeDriver } from "#node/drivers/playwright-smoke.driver";
 export { WranglerEdgeKvDriver } from "#node/drivers/wrangler-edge-kv.driver";

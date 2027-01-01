@@ -8,7 +8,7 @@ web console and the landing site are not apps here: they are the `stackra/consol
 | App                  | Package             | What it is                                                                                 | Run            |
 | -------------------- | ------------------- | ------------------------------------------------------------------------------------------ | -------------- |
 | [`mobile`](mobile)   | `@figentra/mobile`  | the iOS and Android app: Expo SDK 57, code-based React Navigation, HeroUI Native + Uniwind | `pnpm mobile`  |
-| [`docs`](docs)       | `@figentra/docs`    | the Mintlify documentation site, including every ADR (`src/adr`)                           | `pnpm docs`    |
+| [`docs`](docs)       | `@figentra/docs`    | the Fumadocs documentation site, including every ADR (`src/adr`)                           | `pnpm docs`    |
 
 ## Rules
 

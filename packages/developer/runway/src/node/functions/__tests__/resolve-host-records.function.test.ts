@@ -39,9 +39,9 @@ describe("resolveHostRecords", () => {
     expect(
       await resolveHostRecords(
         "docs.stackra.figentra.com",
-        resolver({ cname: ["cname.mintlify.builders"] }),
+        resolver({ cname: ["docs.pages.dev"] }),
       ),
-    ).toEqual({ cname: "cname.mintlify.builders", found: true });
+    ).toEqual({ cname: "docs.pages.dev", found: true });
   });
 
   it("answers found for a proxied Custom Domain, which has addresses and no CNAME", async () => {

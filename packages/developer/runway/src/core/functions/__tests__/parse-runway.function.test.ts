@@ -306,7 +306,18 @@ describe("parseRunway", () => {
         },
         minimumVersion: { gate: true, supportedStoreVersions: 2 },
       },
-      mintlify: { deployOn: "merge-to-main", branch: "docs-site", adminKey: "MINTLIFY_ADMIN_KEY" },
+      fumadocs: {
+        deployOn: "merge-to-main",
+        outputDir: ".stackra/site/build/client",
+        notFound: "404-page",
+        domain: "docs.example.com",
+      },
+      "static-site": {
+        build: "pnpm build",
+        outputDir: "dist",
+        notFound: "single-page-application",
+        deployOn: "pull-request",
+      },
       npm: { access: "public", provenance: true, trustedPublisher: "release.yml" },
       "vite-dev": { anything: true },
     };
@@ -325,10 +336,10 @@ describe("parseRunway", () => {
       issuePaths(() =>
         parseRunway("root", {
           ...ROOT,
-          targets: { ...targets, mintlify: { adminKey: "a-secret-value" } },
+          targets: { ...targets, fumadocs: { domain: "not a domain!" } },
         }),
       ),
-    ).toEqual(["targets.mintlify.adminKey"]);
+    ).toEqual(["targets.fumadocs.domain"]);
   });
 
   it("closes the edge, release, observability and GitHub blocks (repository metadata included), refusing a misspelt key", () => {
@@ -539,8 +550,8 @@ describe("parseRunway", () => {
       parseRunway("root", {
         ...ROOT,
         providers: { sentry: { org: "acme" } },
-        targets: { mintlify: { checks: ["validate"] } },
-        environments: { production: { destinations: { docs: "mintlify" }, ttl: "7d" } },
+        targets: { fumadocs: { checks: ["stackra lint"] } },
+        environments: { production: { destinations: { docs: "fumadocs" }, ttl: "7d" } },
       }).providers?.["sentry"],
     ).toEqual({ org: "acme" });
   });

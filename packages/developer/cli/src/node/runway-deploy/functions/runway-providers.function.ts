@@ -3,7 +3,7 @@
  * Purpose: `runwayProviders(root, cwd, members, log)`, the providers `stackra deploy` and `stackra promote` ship
  *          through: `encore-cloud` (only when the engine-cloud app id is configured: `RunwayConfig.encoreApp`, from
  *          the job's environment; the runway file's engine block is removed in 0.34.0 and never read), `eas`,
- *          `mintlify`, `cloudflare-workers` (limited to `members` when any are named) and `compose`, the self-hosted
+ *          `fumadocs`, `static-site`, `cloudflare-workers` (limited to `members` when any are named) and `compose`, the self-hosted
  *          default, on the Docker host the command runs on (`ComposeProviderDriver`, given gen's build-folder export
  *          and the run's line logger, STA-3273). With `secrets.sync: on-deploy` the Workers provider gets the
  *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
@@ -31,7 +31,8 @@ import {
   ComposeProviderDriver,
   EasProviderDriver,
   EncoreCloudProviderDriver,
-  MintlifyProviderDriver,
+  FumadocsProviderDriver,
+  StaticSiteProviderDriver,
   readRunways,
 } from "@stackra/runway/node";
 
@@ -61,7 +62,8 @@ export function runwayProviders(
   return [
     ...(config.encoreApp === "" ? [] : [new EncoreCloudProviderDriver(config)]),
     new EasProviderDriver(config),
-    new MintlifyProviderDriver(config),
+    new FumadocsProviderDriver(config),
+    new StaticSiteProviderDriver(),
     Object.assign(new CloudflareWorkersProviderDriver(), {
       root: cwd,
       only: [...members],

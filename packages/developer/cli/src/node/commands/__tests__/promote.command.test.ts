@@ -46,13 +46,13 @@ const ROOT = {
   project: "core",
   providers: {},
   environments: {
-    staging: { destinations: { docs: "mintlify" } },
+    staging: { destinations: { docs: "fumadocs" } },
     production: {
-      destinations: { services: "encore-cloud", docs: "mintlify" },
+      destinations: { services: "encore-cloud", docs: "fumadocs" },
       deploy: { on: "promote", approval: "github-environment" },
     },
   },
-  targets: { mintlify: { branch: "docs-site" } },
+  targets: { fumadocs: { outputDir: ".stackra/site/build/client" } },
 } as unknown as RootRunway;
 
 /** A deploy lock nobody holds: it runs the work. */
@@ -108,7 +108,7 @@ describe("PromoteCommand", () => {
     expect(result.exitCode).toBe(0);
     expect((result.json as { data: unknown }).data).toEqual([
       { target: "production/services", destination: "encore-cloud", note: "no provider" },
-      { target: "production/docs", destination: "mintlify" },
+      { target: "production/docs", destination: "fumadocs" },
     ]);
     expect(promote).not.toHaveBeenCalled();
   });
@@ -152,7 +152,8 @@ describe("PromoteCommand", () => {
     expect([root, from, to, sha]).toEqual([ROOT, "staging", "production", SHA]);
     expect(providers?.map((provider) => provider.destination)).toEqual([
       "eas",
-      "mintlify",
+      "fumadocs",
+      "static-site",
       "cloudflare-workers",
       // The Workers for Platforms provider (ADR 0542, amendment of 2026-12-08).
       "cloudflare-wfp",

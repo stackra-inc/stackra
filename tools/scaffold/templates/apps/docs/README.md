@@ -2,26 +2,26 @@
 
 {{DESCRIPTION}}
 
-A [Mintlify](https://mintlify.com) documentation site. You write the source; `stackra gen` assembles the site Mintlify
-reads into `.stackra/site/` (gitignored, never edited).
+A [Fumadocs](https://fumadocs.dev) documentation site built on Vite and React Router, prerendered to static files.
+You write the source; `stackra gen` assembles the site into `.stackra/site/` (gitignored, never edited).
 
-| Path                        | Holds                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `src/config/docs.config.ts` | the site: name, colours, logo, favicon, tabs and navigation, `raw` Mintlify keys |
-| `src/docs/`                 | every page; `src/docs/guides/x.mdx` is served at `/guides/x`                   |
-| `src/assets/`               | images, logos, favicon; a page references them as `/assets/<path>`            |
-| `src/snippets/`             | reusable MDX snippets                                                         |
+| Path                        | Holds                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `src/config/docs.config.ts` | the site: name, colours, logo, favicon, tabs and navigation                  |
+| `src/docs/`                 | every page; `src/docs/guides/x.mdx` is served at `/guides/x`                 |
+| `src/assets/`               | images, logos, favicon; a page references them as `/assets/<path>`           |
+| `src/snippets/`             | reusable MDX snippets                                                        |
 
 Dev uses port {{PORT}} (http://localhost:{{PORT}}).
 
 | Command       | Does                                                                         |
 | ------------- | ---------------------------------------------------------------------------- |
-| `pnpm dev`    | gen in watch mode, then `mint dev` in `.stackra/site`                        |
-| `pnpm build`  | gen, then `mint validate`, a strict build that fails on warnings             |
-| `pnpm lint`   | gen, then `mint broken-links` and `mint a11y`                                |
+| `pnpm dev`    | gen in watch mode, then `react-router dev` in `.stackra/site`                |
+| `pnpm build`  | gen, then `react-router build` (prerenders static output to `.stackra/site/build/client`) |
+| `pnpm lint`   | gen, build, and link verification                                            |
 | `pnpm format` | `oxfmt --write .` (`pnpm format:check` verifies)                             |
 
 Add a page: create the `.mdx` under `src/docs/`, then list it (or its folder, `{ folder: "guides" }`) in a group of
-`src/config/docs.config.ts`. Gen refuses a page no group lists, a listed page that does not exist, an asset no page
-references, and a `docs.json` or `README.md` under `src/`.
-Deploy: runway's `mintlify` provider pushes `.stackra/site` to the deploy branch the Mintlify GitHub app builds.
+`src/config/docs.config.ts`.
+Deploy: runway's `fumadocs` provider builds and deploys `.stackra/site/build/client` via the `static-site` target
+(Cloudflare Workers static assets by default, or Cloudflare Pages).

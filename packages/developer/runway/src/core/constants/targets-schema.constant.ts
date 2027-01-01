@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `TARGETS_SCHEMA`, the root runway's `targets` block: the settings of each destination. The nine destinations
- *          Runway knows (`encore-cloud`, `cloudflare-workers`, `aws-ecs`, `compose`, `helm`, `eas`, `electron-release`,
- *          `mintlify`, `npm`) are closed objects with the keys the repositories use, so a misspelt key fails; any other
+ * Purpose: `TARGETS_SCHEMA`, the root runway's `targets` block: the settings of each destination. The ten destinations
+ *          Runway knows (`encore-cloud`, `cloudflare-workers`, `static-site`, `aws-ecs`, `compose`, `helm`, `eas`,
+ *          `electron-release`, `fumadocs`, `npm`) are closed objects with the keys the repositories use, so a misspelt key fails; any other
  *          destination name (`vite-dev`, `expo-dev`, `mint-dev`, a new one) stays open. Every target may name the caller
  *          workflows `pnpm runway deploy|promote` dispatches (`workflows`). `compose` also holds the SSH hosts and the
  *          stacks `runway compose deploy` ships to them (`hosts`, `stacks`, STA-3856), open here and checked by
@@ -17,6 +17,8 @@
 import { z } from "zod";
 
 import { OPEN_OBJECT_SCHEMA } from "#core/constants/open-object-schema.constant";
+import { FUMADOCS_SETTINGS_SCHEMA } from "#core/constants/fumadocs-settings-schema.constant";
+import { STATIC_SITE_SETTINGS_SCHEMA } from "#core/constants/static-site-settings-schema.constant";
 import { WORKER_SETTINGS_SCHEMA } from "#core/constants/worker-settings-schema.constant";
 
 /** Caller workflows by member or purpose (`docs: deploy-docs.yml`). */
@@ -127,20 +129,8 @@ export const TARGETS_SCHEMA = z
         workflows: WORKFLOWS_SCHEMA.optional(),
       })
       .optional(),
-    mintlify: z
-      .strictObject({
-        deployOn: z.enum(["pull-request", "merge-to-main", "promote"]).optional(),
-        checks: z.array(z.string().min(1)).optional(),
-        branch: z.string().min(1).optional(),
-        pushDeploy: z.boolean().optional(),
-        adminKey: z
-          .string()
-          .regex(/^[A-Z][A-Z0-9_]*$/, "Expected the admin key's secret NAME")
-          .optional(),
-        smoke: z.strictObject({ pages: z.string().min(1) }).optional(),
-        workflows: WORKFLOWS_SCHEMA.optional(),
-      })
-      .optional(),
+    "static-site": STATIC_SITE_SETTINGS_SCHEMA.optional(),
+    fumadocs: FUMADOCS_SETTINGS_SCHEMA.optional(),
     npm: z
       .strictObject({
         access: z.enum(["public", "restricted"]).optional(),

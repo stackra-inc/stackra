@@ -3,7 +3,7 @@
  * Purpose: `deployEvidence(root, input)`, the approvals bot's evidence for one deploy job (ADR 0533): the commit,
  *          target and member, `rollout` judged per target, and `destructive` judged per target from gen's ADR 0159
  *          classes. A service target (`encore-cloud`, `aws-ecs`, `compose`, `helm`) ships its services' Postgres
- *          migrations: `destructiveOf` the streams the caller read. A client target (`eas`, `mintlify`, `npm`,
+ *          migrations: `destructiveOf` the streams the caller read. A client target (`eas`, `fumadocs`, `static-site`, `npm`,
  *          `electron-release`) ships none: `false`. A Workers member is `false` only when its wrangler config was read
  *          and has neither Durable Object migrations nor a D1 binding; an undeclared target is `null`. A generated
  *          service member of `cloudflare-workers` (one with a `service` block, ADR 0542) ships Postgres migrations like
@@ -29,7 +29,13 @@ import type { DeployMigrations } from "#core/types/deploy-migrations.type";
 import type { RootRunway } from "#core/types/root-runway.type";
 
 /** The targets that ship no database: apps, docs, packages and desktop updates. */
-const CLIENT_TARGETS: ReadonlySet<string> = new Set(["eas", "mintlify", "npm", "electron-release"]);
+const CLIENT_TARGETS: ReadonlySet<string> = new Set([
+  "eas",
+  "fumadocs",
+  "static-site",
+  "npm",
+  "electron-release",
+]);
 
 /**
  * The evidence of one deploy job.

@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `RunwayConfig`, the configuration of @stackra/runway (key `runway`): what the `encore-cloud`, `eas` and
- *          `mintlify` providers, and infra-aws's engine-cloud link, need beyond the runway, injected by constructor
+ *          `fumadocs` providers, and infra-aws's engine-cloud link, need beyond the runway, injected by constructor
  *          type.
  * Boundary: a configuration class over `RunwayOptions`. Its env map covers the engine-cloud fields only
  *           (`ENGINE_APP_VARIABLE`, `ENGINE_LINK_VARIABLES`), which makes them runtime-only: they come from the
@@ -27,7 +27,7 @@ registerSchemas([[RunwayOptions, RunwayConfig$]]);
  *
  * @example
  * const config = buildConfig(RunwayConfig, { env: process.env });
- * const providers = [new EasProviderDriver(config), new MintlifyProviderDriver(config)];
+ * const providers = [new EasProviderDriver(config), new FumadocsProviderDriver(config)];
  */
 export class RunwayConfig extends Config({
   schema: RunwayOptions,

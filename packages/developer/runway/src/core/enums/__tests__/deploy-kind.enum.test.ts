@@ -12,10 +12,19 @@ import { DeployKind } from "#core/enums/deploy-kind.enum";
 
 describe("DeployKind", () => {
   it("holds the destination keys in build order", () => {
-    expect(Enum.values(DeployKind)).toEqual(["services", "web", "mobile", "desktop", "docs"]);
+    expect(Enum.values(DeployKind)).toEqual([
+      "services",
+      "web",
+      "mobile",
+      "desktop",
+      "docs",
+      "static",
+    ]);
   });
 
   it("types its values", () => {
-    expectTypeOf<DeployKind>().toEqualTypeOf<"services" | "web" | "mobile" | "desktop" | "docs">();
+    expectTypeOf<DeployKind>().toEqualTypeOf<
+      "services" | "web" | "mobile" | "desktop" | "docs" | "static"
+    >();
   });
 });

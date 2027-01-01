@@ -3,7 +3,7 @@
  * Purpose: `runRunwayDeploy(context)`, the run of `stackra deploy --env <environment> [--kind <kind,…>]
  *          [--member <key,…>] [--sha <sha>] [--confirm <project>-<environment>] [--dry-run]` at a repository root:
  *          reads the root `runway.yaml` and ships the commit (the checked-out `HEAD` unless `--sha`) to every target
- *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`,
+ *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `fumadocs`, `static-site`,
  *          `cloudflare-workers`, and `compose` on this Docker host, which prints its build and up through the run's
  *          output, STA-3273). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
  *          Whenever services or Workers ship, a root runway with a `vault` section first runs the vault stage

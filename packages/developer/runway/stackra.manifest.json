@@ -86,7 +86,8 @@
         "compose",
         "eas",
         "encore_cloud",
-        "mintlify"
+        "fumadocs",
+        "static_site"
       ],
       "classes": {
         "cloudflare_wfp": {
@@ -125,17 +126,13 @@
             }
           ]
         },
-        "mintlify": {
-          "class": "MintlifyProviderDriver",
-          "from": "@stackra/runway/node",
-          "deps": [
-            {
-              "class": {
-                "name": "RunwayConfig",
-                "from": "@stackra/runway"
-              }
-            }
-          ]
+        "fumadocs": {
+          "class": "FumadocsProviderDriver",
+          "from": "@stackra/runway/node"
+        },
+        "static_site": {
+          "class": "StaticSiteProviderDriver",
+          "from": "@stackra/runway/node"
         }
       }
     },

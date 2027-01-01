@@ -36,7 +36,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `previewDatabaseOf(root, branch)`, `previewSeedStep(database, product)`, `PreviewDatabaseBrancher`, `PreviewDatabaseSource`                                 | how a pull request's preview gets its database (seed pack or Neon branch), its seed command, and the branching port                                                    |
 | `.`         | `checkRegions(root)`, `regionsOf(root, environment)`, `resolveRegion(root, name)`, `REGION_PRESETS`                                                         | region failures for `stackra validate`; an environment's resolved regions; what one `region` name stands for (a `regions` key, a preset, or an AWS or GCP region id) |
 | `.`         | `environmentSizesOf(root, env)`, `TIER_SIZES`, `EnvironmentTier`, `CacheMode`, `EnvironmentSizes` | the sizes an environment runs at: its `tier` (production defaults to `launch`, the rest to `staging`; the finance tiers of 2026-11-06) with its own `shared.database`, `shared.cache` and `shared.network` keys over it. Encore Cloud applies them from its dashboard, so they are the desired values a drift report compares |
-| `.`         | `checkEnvironmentRegion(root)`, `deprecatedFields(root)`, `unusedCloudOptIns(root)`, `RegionKey` | a product's staging or production with no `region`, a `region` that resolves to nothing, a Google Cloud environment with no project (`providers.gcp.projects`, or `providers.gcp.project: true`), or a t4g or m6g cache class in me-central-1 (it lacks them); deprecated fields still set (`providers.aws.region`, `providers.aws.accounts`, an environment's `cloud`, the Mintlify blocks and destination) and an AWS account opt-in (`providers.aws.account: true`) no AWS environment uses, which `validate` warns about; `RegionKey` is the named presets |
+| `.`         | `checkEnvironmentRegion(root)`, `deprecatedFields(root)`, `unusedCloudOptIns(root)`, `RegionKey` | a product's staging or production with no `region`, a `region` that resolves to nothing, a Google Cloud environment with no project (`providers.gcp.projects`, or `providers.gcp.project: true`), or a t4g or m6g cache class in me-central-1 (it lacks them); deprecated fields still set (`providers.aws.region`, `providers.aws.accounts`, an environment's `cloud`) and an AWS account opt-in (`providers.aws.account: true`) no AWS environment uses, which `validate` warns about; `RegionKey` is the named presets |
 | `.`         | `checkPorts(root, members)`, `PortIssue`                                                                                                                    | every duplicate effective dev port across the repository lanes, both owners                                                                                            |
 | `.`         | `RunwayCloud`                                                                                                                                               | `aws`, `gcp`: the cloud a region names                                                                                                                                 |
 | `.`         | `runwayJsonSchema(kind)`                                                                                                                                    | the zod schemas as JSON Schema, tested against the shipped canonical files                                                                                             |
@@ -46,7 +46,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `withDeployLock`, `DeployLock`, `RunwayLockedError`                                                                                                         | one apply per environment at a time (ADR 0435)                                                                                                                         |
 | `.`         | `RunwayProvider`                                                                                                                                            | the provider port: plan, apply, verify, rollback and current (ADR 0352 d3)                                                                                             |
 | `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the engine's working tree, the mobile and docs folders (key `runway`)                                                        |
-| `./node`    | `EncoreCloudProviderDriver`, `EasProviderDriver`, `MintlifyProviderDriver`                                                                                  | the `encore-cloud`, `eas` and `mintlify` providers                                                                                                                     |
+| `./node`    | `EncoreCloudProviderDriver`, `EasProviderDriver`, `FumadocsProviderDriver`, `StaticSiteProviderDriver`                                                      | the `encore-cloud`, `eas`, `fumadocs`, and `static-site` providers                                                                                                     |
 | `./node`    | `runProgram`, `CommandRunner`                                                                                                                               | how a provider runs its CLI, with no shell                                                                                                                             |
 | `./node`    | `runMobileJob(request)`, `startWhiteLabelJob(request)` (the `white_label.build.requested.v1` starter), `whiteLabelVariantOf(event)`, `MobileJobRequest`, `MobileJobResult`, `MobileConnectionLookup`, `MobileRequirementsGate`, `WHITE_LABEL_DISTINCTNESS_DEFAULTS`                                                                                              | the mobile job: Expo config from `mobile`, capability stripping, EAS build                                                                                             |
 | `./node`    | `onboardMobile(request)`, `MobileOnboardRequest`, `MobileOnboard`, `OnboardStep`, `easJsonOf`, `toolVersionOf`                                              | mobile onboarding (ADR 0482): ids, EAS, Apple, Google, Firebase, Sentry, signing, push, stores; see below                                                              |
@@ -696,7 +696,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never
 by a flag or `GITHUB_ACTIONS`; a deploy job needs `permissions: id-token: write`. A destination is one with a driver
-(`encore-cloud`, `cloudflare-workers`, `eas`, `mintlify` or the self-hosted `compose`); `validate` refuses any other
+(`encore-cloud`, `cloudflare-workers`, `cloudflare-wfp`, `static-site`, `fumadocs`, `eas` or the self-hosted `compose`); `validate` refuses any other
 (owner decision O8, 2026-11-04) and warns about a planned one (`PLANNED_DESTINATIONS`, empty today).
 
 `ComposeProviderDriver` is the `compose` provider (STA-3273). `stackra deploy --env <env>` and `stackra promote` run it
@@ -708,7 +708,7 @@ that up's time. `verify` needs the environment to run the commit and every repli
 builds the commit again for the target environment, since the image holds the environment's address. `current` reads
 this host's record only, so a promotion between environments on different hosts needs `--sha` (ADR 0179, amendment of
 2026-12-06).
-A docs app ships through `mintlify` until its site moves to Fumadocs (ADR 0514). The self-hosted site is then
+A Fumadocs docs app ships through `fumadocs` (which delegates to `static-site` under the hood, ADR 0514) or directly through `cloudflare-workers`. The self-hosted site is
 `docs: cloudflare-workers`, with the docs app as a `targets.cloudflare-workers.members` entry of `kind: docs`.
 
 ## The image step
@@ -761,18 +761,19 @@ target that verifies down: it rolls every target back, then throws one `RunwayDe
 ```ts
 import { buildConfig } from "@stackra/config";
 import { promote, RunwayConfig } from "@stackra/runway";
-import { EasProviderDriver, MintlifyProviderDriver, readRunway } from "@stackra/runway/node";
+import { EasProviderDriver, FumadocsProviderDriver, StaticSiteProviderDriver, readRunway } from "@stackra/runway/node";
 
 const root = readRunway("runway.yaml", "root");
 const config = buildConfig(RunwayConfig, { env: process.env });
-const providers = [new EasProviderDriver(config), new MintlifyProviderDriver(config)];
+const providers = [new EasProviderDriver(config), new FumadocsProviderDriver(config), new StaticSiteProviderDriver()];
 const results = await promote(root, "staging", "production", providers); // one record per target
 ```
 
 | Provider       | apply                                                                                                            | verify                                                                | rollback                           |
 | -------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
 | `eas`          | `eas build --profile <channel>` or `eas update --channel` (`targets.eas`)                                        | build status, or the group                                            | republish the earlier group        |
-| `mintlify`     | `stackra build` and `stackra lint`, then `.stackra/site` force-pushed as one commit to `targets.mintlify.branch` | the branch's `Source:` trailer is the SHA                             | refused: promote the last good SHA |
+| `fumadocs`     | `stackra build`, configured checks, then generated static-assets `wrangler.jsonc` deployed via `static-site`     | latest deployment message is the SHA                                  | refused: promote the last good SHA |
+| `static-site`  | configured `build` and `checks`, then `wrangler deploy` (Workers static assets) or `wrangler pages deploy`       | latest deployment message / commit hash is the SHA                    | refused: promote the last good SHA |
 | `cloudflare-workers` | per member: build, D1 migrations, `wrangler versions upload`, staged at 0%, smoked, then moved in its `rollout` steps with a smoke after each | the commit from `wrangler deployments list`, then the smoke against the recorded version | `wrangler rollback <recorded version>` |
 
 The `cloudflare-workers` provider (`CloudflareWorkersProviderDriver`, `./node`) never smokes a version Cloudflare

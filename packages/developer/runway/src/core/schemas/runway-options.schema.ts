@@ -28,6 +28,6 @@ export class RunwayOptions extends Schema {
   /** The mobile app's folder, where the `eas` provider runs. */
   easProjectDir = "apps/mobile";
 
-  /** The docs app's folder, whose generated site the `mintlify` provider publishes. */
-  mintlifyProjectDir = "apps/docs";
+  /** The docs app's folder, whose prerendered site the `fumadocs` provider publishes. */
+  fumadocsProjectDir = "apps/docs";
 }

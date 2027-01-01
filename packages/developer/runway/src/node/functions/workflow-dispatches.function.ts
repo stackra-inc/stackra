@@ -28,7 +28,7 @@ type Workflow =
  *
  * @throws RunwayUnresolvedError when the root runway names no `providers.github` repository.
  * @example
- * workflowDispatches({ root, targets: ["mintlify"], sha, readWorkflow }).runs[0]?.slice(0, 3); // ["workflow", "run", "deploy-docs.yml"]
+ * workflowDispatches({ root, targets: ["fumadocs"], sha, readWorkflow }).runs[0]?.slice(0, 3); // ["workflow", "run", "deploy-docs.yml"]
  */
 export function workflowDispatches({
   root,

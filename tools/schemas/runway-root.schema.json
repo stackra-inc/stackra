@@ -6,12 +6,18 @@
   "description": "The root runway: destinations per environment, shared resources, provider target blocks, the edge, the secrets defaults, the release policy, the host-app member that serves the health probes and the defaults members inherit and the topology of each environment (ADR 0168, 0170, 0173, 0296). Members state what they need in their own runway.yaml; the root says where they run and how they are packed. No secret value. `ref:<path>` resolves from the private stacks repo's Pulumi config at infra time (ADR 0171 d4).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "project", "environments"],
+  "required": [
+    "version",
+    "project",
+    "environments"
+  ],
   "properties": {
     "$schema": {
       "type": "string",
       "description": "Optional: The schema reference `stackra validate` reads (`@stackra/runway/schema/root.json`). Editors use the `# yaml-language-server: $schema=` comment instead.",
-      "examples": ["@stackra/runway/schema/root.json"]
+      "examples": [
+        "@stackra/runway/schema/root.json"
+      ]
     },
     "version": {
       "const": 3,
@@ -21,44 +27,63 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
       "description": "Must have: Prefix for stacks (`<project>/staging`), images (`<project>-core`), Workers and tags.",
-      "examples": ["acme-platform"]
+      "examples": [
+        "acme-platform"
+      ]
     },
     "hosting": {
       "type": "string",
-      "enum": ["compose", "cloudflare"],
+      "enum": [
+        "compose",
+        "cloudflare"
+      ],
       "description": "Recommended: The hosting preset, one line (plan A42): where a deployed environment (preview, staging, production) that writes no `destinations` block sends its services. `compose` (the default when this key is absent) is self-hosting on one Docker host; `cloudflare` sends services and web apps to Cloudflare Workers (ADR 0542), each a member of `targets.cloudflare-workers`. An environment with its own `destinations` keeps them. Runway also fills its built-in dev values (gateway port 4000, dashboard 9400, lane port step 100), so a root writes only what differs; `stackra runway show --resolved` prints the result with each value's source.",
-      "examples": ["compose", "cloudflare"],
+      "examples": [
+        "compose",
+        "cloudflare"
+      ],
       "default": "compose"
     },
     "product": {
       "type": "object",
       "description": "Recommended: The product this repository ships (ADR 0335 d2). A product with no `edition` is a base product; an edition names the base product it is made of and the range of released base versions it accepts.",
       "additionalProperties": false,
-      "required": ["key"],
+      "required": [
+        "key"
+      ],
       "properties": {
         "key": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
           "description": "The product's registry key.",
-          "examples": ["fashion"]
+          "examples": [
+            "fashion"
+          ]
         },
         "edition": {
           "type": "object",
           "description": "Present when this product is an edition of another.",
           "additionalProperties": false,
-          "required": ["of", "version"],
+          "required": [
+            "of",
+            "version"
+          ],
           "properties": {
             "of": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$",
               "description": "The base product's registry key.",
-              "examples": ["commerce"]
+              "examples": [
+                "commerce"
+              ]
             },
             "version": {
               "type": "string",
               "minLength": 1,
               "description": "Not read yet (STA-339). The semver range of released base manifests the edition is built against.",
-              "examples": ["^1.0.0"]
+              "examples": [
+                "^1.0.0"
+              ]
             }
           }
         }
@@ -72,7 +97,9 @@
           "type": "object",
           "description": "The product's contribution to the one ops console. No shell, packages or host: the OS ships the console, and every ops contribution passes a second-reviewer gate at publish (app-shells 16.7).",
           "additionalProperties": false,
-          "required": ["contributes"],
+          "required": [
+            "contributes"
+          ],
           "properties": {
             "contributes": {
               "$ref": "#/$defs/contribution",
@@ -88,7 +115,9 @@
         {
           "console": {
             "shell": "os/console@3",
-            "packages": ["@figentra/bistro-console-ui"],
+            "packages": [
+              "@figentra/bistro-console-ui"
+            ],
             "host": "console.bistro"
           },
           "landing": {
@@ -129,7 +158,9 @@
             "region": {
               "type": "string",
               "description": "Deprecated: use `environments.<env>.region` (any provider region id, or a preset; ADR 0524); `runway validate` warns for one release. The one region (ADR 0186).",
-              "examples": ["me-central-1"]
+              "examples": [
+                "me-central-1"
+              ]
             },
             "accounts": {
               "type": "object",
@@ -174,7 +205,13 @@
               "items": {
                 "type": "string"
               },
-              "examples": [["env", "service", "tenant"]]
+              "examples": [
+                [
+                  "env",
+                  "service",
+                  "tenant"
+                ]
+              ]
             }
           }
         },
@@ -209,7 +246,11 @@
                 "type": "string",
                 "pattern": "^[a-z0-9-]+\\.googleapis\\.com$"
               },
-              "examples": [["aiplatform.googleapis.com"]]
+              "examples": [
+                [
+                  "aiplatform.googleapis.com"
+                ]
+              ]
             },
             "state": {
               "type": "object",
@@ -240,7 +281,9 @@
                   {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["id"],
+                    "required": [
+                      "id"
+                    ],
                     "properties": {
                       "id": {
                         "$ref": "#/$defs/value",
@@ -251,11 +294,17 @@
                         "description": "True in exactly one root runway per zone; every other repository only reads the id. An owner states its plan."
                       },
                       "plan": {
-                        "enum": ["free", "pro"],
+                        "enum": [
+                          "free",
+                          "pro"
+                        ],
                         "description": "The Cloudflare plan, which decides what the policy may ask for."
                       },
                       "policy": {
-                        "enum": ["baseline", "strict"],
+                        "enum": [
+                          "baseline",
+                          "strict"
+                        ],
                         "description": "Zone preset, set by the owner only: baseline (SSL strict, TLS 1.3, HSTS, DNSSEC, CAA), or strict (plus bot protection, needs plan: pro)."
                       }
                     }
@@ -269,7 +318,11 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "type", "content"],
+                "required": [
+                  "name",
+                  "type",
+                  "content"
+                ],
                 "properties": {
                   "name": {
                     "type": "string",
@@ -277,7 +330,16 @@
                     "description": "The full host name, lower case (`_dmarc.pay.figentra.com`)."
                   },
                   "type": {
-                    "enum": ["A", "AAAA", "CNAME", "TXT", "MX", "CAA", "NS", "SRV"],
+                    "enum": [
+                      "A",
+                      "AAAA",
+                      "CNAME",
+                      "TXT",
+                      "MX",
+                      "CAA",
+                      "NS",
+                      "SRV"
+                    ],
                     "description": "The record type."
                   },
                   "content": {
@@ -313,7 +375,11 @@
               "pattern": "^[A-Za-z0-9._-]+$"
             },
             "visibility": {
-              "enum": ["private", "public", "internal"]
+              "enum": [
+                "private",
+                "public",
+                "internal"
+              ]
             },
             "description": {
               "description": "The repository's one-sentence GitHub description (ADR 0534).",
@@ -342,7 +408,11 @@
                 "pattern": "^(?!GITHUB_)[A-Z][A-Z0-9_]*$"
               },
               "additionalProperties": {
-                "type": ["string", "number", "boolean"]
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
               }
             },
             "environments": {
@@ -384,14 +454,21 @@
                       "pattern": "^(?!GITHUB_)[A-Z][A-Z0-9_]*$"
                     },
                     "additionalProperties": {
-                      "type": ["string", "number", "boolean"]
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean"
+                      ]
                     }
                   }
                 }
               }
             }
           },
-          "required": ["org", "repo"],
+          "required": [
+            "org",
+            "repo"
+          ],
           "description": "The GitHub repository and its environments (ADR 0468). Closed: a misspelt key fails. infra-github reads it."
         },
         "npm": {
@@ -402,13 +479,17 @@
               "type": "string",
               "pattern": "^https://.+/$",
               "description": "The npm-compatible registry URL, ending in /.",
-              "examples": ["https://npm.stackra.figentra.com/"]
+              "examples": [
+                "https://npm.stackra.figentra.com/"
+              ]
             },
             "scope": {
               "type": "string",
               "pattern": "^@[a-z0-9][a-z0-9-]*$",
               "description": "The npm scope the repository publishes (never renamed, ADR 0453).",
-              "examples": ["@stackra"]
+              "examples": [
+                "@stackra"
+              ]
             }
           }
         }
@@ -519,7 +600,10 @@
           "additionalProperties": false,
           "properties": {
             "cloud": {
-              "enum": ["aws", "gcp"]
+              "enum": [
+                "aws",
+                "gcp"
+              ]
             },
             "workflows": {
               "type": "object",
@@ -573,7 +657,9 @@
                 "limits": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["cpuMs"],
+                  "required": [
+                    "cpuMs"
+                  ],
                   "properties": {
                     "cpuMs": {
                       "type": "integer",
@@ -615,7 +701,9 @@
                     {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["mode"],
+                      "required": [
+                        "mode"
+                      ],
                       "properties": {
                         "mode": {
                           "type": "string",
@@ -626,7 +714,9 @@
                     {
                       "type": "object",
                       "additionalProperties": false,
-                      "required": ["region"],
+                      "required": [
+                        "region"
+                      ],
                       "properties": {
                         "region": {
                           "type": "string",
@@ -642,7 +732,9 @@
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["service"],
+                    "required": [
+                      "service"
+                    ],
                     "properties": {
                       "service": {
                         "type": "string",
@@ -678,7 +770,9 @@
             "observability": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["headSamplingRate"],
+              "required": [
+                "headSamplingRate"
+              ],
               "properties": {
                 "headSamplingRate": {
                   "type": "number",
@@ -714,12 +808,17 @@
           "additionalProperties": false,
           "properties": {
             "compute": {
-              "enum": ["fargate", "ec2"]
+              "enum": [
+                "fargate",
+                "ec2"
+              ]
             },
             "cloudfront": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["enabled"],
+              "required": [
+                "enabled"
+              ],
               "properties": {
                 "enabled": {
                   "type": "boolean"
@@ -729,13 +828,18 @@
             "images": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["arch"],
+              "required": [
+                "arch"
+              ],
               "properties": {
                 "arch": {
                   "type": "array",
                   "minItems": 1,
                   "items": {
-                    "enum": ["amd64", "arm64"]
+                    "enum": [
+                      "amd64",
+                      "arm64"
+                    ]
                   }
                 }
               }
@@ -858,7 +962,9 @@
                 "rollout": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["startPercent"],
+                  "required": [
+                    "startPercent"
+                  ],
                   "properties": {
                     "startPercent": {
                       "type": "number",
@@ -879,7 +985,9 @@
                 "gate": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["crashFreeSessions"],
+                  "required": [
+                    "crashFreeSessions"
+                  ],
                   "properties": {
                     "crashFreeSessions": {
                       "type": "number",
@@ -897,7 +1005,9 @@
             "storeRollout": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["startPercent"],
+              "required": [
+                "startPercent"
+              ],
               "properties": {
                 "startPercent": {
                   "type": "number",
@@ -909,7 +1019,9 @@
             "minimumVersion": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["gate"],
+              "required": [
+                "gate"
+              ],
               "properties": {
                 "gate": {
                   "type": "boolean"
@@ -938,7 +1050,10 @@
             "feed": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["bucket", "publicOrigin"],
+              "required": [
+                "bucket",
+                "publicOrigin"
+              ],
               "properties": {
                 "bucket": {
                   "type": "string",
@@ -953,7 +1068,9 @@
             "rollout": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["startPercent"],
+              "required": [
+                "startPercent"
+              ],
               "properties": {
                 "startPercent": {
                   "type": "number",
@@ -1017,13 +1134,108 @@
             }
           }
         },
-        "mintlify": {
+        "npm": {
           "type": "object",
-          "description": "The docs site.",
+          "description": "Package publishing to the Stackra registry.",
           "additionalProperties": false,
           "properties": {
+            "access": {
+              "enum": [
+                "public",
+                "restricted"
+              ]
+            },
+            "provenance": {
+              "type": "boolean"
+            },
+            "trustedPublisher": {
+              "type": "string",
+              "pattern": "\\.ya?ml$"
+            },
+            "workflows": {
+              "type": "object",
+              "description": "Caller workflows `pnpm runway deploy|promote` dispatches, by member or purpose.",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "\\.ya?ml$"
+              }
+            }
+          }
+        },
+        "static-site": {
+          "type": "object",
+          "description": "Prerendered or static asset exports deployed to Cloudflare Workers static assets or Pages.",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+              "description": "Folder of the member relative to the repository root."
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "Cloudflare Worker or Pages project name."
+            },
+            "build": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Build command producing the static assets (e.g. `pnpm build` or `stackra build`)."
+            },
+            "outputDir": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+              "description": "Directory containing built static assets, relative to `path` (e.g. `dist` or `.stackra/site/build/client`)."
+            },
+            "notFound": {
+              "enum": [
+                "404-page",
+                "single-page-application",
+                "none"
+              ],
+              "description": "How Cloudflare Workers static assets handles unmatched paths."
+            },
+            "htmlHandling": {
+              "enum": [
+                "auto-trailing-slash",
+                "force-trailing-slash",
+                "drop-trailing-slash",
+                "none"
+              ],
+              "description": "Trailing-slash and HTML resolution mode for Cloudflare Workers static assets."
+            },
+            "domain": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$",
+              "description": "Custom domain attached to the static site."
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Additional Cloudflare route patterns."
+            },
+            "compatibilityDate": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Cloudflare Workers compatibility date (YYYY-MM-DD)."
+            },
+            "workersDev": {
+              "type": "boolean",
+              "description": "Whether to expose the workers.dev subdomain."
+            },
+            "previewUrls": {
+              "type": "boolean",
+              "description": "Whether to expose Cloudflare preview URLs."
+            },
             "deployOn": {
-              "enum": ["pull-request", "merge-to-main", "promote"]
+              "enum": [
+                "pull-request",
+                "merge-to-main",
+                "promote"
+              ]
             },
             "checks": {
               "type": "array",
@@ -1032,27 +1244,134 @@
                 "minLength": 1
               }
             },
-            "branch": {
-              "type": "string",
-              "minLength": 1
-            },
-            "pushDeploy": {
-              "type": "boolean"
-            },
-            "adminKey": {
-              "type": "string",
-              "pattern": "^[A-Z][A-Z0-9_]*$",
-              "description": "The admin key's secret NAME."
+            "provider": {
+              "enum": [
+                "cloudflare-workers",
+                "cloudflare-pages"
+              ],
+              "description": "Hosting backend: Cloudflare Workers static assets (default) or Cloudflare Pages."
             },
             "smoke": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["pages"],
+              "required": [
+                "pages"
+              ],
               "properties": {
                 "pages": {
                   "type": "string",
                   "minLength": 1
                 }
+              }
+            },
+            "members": {
+              "type": "object",
+              "description": "Named static-site members when a repository ships more than one static site.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+                    "description": "Folder of the member relative to the repository root."
+                  },
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]*$",
+                    "description": "Cloudflare Worker or Pages project name."
+                  },
+                  "build": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Build command producing the static assets (e.g. `pnpm build` or `stackra build`)."
+                  },
+                  "outputDir": {
+                    "type": "string",
+                    "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+                    "description": "Directory containing built static assets, relative to `path` (e.g. `dist` or `.stackra/site/build/client`)."
+                  },
+                  "notFound": {
+                    "enum": [
+                      "404-page",
+                      "single-page-application",
+                      "none"
+                    ],
+                    "description": "How Cloudflare Workers static assets handles unmatched paths."
+                  },
+                  "htmlHandling": {
+                    "enum": [
+                      "auto-trailing-slash",
+                      "force-trailing-slash",
+                      "drop-trailing-slash",
+                      "none"
+                    ],
+                    "description": "Trailing-slash and HTML resolution mode for Cloudflare Workers static assets."
+                  },
+                  "domain": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$",
+                    "description": "Custom domain attached to the static site."
+                  },
+                  "routes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "Additional Cloudflare route patterns."
+                  },
+                  "compatibilityDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "description": "Cloudflare Workers compatibility date (YYYY-MM-DD)."
+                  },
+                  "workersDev": {
+                    "type": "boolean",
+                    "description": "Whether to expose the workers.dev subdomain."
+                  },
+                  "previewUrls": {
+                    "type": "boolean",
+                    "description": "Whether to expose Cloudflare preview URLs."
+                  },
+                  "deployOn": {
+                    "enum": [
+                      "pull-request",
+                      "merge-to-main",
+                      "promote"
+                    ]
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "provider": {
+                    "enum": [
+                      "cloudflare-workers",
+                      "cloudflare-pages"
+                    ],
+                    "description": "Hosting backend: Cloudflare Workers static assets (default) or Cloudflare Pages."
+                  },
+                  "smoke": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "pages"
+                    ],
+                    "properties": {
+                      "pages": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              },
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_-]*$"
               }
             },
             "workflows": {
@@ -1065,20 +1384,107 @@
             }
           }
         },
-        "npm": {
+        "fumadocs": {
           "type": "object",
-          "description": "Package publishing to the Stackra registry.",
+          "description": "The Fumadocs documentation site (uses the static-site target under the hood).",
           "additionalProperties": false,
           "properties": {
-            "access": {
-              "enum": ["public", "restricted"]
-            },
-            "provenance": {
-              "type": "boolean"
-            },
-            "trustedPublisher": {
+            "path": {
               "type": "string",
-              "pattern": "\\.ya?ml$"
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+              "description": "Folder of the member relative to the repository root."
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "Cloudflare Worker or Pages project name."
+            },
+            "build": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Build command producing the static assets (e.g. `pnpm build` or `stackra build`)."
+            },
+            "outputDir": {
+              "type": "string",
+              "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._/-]+$",
+              "description": "Directory containing built static assets, relative to `path` (e.g. `dist` or `.stackra/site/build/client`)."
+            },
+            "notFound": {
+              "enum": [
+                "404-page",
+                "single-page-application",
+                "none"
+              ],
+              "description": "How Cloudflare Workers static assets handles unmatched paths."
+            },
+            "htmlHandling": {
+              "enum": [
+                "auto-trailing-slash",
+                "force-trailing-slash",
+                "drop-trailing-slash",
+                "none"
+              ],
+              "description": "Trailing-slash and HTML resolution mode for Cloudflare Workers static assets."
+            },
+            "domain": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}$",
+              "description": "Custom domain attached to the static site."
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Additional Cloudflare route patterns."
+            },
+            "compatibilityDate": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Cloudflare Workers compatibility date (YYYY-MM-DD)."
+            },
+            "workersDev": {
+              "type": "boolean",
+              "description": "Whether to expose the workers.dev subdomain."
+            },
+            "previewUrls": {
+              "type": "boolean",
+              "description": "Whether to expose Cloudflare preview URLs."
+            },
+            "deployOn": {
+              "enum": [
+                "pull-request",
+                "merge-to-main",
+                "promote"
+              ]
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "provider": {
+              "enum": [
+                "cloudflare-workers",
+                "cloudflare-pages"
+              ],
+              "description": "Hosting backend: Cloudflare Workers static assets (default) or Cloudflare Pages."
+            },
+            "smoke": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "pages"
+              ],
+              "properties": {
+                "pages": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
             },
             "workflows": {
               "type": "object",
@@ -1104,17 +1510,26 @@
       "additionalProperties": false,
       "properties": {
         "proxy": {
-          "enum": ["all", "none"]
+          "enum": [
+            "all",
+            "none"
+          ]
         },
         "waf": {
-          "enum": ["managed", "off"]
+          "enum": [
+            "managed",
+            "off"
+          ]
         },
         "bots": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "mode": {
-              "enum": ["off", "likely-automated-challenge"]
+              "enum": [
+                "off",
+                "likely-automated-challenge"
+              ]
             }
           }
         },
@@ -1135,7 +1550,10 @@
                   "minimum": 1
                 }
               },
-              "required": ["requests", "periodSeconds"]
+              "required": [
+                "requests",
+                "periodSeconds"
+              ]
             }
           }
         },
@@ -1144,7 +1562,12 @@
           "additionalProperties": false,
           "properties": {
             "minVersion": {
-              "enum": ["1.0", "1.1", "1.2", "1.3"]
+              "enum": [
+                "1.0",
+                "1.1",
+                "1.2",
+                "1.3"
+              ]
             },
             "hsts": {
               "type": "boolean"
@@ -1168,7 +1591,9 @@
       "additionalProperties": false,
       "properties": {
         "sync": {
-          "enum": ["on-deploy"],
+          "enum": [
+            "on-deploy"
+          ],
           "description": "When runway copies the values the deploy job decrypted (.github/actions/secrets-decrypt) into the runtimes (the engine, Workers, EAS, compose, Kubernetes)."
         },
         "defaultPath": {
@@ -1212,7 +1637,12 @@
           "type": "object",
           "description": "The vault environment per runway environment. Default: dev → dev, preview → staging, staging → staging, production → prod.",
           "propertyNames": {
-            "enum": ["dev", "preview", "staging", "production"]
+            "enum": [
+              "dev",
+              "preview",
+              "staging",
+              "production"
+            ]
           },
           "additionalProperties": {
             "type": "string",
@@ -1232,7 +1662,9 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name"],
+            "required": [
+              "name"
+            ],
             "properties": {
               "name": {
                 "type": "string",
@@ -1240,7 +1672,11 @@
                 "description": "The identity's name in the vault organisation (`tanel-build-runway`)."
               },
               "role": {
-                "enum": ["member", "viewer", "admin"],
+                "enum": [
+                  "member",
+                  "viewer",
+                  "admin"
+                ],
                 "description": "Default `member`: `runway data apply` writes logins, and the free plan has no folder rights."
               }
             }
@@ -1303,7 +1739,10 @@
                 "description": "The folder in this product's vault (default /runtime)."
               },
               "scope": {
-                "enum": ["product", "platform"],
+                "enum": [
+                  "product",
+                  "platform"
+                ],
                 "description": "platform: this product owns the secret for others and copies it into each of `consumers`. Default product."
               },
               "consumers": {
@@ -1321,7 +1760,12 @@
                 "type": "array",
                 "minItems": 1,
                 "items": {
-                  "enum": ["dev", "preview", "staging", "production"]
+                  "enum": [
+                    "dev",
+                    "preview",
+                    "staging",
+                    "production"
+                  ]
                 },
                 "description": "The environments the secret applies to; default every one."
               }
@@ -1346,10 +1790,15 @@
           "additionalProperties": false,
           "properties": {
             "unit": {
-              "enum": ["sha", "digest"]
+              "enum": [
+                "sha",
+                "digest"
+              ]
             }
           },
-          "required": ["unit"]
+          "required": [
+            "unit"
+          ]
         },
         "gate": {
           "type": "object",
@@ -1447,7 +1896,10 @@
                         "minLength": 1
                       }
                     },
-                    "required": ["local", "days"]
+                    "required": [
+                      "local",
+                      "days"
+                    ]
                   },
                   {
                     "type": "object",
@@ -1474,10 +1926,15 @@
                             "minLength": 1
                           }
                         },
-                        "required": ["firstDays", "source"]
+                        "required": [
+                          "firstDays",
+                          "source"
+                        ]
                       }
                     },
-                    "required": ["termStart"]
+                    "required": [
+                      "termStart"
+                    ]
                   }
                 ]
               }
@@ -1504,7 +1961,9 @@
               "minimum": 0
             },
             "coldStore": {
-              "enum": ["s3"]
+              "enum": [
+                "s3"
+              ]
             }
           }
         },
@@ -1549,7 +2008,13 @@
                     "pattern": "^[A-Z][A-Z0-9_]*$"
                   }
                 },
-                "required": ["name", "workflow", "periodSeconds", "graceSeconds", "secret"]
+                "required": [
+                  "name",
+                  "workflow",
+                  "periodSeconds",
+                  "graceSeconds",
+                  "secret"
+                ]
               }
             }
           }
@@ -1559,7 +2024,9 @@
           "additionalProperties": false,
           "properties": {
             "startAt": {
-              "enum": ["first-paying-tenant"]
+              "enum": [
+                "first-paying-tenant"
+              ]
             },
             "windowDays": {
               "type": "integer",
@@ -1601,10 +2068,15 @@
                         "exclusiveMaximum": 100
                       }
                     },
-                    "required": ["thresholdMs", "percent"]
+                    "required": [
+                      "thresholdMs",
+                      "percent"
+                    ]
                   }
                 },
-                "required": ["service"],
+                "required": [
+                  "service"
+                ],
                 "description": "Declare availability, latency or both."
               }
             }
@@ -1641,7 +2113,12 @@
               "type": "array",
               "minItems": 1,
               "items": {
-                "enum": ["dev", "preview", "staging", "production"]
+                "enum": [
+                  "dev",
+                  "preview",
+                  "staging",
+                  "production"
+                ]
               }
             }
           },
@@ -1669,7 +2146,12 @@
                 "pattern": "^https://\\S+$"
               },
               "environment": {
-                "enum": ["dev", "preview", "staging", "production"]
+                "enum": [
+                  "dev",
+                  "preview",
+                  "staging",
+                  "production"
+                ]
               },
               "checkFrequencySeconds": {
                 "type": "integer",
@@ -1695,7 +2177,10 @@
                 "description": "An npm package on the registry at `url`: the monitor installs its `latest` (dist-tag, version, tarball)."
               }
             },
-            "required": ["name", "url"]
+            "required": [
+              "name",
+              "url"
+            ]
           }
         },
         "alerts": {
@@ -1708,7 +2193,12 @@
               "minItems": 1,
               "description": "The environments alarmed; staging and production by default.",
               "items": {
-                "enum": ["dev", "preview", "staging", "production"]
+                "enum": [
+                  "dev",
+                  "preview",
+                  "staging",
+                  "production"
+                ]
               }
             },
             "errorRate": {
@@ -1763,7 +2253,9 @@
           "type": "object",
           "description": "The production watch (STA-3695): a read-only Playwright smoke of the live hosts, on a timer and after each deploy. Its specs use `@stackra/testing/e2e` (`prodWatchPreset`, `watchFaults`, `fileFindings`). Production, every 15 minutes and after each deploy by default.",
           "additionalProperties": false,
-          "required": ["config"],
+          "required": [
+            "config"
+          ],
           "properties": {
             "config": {
               "type": "string",
@@ -1775,7 +2267,12 @@
               "minItems": 1,
               "description": "The environments watched; production by default.",
               "items": {
-                "enum": ["dev", "preview", "staging", "production"]
+                "enum": [
+                  "dev",
+                  "preview",
+                  "staging",
+                  "production"
+                ]
               }
             },
             "everyMinutes": {
@@ -1817,7 +2314,9 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$",
           "description": "Optional: The member key (its folder name in snake case, as `stackra gen` derives it) of the host-app member that serves that host app's probe routes, `GET /healthz` and `GET /readyz` (the readiness route runway's verify polls). A standalone service always serves its own, and a host app the key does not point into uses its first member by path. `stackra gen` refuses a key that names no single host-app member (`probe_service_unknown`, `probe_service_ambiguous`).",
-          "examples": ["billing"]
+          "examples": [
+            "billing"
+          ]
         }
       },
       "description": "Optional: Which member of a host app (an existing app whose members share one path space) serves its health probes (ADR 0091, amendment of 2026-12-05). `stackra gen` reads this block. Closed: a misspelt key fails."
@@ -1832,7 +2331,9 @@
     "vaultFolder": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["project"],
+      "required": [
+        "project"
+      ],
       "properties": {
         "project": {
           "type": "string",
@@ -1860,10 +2361,16 @@
         "window": {
           "type": "string",
           "pattern": "^[0-9]+m$",
-          "examples": ["5m"]
+          "examples": [
+            "5m"
+          ]
         },
         "severity": {
-          "enum": ["critical", "warning", "info"]
+          "enum": [
+            "critical",
+            "warning",
+            "info"
+          ]
         }
       }
     },
@@ -1878,17 +2385,26 @@
       "type": "object",
       "description": "One data region: the cloud and cloud region that serve it (ADR 0354 d4, ADR 0353).",
       "additionalProperties": false,
-      "required": ["cloud", "location"],
+      "required": [
+        "cloud",
+        "location"
+      ],
       "properties": {
         "cloud": {
-          "enum": ["aws", "gcp"],
+          "enum": [
+            "aws",
+            "gcp"
+          ],
           "description": "The cloud (ADR 0354 d1)."
         },
         "location": {
           "type": "string",
           "minLength": 1,
           "description": "The cloud's region id.",
-          "examples": ["me-central-1", "me-central2"]
+          "examples": [
+            "me-central-1",
+            "me-central2"
+          ]
         },
         "account": {
           "$ref": "#/$defs/value",
@@ -1901,17 +2417,28 @@
       }
     },
     "envName": {
-      "enum": ["dev", "preview", "staging", "production"],
+      "enum": [
+        "dev",
+        "preview",
+        "staging",
+        "production"
+      ],
       "description": "Environment name (ADR 0170 DP5)."
     },
     "secretName": {
       "type": "string",
       "pattern": "^[A-Z][A-Z0-9_]*$",
       "description": "Secret name in SCREAMING_SNAKE (ADR 0231).",
-      "examples": ["TURBO_TOKEN"]
+      "examples": [
+        "TURBO_TOKEN"
+      ]
     },
     "value": {
-      "type": ["string", "number", "boolean"],
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ],
       "description": "A public value, or `ref:<path>` resolved from the stacks repo at infra time (ADR 0171 d4)."
     },
     "destination": {
@@ -1936,18 +2463,27 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "vCPUs per instance.",
-          "examples": [0.25, 1]
+          "examples": [
+            0.25,
+            1
+          ]
         },
         "memory": {
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)?(Mi|Gi)$",
           "description": "Memory per instance, in Mi or Gi.",
-          "examples": ["512Mi", "2Gi"]
+          "examples": [
+            "512Mi",
+            "2Gi"
+          ]
         },
         "instances": {
           "type": "object",
           "description": "Instance count bounds.",
-          "required": ["min", "max"],
+          "required": [
+            "min",
+            "max"
+          ],
           "properties": {
             "min": {
               "type": "integer",
@@ -1968,7 +2504,9 @@
             "metric": {
               "type": "string",
               "description": "Not read yet (Runway plan PR 12, STA-2001). Metric that drives scaling.",
-              "examples": ["cpu"]
+              "examples": [
+                "cpu"
+              ]
             },
             "target": {
               "type": "number",
@@ -1982,10 +2520,16 @@
       "type": "object",
       "description": "How the service members of this environment are packed into processes (ADR 0296 d2). In a grouped environment every service member is placed in exactly one group; `stackra validate` checks that.",
       "additionalProperties": false,
-      "required": ["mode"],
+      "required": [
+        "mode"
+      ],
       "properties": {
         "mode": {
-          "enum": ["monolith", "grouped", "split"],
+          "enum": [
+            "monolith",
+            "grouped",
+            "split"
+          ],
           "description": "One process for every service, named groups, or one process per service."
         },
         "isolate": {
@@ -1995,12 +2539,19 @@
             "type": "string"
           },
           "uniqueItems": true,
-          "examples": [["identity", "payments"]]
+          "examples": [
+            [
+              "identity",
+              "payments"
+            ]
+          ]
         },
         "default": {
           "type": "string",
           "description": "The group of every service member no group lists. Without it, an unplaced member fails `stackra validate`.",
-          "examples": ["core"]
+          "examples": [
+            "core"
+          ]
         },
         "groups": {
           "type": "object",
@@ -2020,7 +2571,9 @@
             }
           },
           "then": {
-            "required": ["groups"]
+            "required": [
+              "groups"
+            ]
           }
         }
       ]
@@ -2029,7 +2582,9 @@
       "type": "object",
       "description": "One process allocation: the members it runs, their size and where their background work runs.",
       "additionalProperties": false,
-      "required": ["members"],
+      "required": [
+        "members"
+      ],
       "properties": {
         "members": {
           "type": "array",
@@ -2038,7 +2593,12 @@
             "type": "string"
           },
           "uniqueItems": true,
-          "examples": [["commerce", "notifications"]]
+          "examples": [
+            [
+              "commerce",
+              "notifications"
+            ]
+          ]
         },
         "cpu": {
           "$ref": "#/$defs/resources/properties/cpu"
@@ -2050,7 +2610,10 @@
         "instances": {
           "type": "object",
           "description": "Instance count bounds.",
-          "required": ["min", "max"],
+          "required": [
+            "min",
+            "max"
+          ],
           "properties": {
             "min": {
               "type": "integer",
@@ -2072,7 +2635,9 @@
           "type": "object",
           "description": "Not read yet (Runway plan PR 12, STA-2001). Background work (queues, crons, the outbox relay) of this group's members.",
           "additionalProperties": false,
-          "required": ["split"],
+          "required": [
+            "split"
+          ],
           "properties": {
             "split": {
               "type": "boolean",
@@ -2089,7 +2654,10 @@
             "instances": {
               "description": "Not read yet (Runway plan PR 12, STA-2001). Instance count bounds.",
               "type": "object",
-              "required": ["min", "max"],
+              "required": [
+                "min",
+                "max"
+              ],
               "properties": {
                 "min": {
                   "type": "integer",
@@ -2116,7 +2684,14 @@
           "type": "object",
           "description": "Must have (preview, staging, production; the hosting preset fills `services`): Where each kind of member runs. A member runway may override its own. Absent in preview, staging or production: services go where the root's `hosting` preset says (`compose` by default).",
           "propertyNames": {
-            "enum": ["services", "web", "mobile", "desktop", "docs"]
+            "enum": [
+              "services",
+              "web",
+              "mobile",
+              "desktop",
+              "docs",
+              "static"
+            ]
           },
           "additionalProperties": {
             "$ref": "#/$defs/destination"
@@ -2142,12 +2717,16 @@
               "type": "integer",
               "minimum": 1,
               "description": "Port offset per lane.",
-              "examples": [100]
+              "examples": [
+                100
+              ]
             },
             "from": {
               "type": "string",
               "description": "Not read yet (Runway plan PR 8, STA-2001). Environment variable holding the lane number.",
-              "examples": ["STACKRA_LANE"]
+              "examples": [
+                "STACKRA_LANE"
+              ]
             },
             "repos": {
               "type": "object",
@@ -2176,7 +2755,9 @@
               "type": "integer",
               "minimum": 1,
               "description": "Worktree lanes per repository (default 10).",
-              "examples": [10]
+              "examples": [
+                10
+              ]
             }
           }
         },
@@ -2196,18 +2777,24 @@
           "type": "string",
           "pattern": "^[0-9]+[hd]$",
           "description": "Recommended (preview; `7d` is built in): Not read yet (Runway plan PR 16, STA-2001). Preview only: how long a per-pull-request environment lives.",
-          "examples": ["7d"]
+          "examples": [
+            "7d"
+          ]
         },
         "data": {
           "type": "string",
           "description": "Recommended (preview; `synthetic` is built in): Preview only: which data a preview gets.",
-          "examples": ["synthetic"]
+          "examples": [
+            "synthetic"
+          ]
         },
         "limits": {
           "type": "object",
           "description": "Optional: The plan's monthly estimate cap in US dollars; with none the plan only warns (ADR 0493 d3).",
           "additionalProperties": false,
-          "required": ["monthly"],
+          "required": [
+            "monthly"
+          ],
           "properties": {
             "monthly": {
               "type": "number",
@@ -2216,7 +2803,11 @@
           }
         },
         "tier": {
-          "enum": ["staging", "launch", "growth"],
+          "enum": [
+            "staging",
+            "launch",
+            "growth"
+          ],
           "description": "Recommended (built in: production `launch`, the others `staging`): The size the environment runs at, from the finance tiers (the cost plan of 2026-11-06): its compute, database, cache and NAT defaults (`TIER_SIZES`). Production defaults to `launch`, every other environment to `staging`; the `shared` keys below override it."
         },
         "shared": {
@@ -2243,7 +2834,9 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "An RDS instance class (db.t4g.medium), or a Cloud SQL tier on ksa.",
-                  "examples": ["db.t4g.medium"]
+                  "examples": [
+                    "db.t4g.medium"
+                  ]
                 },
                 "multiAz": {
                   "type": "boolean",
@@ -2261,14 +2854,19 @@
               "description": "The cache cluster: engine, node type and replicas. The typed keys override the tier. In `me`, `runway validate` refuses a t4g or m6g node class, which me-central-1 does not offer.",
               "properties": {
                 "mode": {
-                  "enum": ["serverless", "nodes"],
+                  "enum": [
+                    "serverless",
+                    "nodes"
+                  ],
                   "description": "Valkey serverless, or fixed nodes of one class."
                 },
                 "class": {
                   "type": "string",
                   "pattern": "^cache\\.[a-z0-9]+\\.[a-z0-9]+$",
                   "description": "The node class with `mode: nodes`.",
-                  "examples": ["cache.m7g.large"]
+                  "examples": [
+                    "cache.m7g.large"
+                  ]
                 },
                 "nodes": {
                   "type": "integer",
@@ -2333,7 +2931,11 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
           "description": "Recommended (staging, production; must have on a cloud destination, not on self-hosting): The region this environment runs in: an AWS or Google Cloud region id (`us-east-1`, `ap-south-1`, `europe-west1`), a key of the root `regions`, or a named preset: `me` (AWS me-central-1), `eu` (AWS eu-central-1) or `ksa` (GCP me-central2), Figentra's tenant regions (OS 0001). Required on staging and production of a product runway; `runway validate` refuses a name that is none of these (ADR 0524, amended 2026-11-27). Distinct from `regions`, the deploy order across the root `regions` entries.",
-          "examples": ["us-east-1", "europe-west1", "me"]
+          "examples": [
+            "us-east-1",
+            "europe-west1",
+            "me"
+          ]
         },
         "regions": {
           "type": "array",
@@ -2354,17 +2956,24 @@
             "pullRequestZone": {
               "type": "string",
               "description": "Preview only: the zone a pull request's one host lives in, `<product>-pr-<n>.<zone>` (ADR 0289 decision 7). A separate registrable domain from production, so preview cookies and storage stay apart; a pull-request publish refuses a runway without it.",
-              "examples": ["preview.example"]
+              "examples": [
+                "preview.example"
+              ]
             },
             "pattern": {
               "type": "string",
               "description": "Not read yet (Runway plan PR 16, STA-2001). Host pattern; `${member}` and `${pr}` are expanded.",
-              "examples": ["${member}-pr-${pr}.preview", "${member}.staging"]
+              "examples": [
+                "${member}-pr-${pr}.preview",
+                "${member}.staging"
+              ]
             },
             "tenantDomains": {
               "type": "string",
               "description": "Not read yet (Runway plan PR 16, STA-2001). How tenant custom domains are served.",
-              "examples": ["cloudflare-for-saas"]
+              "examples": [
+                "cloudflare-for-saas"
+              ]
             }
           }
         },
@@ -2373,18 +2982,26 @@
           "description": "Recommended (built in: preview `pull-request`, staging `merge-to-main`, production `promote`): What triggers a deploy and what gates it (ADR 0170).",
           "properties": {
             "on": {
-              "enum": ["pull-request", "merge-to-main", "promote"],
+              "enum": [
+                "pull-request",
+                "merge-to-main",
+                "promote"
+              ],
               "description": "Trigger: each pull request, each merge to main, or `runway promote <sha>`."
             },
             "gate": {
               "type": "string",
               "description": "Deprecated: an alias of `release.gate`. Not read yet (Runway plan PR 13, STA-2001). Post-deploy gate (DP24).",
-              "examples": ["health"]
+              "examples": [
+                "health"
+              ]
             },
             "approval": {
               "type": "string",
               "description": "Who approves a promotion.",
-              "examples": ["github-environment"]
+              "examples": [
+                "github-environment"
+              ]
             }
           }
         },
@@ -2405,7 +3022,10 @@
             "channel": {
               "type": "string",
               "description": "electron-updater channel; `latest` is stable (ADR 0254).",
-              "examples": ["beta", "latest"]
+              "examples": [
+                "beta",
+                "latest"
+              ]
             }
           }
         },
@@ -2429,17 +3049,26 @@
       "type": "object",
       "description": "The cloud an environment's foundation runs on and the account or project that holds it (ADR 0354 d4, ADR 0400). It replaces `providers.gcp.environments`.",
       "additionalProperties": false,
-      "required": ["name", "account"],
+      "required": [
+        "name",
+        "account"
+      ],
       "properties": {
         "name": {
-          "enum": ["aws", "gcp"],
+          "enum": [
+            "aws",
+            "gcp"
+          ],
           "description": "The cloud (ADR 0354 d1)."
         },
         "account": {
           "type": "string",
           "minLength": 1,
           "description": "A key of `providers.aws.accounts` (AWS) or `providers.gcp.projects` (GCP).",
-          "examples": ["prod", "ksa"]
+          "examples": [
+            "prod",
+            "ksa"
+          ]
         }
       }
     },
@@ -2447,7 +3076,10 @@
       "type": "object",
       "description": "One dedicated deployment: one tenant, its own account or project, the environment's release train (ADR 0400).",
       "additionalProperties": false,
-      "required": ["tenant", "cloud"],
+      "required": [
+        "tenant",
+        "cloud"
+      ],
       "properties": {
         "tenant": {
           "type": "string",
@@ -2475,25 +3107,35 @@
       "type": "string",
       "pattern": "^assets(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*/?$",
       "description": "A path inside the root `assets/` tree; no segment starts with a dot (ADR 0441 d1 and enforcement).",
-      "examples": ["assets/mobile/staff"]
+      "examples": [
+        "assets/mobile/staff"
+      ]
     },
     "shellLine": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*@[0-9]+$",
       "description": "A shell or template line, `<owner>/<shell>@<major>` (ADR 0436, ADR 0439).",
-      "examples": ["os/console@3", "commerce/till@1", "os/mobile@3"]
+      "examples": [
+        "os/console@3",
+        "commerce/till@1",
+        "os/mobile@3"
+      ]
     },
     "packageName": {
       "type": "string",
       "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$",
       "description": "A scoped package name.",
-      "examples": ["@figentra/bistro-console-ui"]
+      "examples": [
+        "@figentra/bistro-console-ui"
+      ]
     },
     "surface": {
       "type": "object",
       "description": "One web surface: the shell line, an optional preset, the product packages it loads, its host or hosts, and a landing site's seed content.",
       "additionalProperties": false,
-      "required": ["shell"],
+      "required": [
+        "shell"
+      ],
       "properties": {
         "shell": {
           "$ref": "#/$defs/shellLine"
@@ -2502,7 +3144,9 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
           "description": "A shell preset, such as `portal` (a console variant, D11).",
-          "examples": ["portal"]
+          "examples": [
+            "portal"
+          ]
         },
         "packages": {
           "type": "array",
@@ -2515,7 +3159,9 @@
           "type": "string",
           "minLength": 1,
           "description": "The platform host label; Runway writes its `host:` row.",
-          "examples": ["console.bistro"]
+          "examples": [
+            "console.bistro"
+          ]
         },
         "hosts": {
           "type": "array",
@@ -2523,7 +3169,9 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["host"],
+            "required": [
+              "host"
+            ],
             "properties": {
               "host": {
                 "type": "string",
@@ -2541,9 +3189,14 @@
         },
         "delivery": {
           "type": "string",
-          "enum": ["edge", "static"],
+          "enum": [
+            "edge",
+            "static"
+          ],
           "description": "How the surface is served outside dev: from the edge (the default), or as a static site with its startup record beside it (ADR 0441, amended 2026-12-04).",
-          "examples": ["static"]
+          "examples": [
+            "static"
+          ]
         }
       }
     },
@@ -2556,7 +3209,9 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["package"],
+          "required": [
+            "package"
+          ],
           "properties": {
             "package": {
               "$ref": "#/$defs/packageName",
@@ -2591,7 +3246,10 @@
       "type": "object",
       "description": "One panel, resource or widget: a key, the registered block it renders and data props.",
       "additionalProperties": false,
-      "required": ["key", "block"],
+      "required": [
+        "key",
+        "block"
+      ],
       "properties": {
         "key": {
           "type": "string",
@@ -2602,7 +3260,9 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9.-]*$",
           "description": "A registered block id, never a module path or an export.",
-          "examples": ["os/table"]
+          "examples": [
+            "os/table"
+          ]
         },
         "title": {
           "type": "string",
@@ -2630,13 +3290,18 @@
         "entitlement": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
-          "examples": ["storefront.white_label"],
+          "examples": [
+            "storefront.white_label"
+          ],
           "description": "The entitlement key (`<module>.<name>`, snake_case) a scope must hold for a white-label build; the mobile job refuses the build without it."
         },
         "modes": {
           "type": "array",
           "items": {
-            "enum": ["managed", "bring-your-own"]
+            "enum": [
+              "managed",
+              "bring-your-own"
+            ]
           }
         },
         "platform": {
@@ -2651,7 +3316,11 @@
                 "type": "string",
                 "pattern": "^[A-Z0-9]{10}$"
               },
-              "examples": [["ABCDE12345"]]
+              "examples": [
+                [
+                  "ABCDE12345"
+                ]
+              ]
             },
             "playMemberBinaries": {
               "type": "boolean",
@@ -2667,7 +3336,15 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           },
-          "examples": [["name_and_brand", "own_content", "features", "support_url", "privacy_url"]]
+          "examples": [
+            [
+              "name_and_brand",
+              "own_content",
+              "features",
+              "support_url",
+              "privacy_url"
+            ]
+          ]
         }
       }
     },
@@ -2676,10 +3353,34 @@
       "description": "One mobile app: built from a template line (`template`) or from an `app:mobile` member of the repository (`member`), never both.",
       "additionalProperties": false,
       "oneOf": [
-        { "required": ["template"], "not": { "required": ["member"] } },
         {
-          "required": ["member"],
-          "not": { "anyOf": [{ "required": ["template"] }, { "required": ["packages"] }] }
+          "required": [
+            "template"
+          ],
+          "not": {
+            "required": [
+              "member"
+            ]
+          }
+        },
+        {
+          "required": [
+            "member"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "template"
+                ]
+              },
+              {
+                "required": [
+                  "packages"
+                ]
+              }
+            ]
+          }
         }
       ],
       "properties": {
@@ -2690,7 +3391,9 @@
           "type": "string",
           "pattern": "^apps/[a-z][a-z0-9-]*$",
           "description": "Optional: the `app:mobile` member this app is built from (`apps/<name>`, made by `stackra new app:mobile`), instead of a template line. Runway packs the member into `.stackra/mobile/<app>` and builds it on EAS; a member imports its packages itself, so `packages` is refused beside it.",
-          "examples": ["apps/field"]
+          "examples": [
+            "apps/field"
+          ]
         },
         "packages": {
           "type": "array",
@@ -2723,7 +3426,9 @@
                 "bundleId": {
                   "type": "string",
                   "pattern": "^[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$",
-                  "examples": ["com.figentra.bistro.staff"]
+                  "examples": [
+                    "com.figentra.bistro.staff"
+                  ]
                 },
                 "team": {
                   "type": "string"
@@ -2760,7 +3465,13 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]*$"
           },
-          "examples": [["scanner", "push", "printer"]]
+          "examples": [
+            [
+              "scanner",
+              "push",
+              "printer"
+            ]
+          ]
         },
         "tablet": {
           "type": "boolean"
@@ -2769,7 +3480,9 @@
           "type": "object",
           "description": "Sign-in this app offers. An iOS app that lists any social provider must list apple too (App Store guideline 4.8, STA-1578); with apple the build adds the com.apple.developer.applesignin entitlement.",
           "additionalProperties": false,
-          "required": ["social"],
+          "required": [
+            "social"
+          ],
           "properties": {
             "social": {
               "type": "array",
@@ -2779,7 +3492,12 @@
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
               },
-              "examples": [["google", "apple"]]
+              "examples": [
+                [
+                  "google",
+                  "apple"
+                ]
+              ]
             }
           }
         },
@@ -2846,7 +3564,9 @@
       "type": "object",
       "description": "One managed resource. kafka, opensearch and ses are reserved kinds (ADR 0493 d5). A service_principal is the identity of one calling service (STA-3586): it needs key and id, and takes no engine, version or size; only it takes key, id, scopeId and caller.",
       "additionalProperties": false,
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "properties": {
         "kind": {
           "enum": [
@@ -2860,14 +3580,20 @@
           ]
         },
         "engine": {
-          "enum": ["rds", "aurora", "figentra-data"],
+          "enum": [
+            "rds",
+            "aurora",
+            "figentra-data"
+          ],
           "description": "Postgres only; RDS by default (ADR 0238); figentra-data for a database on a Figentra Data cluster (ADR 0544)."
         },
         "version": {
           "type": "string",
           "pattern": "^[0-9]+(\\.[0-9]+)?$",
           "description": "Postgres only: the major version.",
-          "examples": ["17"]
+          "examples": [
+            "17"
+          ]
         },
         "size": {
           "type": "object",
@@ -2876,7 +3602,11 @@
             "$ref": "#/$defs/envName"
           },
           "additionalProperties": {
-            "enum": ["small", "medium", "large"]
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ]
           }
         },
         "data": {
@@ -2891,13 +3621,17 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
           "description": "service_principal only: the calling service as <product>.<member>, the key OS access grants and identity.service_principals name it by.",
-          "examples": ["pay.payments"]
+          "examples": [
+            "pay.payments"
+          ]
         },
         "id": {
           "type": "string",
           "pattern": "^svc_[0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{26}$",
           "description": "service_principal only: the principal's public id, the one OS access grants (service-grants.json) give a role to.",
-          "examples": ["svc_01JA0000000000000000000017"]
+          "examples": [
+            "svc_01JA0000000000000000000017"
+          ]
         },
         "scopeId": {
           "type": "string",
@@ -2908,7 +3642,9 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9_-]*$",
           "description": "service_principal only, optional: the member of this repository that calls with the principal. Runway creates its ZITADEL service account and writes its key file as that member's Worker secret; absent, another repository owns the caller and this one only accepts it.",
-          "examples": ["payments"]
+          "examples": [
+            "payments"
+          ]
         }
       }
     },
@@ -2916,11 +3652,16 @@
       "type": "object",
       "description": "One container workload; reason is required (ADR 0493 d5). A public workload needs a port and a health path; a health path needs a port; an internal worker may have neither.",
       "additionalProperties": false,
-      "required": ["image", "reason"],
+      "required": [
+        "image",
+        "reason"
+      ],
       "allOf": [
         {
           "if": {
-            "required": ["expose"],
+            "required": [
+              "expose"
+            ],
             "properties": {
               "expose": {
                 "const": "public"
@@ -2928,15 +3669,22 @@
             }
           },
           "then": {
-            "required": ["port", "health"]
+            "required": [
+              "port",
+              "health"
+            ]
           }
         },
         {
           "if": {
-            "required": ["health"]
+            "required": [
+              "health"
+            ]
           },
           "then": {
-            "required": ["port"]
+            "required": [
+              "port"
+            ]
           }
         }
       ],
@@ -2963,7 +3711,13 @@
             "type": "string",
             "minLength": 1
           },
-          "examples": [["pgrep", "-f", "sidekiq"]]
+          "examples": [
+            [
+              "pgrep",
+              "-f",
+              "sidekiq"
+            ]
+          ]
         },
         "command": {
           "type": "array",
@@ -2973,13 +3727,22 @@
             "type": "string",
             "minLength": 1
           },
-          "examples": [["start-from-init", "--masterkeyFromEnv", "--tlsMode", "external"]]
+          "examples": [
+            [
+              "start-from-init",
+              "--masterkeyFromEnv",
+              "--tlsMode",
+              "external"
+            ]
+          ]
         },
         "migrate": {
           "type": "object",
           "description": "A one-off task run with the same image, env, secrets and resources before each rollout; the rollout waits for it and stops when it fails.",
           "additionalProperties": false,
-          "required": ["command"],
+          "required": [
+            "command"
+          ],
           "properties": {
             "command": {
               "type": "array",
@@ -2989,7 +3752,14 @@
                 "type": "string",
                 "minLength": 1
               },
-              "examples": [["bundle", "exec", "rails", "db:chatwoot_prepare"]]
+              "examples": [
+                [
+                  "bundle",
+                  "exec",
+                  "rails",
+                  "db:chatwoot_prepare"
+                ]
+              ]
             },
             "timeoutMinutes": {
               "type": "integer",
@@ -3000,7 +3770,10 @@
           }
         },
         "expose": {
-          "enum": ["internal", "public"],
+          "enum": [
+            "internal",
+            "public"
+          ],
           "description": "public puts an ALB behind Cloudflare in front; internal is service discovery only."
         },
         "uses": {
@@ -3051,7 +3824,11 @@
             "$ref": "#/$defs/envName"
           },
           "additionalProperties": {
-            "enum": ["small", "medium", "large"]
+            "enum": [
+              "small",
+              "medium",
+              "large"
+            ]
           }
         },
         "scale": {
@@ -3062,7 +3839,10 @@
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["min", "max"],
+            "required": [
+              "min",
+              "max"
+            ],
             "properties": {
               "min": {
                 "type": "integer",

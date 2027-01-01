@@ -63,12 +63,12 @@ describe("runRunway", () => {
   it("throws the usage on a bad command and names the targets on an unknown one", () => {
     expect(() => runRunway([], io())).toThrow(/^usage: pnpm runway plan/);
     expect(() => runRunway(["deploy", "nope"], io())).toThrow(
-      'runway.yaml has no target "nope" with caller workflows (cloudflare-workers, mintlify, npm)',
+      'runway.yaml has no target "nope" with caller workflows (cloudflare-workers, fumadocs, npm)',
     );
   });
 
   it("prints the commit and the gh commands on --dry-run, and runs nothing", () => {
-    runRunway(["deploy", "mintlify", "--dry-run"], io(atMain()));
+    runRunway(["deploy", "fumadocs", "--dry-run"], io(atMain()));
     expect(lines).toEqual([
       `commit ${MAIN}`,
       `gh workflow run deploy-docs.yml --repo acme/platform --ref main -f sha=${MAIN}`,
@@ -77,7 +77,7 @@ describe("runRunway", () => {
   });
 
   it("runs gh without --dry-run and says where to follow the runs", () => {
-    runRunway(["deploy", "mintlify"], io(atMain()));
+    runRunway(["deploy", "fumadocs"], io(atMain()));
     expect(ran).toHaveLength(1);
     expect(lines.at(-1)).toBe(
       "follow the runs: gh run list --repo acme/platform --event workflow_dispatch",
