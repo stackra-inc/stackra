@@ -6,11 +6,12 @@
  *          local names (`localhost`, `*.localhost`, `*.local`, `*.internal` such as `metadata.google.internal`,
  *          `*.arpa`), and the deployment's own `extra` entries (its control plane).
  * Boundary: pure. It reads the host as the WHATWG URL parser leaves it (so `0x7f.1`, `2130706433` and other IPv4
- *           spellings are already dotted quads, and IPv6 is compressed hex). It cannot see what a public name resolves
- *           to: a name that resolves to a private address is stopped by the gateway's network, which routes no
- *           private range (deployment rule in the package README).
+ *           spellings are already dotted quads, and IPv6 is compressed hex), and a resolved address as a resolver
+ *           answers it. It cannot see what a public name resolves to: `assertEgress` resolves the name and passes every
+ *           address through here (ADR 0546). Moved from @stackra/sandbox, which re-exports it.
  * Runtime: isomorphic
- * Governing contract: ADR 0543 (decision 4: the floor); RFC 6890 (special-purpose address registries).
+ * Governing contract: ADR 0543 (decision 4: the floor); ADR 0546 (one egress guard); RFC 6890 (special-purpose
+ *                     address registries).
  */
 import { matchesHost } from "#core/functions/matches-host.function";
 

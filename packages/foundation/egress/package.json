@@ -1,0 +1,109 @@
+{
+  "name": "@stackra/egress",
+  "version": "0.36.1",
+  "private": false,
+  "description": "Stackra SSRF-safe egress guard: resolves an outbound URL's host, refuses loopback, private, link-local, cloud-metadata, carrier-grade NAT and IPv6 unique-local addresses (the platform floor), connects to the checked address on Node with SNI and Host kept, re-checks every redirect hop by hand, and refuses with a typed EgressRefusedError",
+  "keywords": [
+    "dns-rebinding",
+    "egress",
+    "foundation",
+    "security",
+    "ssrf",
+    "stackra"
+  ],
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/packages/foundation/egress#readme",
+  "bugs": {
+    "url": "https://github.com/stackra-inc/stackra/issues"
+  },
+  "license": "MIT",
+  "author": "Figentra (https://figentra.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
+    "directory": "packages/foundation/egress"
+  },
+  "files": [
+    "dist",
+    "src",
+    "stackra.manifest.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#core/*": [
+      "./src/core/*",
+      "./src/core/*.ts",
+      "./src/core/*/index.ts"
+    ],
+    "#testing/*": [
+      "./src/testing/*",
+      "./src/testing/*.ts",
+      "./src/testing/*/index.ts"
+    ],
+    "#stackra/*": [
+      "./.stackra/gen/*",
+      "./.stackra/gen/*.ts",
+      "./.stackra/gen/*.tsx",
+      "./.stackra/gen/*/index.ts"
+    ]
+  },
+  "exports": {
+    ".": {
+      "@stackra/source": "./src/core/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./testing": {
+      "@stackra/source": "./src/testing/index.ts",
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "clean": "rm -rf dist coverage .turbo"
+  },
+  "dependencies": {
+    "@stackra/contracts": "workspace:*",
+    "@stackra/errors": "workspace:*"
+  },
+  "devDependencies": {
+    "@stackra/testing": "workspace:*",
+    "@stackra/tsdown-config": "workspace:*",
+    "@stackra/typescript-config": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:quality",
+    "fast-check": "catalog:quality",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "tsdown": "catalog:build",
+    "typescript": "catalog:build",
+    "vitest": "catalog:quality"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "stackra": {
+    "kind": "package",
+    "tier": "lib",
+    "category": "foundation",
+    "runtimes": [
+      "isomorphic"
+    ],
+    "summary": "Reach for it before any server-side request to a URL a tenant, a user or a model chose (webhooks, page readers, remote tools, integration base URLs, web push): it resolves the host, refuses the platform floor and re-checks redirects; it owns the egress check, not timeouts or retries."
+  }
+}

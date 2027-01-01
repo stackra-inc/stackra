@@ -12,7 +12,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
-import { isFloorHost } from "#core/functions/is-floor-host.function";
+import { isFloorHost } from "@stackra/egress";
 
 /**
  * Whether `host` resolves to a floor address, and the address to connect to when it does not.

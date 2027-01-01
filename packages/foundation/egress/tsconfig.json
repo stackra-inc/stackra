@@ -1,0 +1,7 @@
+// TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else
+// (pnpm validate checks the preset). tsc reads tsconfig.json as JSONC, so the name stays .json.
+// `decorators-react` for its DOM lib: the fetch globals (`Request`, `Response`, `Headers`, `ReadableStream`) come from
+// lib.dom, as in @stackra/transport. No decorators of its own and no JSX; the @stackra/errors sources it typechecks
+// through `@stackra/source` carry legacy field decorators (ADR 0005), so tsc needs `experimentalDecorators`.
+// Owner: release-operations · Secrets: forbidden
+{ "extends": "@stackra/typescript-config/decorators-react" }

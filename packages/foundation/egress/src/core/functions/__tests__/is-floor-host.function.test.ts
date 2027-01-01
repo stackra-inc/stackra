@@ -5,7 +5,7 @@
  *          (as the URL parser spells them); local names; the deployment's extra entries; and public hosts that pass.
  * Boundary: test only; pure function.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0543 (decision 4: the floor).
+ * Governing contract: ADR 0022; ADR 0543 (decision 4: the floor); ADR 0546 (moved from @stackra/sandbox).
  */
 import { describe, expect, it } from "@stackra/testing";
 

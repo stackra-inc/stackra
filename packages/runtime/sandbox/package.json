@@ -120,6 +120,7 @@
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
+    "@stackra/egress": "workspace:*",
     "@stackra/errors": "workspace:*",
     "@stackra/validation": "workspace:*",
     "pyodide": "catalog:",

@@ -1,0 +1,81 @@
+---
+title: "0546 — One SSRF-safe egress guard for every outbound URL a tenant, a user or a model chose"
+description: "Proposed · 2026-12-09"
+---
+
+{/* Stackra file contract. Purpose: ADR 0546 (Proposed 2026-12-09, STA-3983), the decision that every server-side request to a URL a tenant, a user or a model chose goes through one egress guard, `@stackra/egress`: DNS resolved, every address checked against the platform floor, the socket pinned to the checked address on Node, redirects handled by hand and re-checked, typed refusals. Boundary: decision text; the package and the call sites ship in the STA-3983 pull requests. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0543 (decision 4: the floor); ADR 0450 (decision 3); ADR 0260 (amendment 2026-12-09). */}
+
+<Note>
+  Proposed on 2026-12-09 (STA-3983, under the hardening epic STA-3929), from findings F3 to F6 of
+  the security audit of the same day. The guard and the call sites ship with it.
+</Note>
+
+## Context
+
+The security audit of 9 December 2026 found four places where someone outside the platform picks the URL a Stackra
+server calls, and each checked it differently or not at all. Webhook registration checked only `https:` and the sender
+posted as given, storing the answer's status (blind port probing); an `s3://` target wrote into any bucket with the
+platform's own credentials. The AI page reader checked the host name only, so a public name resolving to `10.x` or
+`127.x` passed (DNS rebinding), and redirects were re-checked by name only. Integration placeholders were pasted into
+`baseUrl` unencoded, so a value like `x@svc.internal/#` moved the host before the credentials were attached. Web Push
+accepted any https endpoint and followed redirects. The sandbox egress gateway (ADR 0543 decision 4) already owned a
+floor list, and its proxy already resolved names; nothing else used them.
+
+## Decision
+
+1. **One guard.** `@stackra/egress` (foundation, isomorphic) owns the egress check: `checkEgressUrl` (the URL's
+   text: scheme, credentials, port, deny- and allow-lists, the floor by text, single-label names) and `assertEgress`
+   (then every address the name resolves to). The floor is `isFloorHost`, moved here from `@stackra/sandbox`, which
+   re-exports it: loopback, RFC 1918, carrier-grade NAT, link-local and cloud metadata, multicast and reserved IPv4,
+   IPv6 loopback, unique-local, link-local and IPv4 hidden in IPv6, and the local names (`localhost`, `*.local`,
+   `*.internal`, `*.arpa`). A refusal is `EgressRefusedError` (`egress_refused`, Forbidden, not retryable) with the
+   host and a reason, thrown before anything is sent.
+2. **Resolve and pin.** A name that does not resolve is refused. Every resolved address must be off the floor. On Node
+   the request is sent over a socket pinned to the first checked address (`node:http`/`node:https` with a fixed
+   `lookup`), so the name is not resolved again; the URL's name stays the TLS server name, the certificate check and
+   the `Host` header.
+3. **Redirects by hand.** `egressFetch` always sends with `redirect: "manual"`. With no redirect allowed (the default)
+   a 3xx is returned as it came; with `maxRedirects`, each hop is checked again from the start, the method and body
+   change as `fetch` changes them, and credential headers are dropped when the origin changes. `egressTransport(policy)`
+   is the guard as a terminal transport, so the shared outbound-call function (ADR 0260 amendment of 2026-12-09,
+   STA-3923) wraps it as `outboundFetch(url, { fetch: egressTransport(policy) })`: timeouts, the caller's signal and
+   the safe retries stay there, and every attempt is checked again here. The guard is a pre-flight and terminal
+   layer, never a second client.
+4. **Per platform.** The runtime is detected once (`egressRuntime()`), or set by a host or a test
+   (`setEgressRuntime`). Node: the system resolver and pinned sockets. Workers: DNS over HTTPS to Cloudflare's
+   resolver for the check and the platform `fetch` to send. `fetch` cannot pin an address, so a name re-pointed
+   between the check and the connect is not caught by the guard itself; Cloudflare's egress, which routes no private,
+   loopback or link-local range and does not reach the account's own network without a binding, is the second layer.
+   A browser or Hermes has no resolver and checks the text only; no tenant can aim those at the server's network.
+5. **Policies come from code or platform configuration.** `EgressPolicy` (schemes, default port only, allow-, deny-
+   and extra floor lists, trusted hosts, redirects) is built by each call site from its package's configuration, never
+   from tenant input. A trusted host (a name the platform itself declared, such as the private tools namespace
+   `*.internal`) may sit on the floor; the deny-list and the scheme still apply.
+6. **Call sites.** Webhooks check at registration and at every send; an S3 target is written only to a bucket the
+   platform's configuration grants to the endpoint's scope, with `ExpectedBucketOwner`. The AI page reader and the
+   remote tool source send through the guard. Integration placeholders are encoded for their URL part, a placeholder
+   inside the host must be one DNS label (`^[a-z0-9-]{1,63}$`), and the resolved host must stay inside the declared
+   base's domain; a base URL a tenant's connection chose goes through the guard, one the platform declared is trusted.
+   Web Push goes only to a known push service (FCM, Mozilla autopush, Apple web push, WNS) with redirects manual.
+
+## Consequences
+
+One place to fix the next bypass, and one refusal shape for the console to explain. Every outbound request to a chosen
+URL pays one DNS lookup before it connects. A tenant can no longer register a webhook on a private network, which was
+never supported; a self-hosted deployment that delivers to its own private receivers lists them in the call site's
+`trustedHosts` configuration. Existing S3 webhook endpoints stop delivering until their bucket is granted (upgrade
+note). Tests that stubbed the global `fetch` set a fake runtime (`@stackra/egress/testing`).
+
+## Enforcement
+
+- `packages/foundation/egress/src/core/functions/__tests__/assert-egress.function.test.ts`: `https://127.0.0.1`,
+  `https://169.254.169.254`, `https://x.internal` and a name a stub resolver maps to `10.0.0.1` are refused.
+- `tools/security/semgrep/rules/egress-raw-fetch.yml` (`stackra.egress-raw-fetch`): a `fetch(` in
+  `packages/communication/**` or `packages/application/ai/**` outside tests is an error; it goes through
+  `egressFetch` or `egressTransport`.
+- The property test of the integration URL template: no placeholder value changes the resolved host's domain.
+
+## Supersedes and sources
+
+`Supersedes: none`. Moves the floor of ADR 0543 decision 4 into this package; replaces the name-only check of ADR 0450
+decision 3. Source: the security and SOC 2 audit of 2026-12-09 (findings F3 to F6, under the hardening epic STA-3929).

@@ -20,6 +20,7 @@
  */
 import { Service } from "@stackra/container";
 import type { Clock } from "@stackra/contracts";
+import { isFloorHost, matchesHost } from "@stackra/egress";
 
 import type {
   EgressAuditEntry,
@@ -31,8 +32,6 @@ import type {
 import type { SandboxConfig } from "#config/sandbox.config";
 import { EGRESS_DROPPED_HEADERS } from "#core/constants/egress-dropped-headers.constant";
 import { EgressDeniedError } from "#core/errors/egress-denied.error";
-import { isFloorHost } from "#core/functions/is-floor-host.function";
-import { matchesHost } from "#core/functions/matches-host.function";
 import type { EgressRequest } from "#core/types/egress-request.type";
 import type { EgressResponse } from "#core/types/egress-response.type";
 

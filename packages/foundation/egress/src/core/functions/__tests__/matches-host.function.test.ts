@@ -4,7 +4,7 @@
  *          ignored, and malformed wildcards that match nothing.
  * Boundary: test only; pure function.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0543 (decision 4).
+ * Governing contract: ADR 0022; ADR 0543 (decision 4); ADR 0546 (moved from @stackra/sandbox).
  */
 import { describe, expect, it } from "@stackra/testing";
 
