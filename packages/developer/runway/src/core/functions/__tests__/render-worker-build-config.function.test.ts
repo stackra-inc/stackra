@@ -26,6 +26,7 @@ describe("renderWorkerBuildConfig", () => {
     expect(config).toEqual({
       name: "example-staging",
       main: "../entry/worker.ts",
+      keep_names: true,
       compatibility_date: "2026-10-06",
       compatibility_flags: ["nodejs_compat"],
       durable_objects: {

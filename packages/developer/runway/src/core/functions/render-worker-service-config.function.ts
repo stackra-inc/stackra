@@ -53,13 +53,17 @@ export function renderWorkerServiceConfig(
   const { compatibilityFlags, ...operational } = settings;
   // The bundle's flags (nodejs_compat) and runway.yaml's together, each once, in that order.
   const flags = [...new Set([...bindings.compatibility_flags, ...(compatibilityFlags ?? [])])];
-  return renderWranglerConfig(
-    {
-      name: options.name,
-      ...bindings,
-      main: options.main ?? bindings.main,
-      compatibility_flags: flags,
-    },
-    operational,
-  );
+  return {
+    ...renderWranglerConfig(
+      {
+        name: options.name,
+        ...bindings,
+        main: options.main ?? bindings.main,
+        compatibility_flags: flags,
+      },
+      operational,
+    ),
+    // See the build config: entity class names must survive minify, or compiledFunctions lookups miss.
+    keep_names: true,
+  };
 }

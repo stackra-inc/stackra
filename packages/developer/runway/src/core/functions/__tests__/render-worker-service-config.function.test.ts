@@ -38,6 +38,7 @@ describe("renderWorkerServiceConfig", () => {
     expect(config).toMatchObject({
       name: "example-staging",
       main: "../entry/worker.ts",
+      keep_names: true,
       compatibility_date: "2026-10-06",
       compatibility_flags: ["nodejs_compat", "no_handle_cross_request_promise_resolution"],
       workers_dev: false,

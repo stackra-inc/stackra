@@ -43,6 +43,9 @@ export function renderWorkerBuildConfig(
   return {
     name: options.name,
     main: options.main,
+    // MikroORM looks compiled entity functions up by class name. keep_names keeps those names through minify
+    // (wrangler defaults it on; rolldown does not), so an AOT Worker does not fall back to new Function and throw EvalError.
+    keep_names: true,
     compatibility_date: options.compatibilityDate,
     compatibility_flags: [
       ...new Set([...facts.compatibilityFlags, ...(options.compatibilityFlags ?? [])]),
