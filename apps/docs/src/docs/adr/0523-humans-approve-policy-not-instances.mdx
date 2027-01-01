@@ -18,7 +18,8 @@ description: "Accepted · 2026-11-03"
   [0362](/adr/0362-no-code-without-an-answered-questionnaire-and-a-plan) (the hotfix marker's life)
   and [0257](/adr/0257-secret-manager-agent-and-the-secrets-inbox) (the vault keeper rotates).
   [0516](/adr/0516-aws-quotas-are-fixed-inputs) stands unchanged: no agent ever requests a quota
-  increase.
+  increase. Amended 2026-12-09: the build box is a second proved runner, besides a GitHub Actions
+  job (STA-3856).
 </Note>
 
 ## Context
@@ -139,6 +140,57 @@ gate, credential binding, the IAM boundary).
 - The `workflow_run` gate poster in figentra/testbed and the hosted Flow service (deployment protection rules). Planned — plan phase P2.
 - Until those land, `.agents/hooks/_rules.mjs` and the owner's promote-guard keep blocking production deploys,
   promotes and secret writes from sessions.
+
+## Amendment 2026-12-09: the build box is a second proved runner (STA-3856)
+
+**Context.** Runway reads secret values, writes service principal keys and ships behind an environment's approval only
+in a GitHub Actions job its signed OIDC token proves (STA-2100, decision 5's "no self-asserted trust"). Actions in the
+figentra organisation are billing-locked, the owner has said no new paid spend, and product deploys now run from the
+build box through Runway (owner, 8 Dec 2026). With the job as the only proof, Billing had to move every secret to the
+Secrets Store, and `readMemberSecrets` refuses on the box. The owner ruled on 9 Dec 2026: "runway run should handle all
+e2e", with no owner run books.
+
+**Decision.**
+
+1. Runway accepts a second kind of proved runner, besides a GitHub Actions job: a machine the product's root runway
+   lists under `providers.runners`, proved by its vault machine identity. One proof, `proveRunner`, gates every place
+   that used the job proof: `readMemberSecrets` (secret sync, the Workers deploy), `runway env check --values`,
+   `runway env orphans`, `runway principals --apply`, and the approval of `stackra deploy` and `stackra promote`.
+2. A runner entry names the vault (an https origin), the machine identity's id, the path of the identity's credential
+   file on that machine, and the runway environments the product accepts the runner for. The build box is listed as
+   `build-box` with the identity `tanel-build-runway`, for `staging`.
+3. The proof, step by step: `STACKRA_RUNNER` names the runner (a claim only, never a proof); the runner must be listed;
+   every environment the run approves or touches must be one it is accepted for; the credential file must be a
+   regular file, not a link, owned by the process's user or root, with no group or other permission bit; the vault
+   must accept the credential at its Universal Auth login; the identity in the token the vault answers must be the
+   pinned id. The token is revoked at once. With no claim, the GitHub job proof runs exactly as before.
+4. The vault binds the credential to the box. The identity's Universal Auth client secret and access tokens are
+   limited to the box's address (trusted IPs), so a copied credential proves nothing from another machine. This is
+   the host attestation, enforced by the issuer, as GitHub enforces who gets a job token.
+5. Production stays behind GitHub's reviewed environment. A runner is never accepted for an environment it does not
+   list, and listing `production` for a runner is an owner decision, made in a reviewed change to the root runway.
+
+**Consequences.** Secret sync, `runway principals --apply` and staging deploys run from the box, so G7 (`stackra
+runway up`) can run end to end there. The proofs compare as follows:
+
+| Guarantee             | GitHub job                                                          | Build box                                                                  |
+| --------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Trust anchor          | GitHub's issuer and published keys, in Runway's code                | the product's vault over https, pinned in the root runway                  |
+| Who can get the proof | a workflow run of the repository                                    | a process that can read the root- or user-owned credential file on the box |
+| Bound to the machine  | GitHub's runner                                                     | the vault's trusted IPs for the identity                                   |
+| Environment           | the token's environment claim, a reviewed environment for approvals | the runner's `environments` list; production is not listed                 |
+| Lifetime              | the job's token, minutes                                            | the vault token, revoked as soon as it is read                             |
+| Forged by a variable  | no: GitHub's signature                                              | no: `STACKRA_RUNNER` only selects which runner to prove                    |
+
+The box proof is as strong as the box's own access control: anyone who can read the credential file can prove the
+runner, as anyone who can push a workflow can get a job token. The credential file is therefore root-owned or owned
+by the runner user with mode 0600 or 0400, and the box keeps its Cloudflare Access gate. The vault, not Runway, is
+where the machine binding is checked, so an identity created without trusted IPs is weaker; the runbook sets them.
+
+**Enforcement.** `proveRunner` and the `RunnerIdentities` port in `@stackra/runway` (drivers
+`infisical-universal-auth` and `memory`), with unit tests for every refusal. The runbook
+[Build box as a Runway runner](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/build-box-runner.mdx) sets up the identity, its trusted IPs and the credential
+file.
 
 ## Supersedes and sources
 

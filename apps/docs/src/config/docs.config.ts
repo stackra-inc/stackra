@@ -39,6 +39,7 @@ const INTERNAL_PAGES = [
   "runbooks/restore-drill",
   "runbooks/test-infrastructure",
   "runbooks/runway",
+  "runbooks/build-box-runner",
   "runbooks/upgrade",
   "runbooks/fresh-machine",
   "agents/index",

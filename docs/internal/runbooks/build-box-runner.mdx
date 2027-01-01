@@ -1,0 +1,109 @@
+---
+title: "Build box as a Runway runner"
+description: "Set up the build box so Runway's proved commands (secret sync, service principals, staging deploys) run there: the vault machine identity, its trusted IPs, the credential file and the runner entry in runway.yaml."
+icon: "server"
+---
+
+{/* Stackra file contract. Purpose: the runbook for ADR 0523's amendment of 2026-12-09 (STA-3856): how a product accepts the build box as a proved Runway runner, how the box proves itself, and how to check and revoke it. Boundary: names, paths and steps only; never a credential, token or secret value. Runtime: documentation. Governing contract: ADR 0523 (amendment of 2026-12-09); ADR 0173; STA-3856. */}
+
+<Note>
+  Status: built in `@stackra/runway` (`proveRunner`, the `infisical-universal-auth` driver of
+  `RunnerIdentities`). The identity, its trusted IPs and the credential file are set up once per
+  box, by an agent with vault admin rights or the owner. No step here prints a value.
+</Note>
+
+Runway reads secret values, writes service principal keys and ships behind an approval only on a proved runner. A
+GitHub Actions job proves itself with its OIDC token. The build box proves itself with its vault machine identity
+([ADR 0523, amendment of 2026-12-09](https://docs.stackra.figentra.com/adr/0523-humans-approve-policy-not-instances)).
+
+## How the proof works
+
+1. The run sets `STACKRA_RUNNER=build-box`. This is a claim only; it selects which runner to prove.
+2. Runway finds `build-box` under the root runway's `providers.runners` and checks that every environment the run
+   touches or approves is listed for it.
+3. It checks the credential file: a regular file, not a link, owned by the running user or root, mode `0600` or
+   `0400`.
+4. It logs in to the pinned vault with the file's Universal Auth client id and secret, reads the identity id from the
+   token the vault answers, and revokes the token at once.
+5. The id must equal the pinned `identityId`. Anything else is refused before a value is read.
+
+## One-time setup
+
+### 1. The machine identity
+
+In the self-hosted vault (`https://vault.figentra.com`), organisation Figentra:
+
+1. Create the machine identity `tanel-build-runway` (Organisation Access Control, Identities). Copy its **id**: it is
+   public and goes into `runway.yaml`.
+2. Add Universal Auth to it with:
+   - **Client Secret Trusted IPs** and **Access Token Trusted IPs**: the build box's public address only. This binds
+     the credential to the box; without it a copied file works from anywhere.
+   - **Access Token TTL**: 300 seconds. Runway revokes its token straight away; other tools on the box get a short
+     one too.
+3. Create one client secret. It goes only into the file in step 2 below, never into a chat, a log or a commit.
+4. Add the identity to each product's vault project that the box deploys, with read access to the environments the
+   runner is listed for (staging) only.
+
+### 2. The credential file on the box
+
+On the build box, as root:
+
+```bash
+install -d -m 0700 /etc/stackra/runner
+install -m 0600 -o <runner-user> /dev/null /etc/stackra/runner/universal-auth.json
+${EDITOR:-vi} /etc/stackra/runner/universal-auth.json   # { "clientId": "...", "clientSecret": "..." }
+```
+
+`<runner-user>` is the user Runway runs as on the box. The file must stay mode `0600` (or `0400`) and owned by that
+user or root; Runway refuses anything else. Keep the box behind its Cloudflare Access gate: anyone who can read this
+file can prove the runner.
+
+### 3. The runner entry in the product's root runway
+
+```yaml
+providers:
+  runners:
+    build-box:
+      vault: https://vault.figentra.com
+      identityId: <the identity id from step 1>
+      identityName: tanel-build-runway
+      credentials: /etc/stackra/runner/universal-auth.json
+      environments: [staging]
+```
+
+Do not list `production`. Production keeps its proof in the GitHub job behind the reviewed environment until the owner
+lists it in a reviewed change.
+
+## Running a proved command on the box
+
+The values still come from the run's environment, as in a GitHub job. On the box the vault puts them there:
+
+```bash
+export STACKRA_RUNNER=build-box
+infisical run --projectId <product project id> --env staging --path /runtime -- \
+  pnpm exec stackra runway secrets sync staging
+```
+
+The same applies to `stackra runway principals staging --apply`, `stackra runway env check --env staging --values`
+and `stackra deploy --env staging`.
+
+## Check
+
+```bash
+STACKRA_RUNNER=build-box pnpm exec stackra runway secrets sync staging --dry-run   # names only, no proof needed
+STACKRA_RUNNER=build-box pnpm exec stackra runway env check --env staging --values # proves the runner first
+```
+
+| Refusal                                              | Cause                                                       | Fix                                                 |
+| ---------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------- |
+| `names no runner runway.yaml accepts`                | no `providers.runners.build-box`                            | add the entry (step 3)                              |
+| `is accepted for staging, not production`            | the run touches an environment the runner is not listed for | run it in the GitHub job                            |
+| `does not exist or cannot be read here`              | not on the box, or the file is missing                      | run on the box; recreate the file (step 2)          |
+| `is readable by others` / `is owned by another user` | wrong mode or owner                                         | `chmod 600`, `chown <runner-user>`                  |
+| `HTTP 401` at the login                              | wrong secret, or the box's address is not trusted           | new client secret; check the trusted IPs            |
+| `vouched for identity …, not …`                      | the file holds another identity's credential                | put the `tanel-build-runway` credential in the file |
+
+## Revoke
+
+Delete the client secret in the vault (Universal Auth, Client Secrets). Every proof from the box then fails at the
+login. To retire the runner, also remove its entry from each product's `providers.runners`.

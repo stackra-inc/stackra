@@ -3,7 +3,8 @@
  * Purpose: `RunwayPrincipalsCommand`, `runway principals <env> [--apply] [--rotate] [--key-days N] [--write]`
  *          (STA-3586): the service principals of one environment from the root runway's `service_principal` resources.
  *          Without `--apply` it prints each principal's ZITADEL service account, the Worker and secret its key goes
- *          into, and what each member accepts, and calls nothing. With `--apply`, in a proved CI job only, it creates a
+ *          into, and what each member accepts, and calls nothing. With `--apply`, in a proved CI job or on a proved runner only (`proveRunner`, ADR 0523 amendment of
+ *          2026-12-09), it creates a
  *          missing account for each principal a member of this repository calls with, writes a new account's key file
  *          as that member's Worker secret (every caller's with `--rotate`), and prints the
  *          `identity.service_principals` rows of each receiving member; `--write` also puts them in each member's
@@ -13,7 +14,7 @@
  *           job's environment; wrangler reads the job's Cloudflare login. Deploys nothing.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3); ADR 0542 (decision 8); ADR 0506 (decision 8: the runway binary's
- *                     commands); ADR 0173; STA-2100; STA-3586.
+ *                     commands); ADR 0173; STA-2100; STA-3586; STA-3856.
  */
 import { join } from "node:path";
 
@@ -77,7 +78,7 @@ export class RunwayPrincipalsCommand extends Command({
   /** Where key files go; a test replaces it. */
   secrets: VaultWriter = new WranglerWorkerSecretsDriver();
 
-  /** A test's answer to "is this a proved CI job"; the GitHub OIDC token answers it by default. */
+  /** A test's answer to "is this a proved CI job or runner"; `proveRunner` answers it by default. */
   ci: boolean | undefined = undefined;
 
   /**
@@ -104,6 +105,7 @@ export class RunwayPrincipalsCommand extends Command({
     const { rows } = await provisionServicePrincipals({
       plan,
       github: root.providers?.github,
+      providers: root.providers,
       accounts: this.accounts,
       secrets: this.secrets,
       apply: this.apply,
