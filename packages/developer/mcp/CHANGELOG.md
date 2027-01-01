@@ -1,5 +1,19 @@
 # @stackra/mcp
 
+## 0.38.0
+
+### Patch Changes
+
+- Updated dependencies [f9d7761]
+- Updated dependencies [7b479cf]
+  - @stackra/runway@0.38.0
+  - @stackra/contracts@0.38.0
+  - @stackra/console@0.38.0
+  - @stackra/repo-checks@0.38.0
+  - @stackra/skills@0.38.0
+  - @stackra/logger@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes

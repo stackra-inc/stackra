@@ -1,5 +1,30 @@
 # @stackra/runway
 
+## 0.38.0
+
+### Patch Changes
+
+- f9d7761: Code-scanning fixes from the 9 December security audit (STA-3975, SEC-08). `htmlToText` (`@stackra/support`) and
+  `richTextPlainOf` (`@stackra/ui`) strip tags and comments until nothing changes, so a nested fragment such as
+  `<scr<b>ipt>` no longer leaves a tag in the text. The XLSX reader's XML check (`@stackra/data-transfer`) drops comments
+  and CDATA the same way. The file-contract lint rule (`@stackra/coding-standard`) no longer backtracks exponentially on
+  a long shebang line. `stackra gen` writes generated import specifiers through one escaper that also escapes `<`, `>`,
+  U+2028 and U+2029; today's generated files do not change. Runway's Encore deploy tree replaces every `*` of a
+  package `imports` target, as Node does. The Electron sign-in listener draws its loopback port with `randomInt`. No
+  API changes and nothing to do on upgrade.
+- 7b479cf: `@stackra/vite-plugin` no longer installs `@stackra/runway` (STA-3931). It used runway for one type, `DevServerOptions`, which now lives in `@stackra/contracts`; `@stackra/runway/node` re-exports it, so existing imports keep working. Counted from the lockfile, the Vite plugin's production closure drops from 453 packages (15 workspace) to 395 (13 workspace); runway's is 67 (6 workspace), none of them runtime.
+  
+  - `DevServerOptions` moved from `@stackra/runway/node` to `@stackra/contracts`. Import it from `@stackra/contracts`; the runway re-export stays for one release.
+  - A new guard beside the CLI's (STA-3917) counts the production install closures of `@stackra/runway` and `@stackra/vite-plugin` from `pnpm-lock.yaml` and fails when either holds a runtime package or grows past `TOOLING_INSTALL_BUDGETS`.
+  
+  ADR 0003 is amended (2026-12-09: developer tools never install a runtime package).
+- Updated dependencies [7b479cf]
+  - @stackra/contracts@0.38.0
+  - @stackra/console@0.38.0
+  - @stackra/config@0.38.0
+  - @stackra/container@0.38.0
+  - @stackra/validation@0.38.0
+
 ## 0.37.1
 
 ### Patch Changes
