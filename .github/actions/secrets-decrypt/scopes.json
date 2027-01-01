@@ -26,6 +26,11 @@
       "environment": "prod",
       "path": "/ci/heartbeats"
     },
+    "ci/build/settings-drift": {
+      "project": "ci-build",
+      "environment": "prod",
+      "path": "/ci/settings-drift"
+    },
     "ci/build/verify": { "project": "ci-build", "environment": "prod", "path": "/ci/verify" },
     "ci/deploy": { "project": "ci-deploy", "environment": "prod", "path": "/ci" },
     "ci/deploy/release": { "project": "ci-deploy", "environment": "prod", "path": "/ci/release" },
