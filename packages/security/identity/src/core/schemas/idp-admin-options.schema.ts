@@ -13,10 +13,14 @@
  * Governing contract: ADR 0294 (decisions 19 and 26); ADR 0173; ADR 0376 (managed or own accounts); ADR 0410;
  *                     STA-1579.
  */
+import "#core/types/idp-admin-driver-names.type";
+
+import type { DriverName } from "@stackra/container";
 import { Secret } from "@stackra/config";
 import { Int, registerSchemas, Schema } from "@stackra/validation";
 
 import { IDP_ADMIN_CONFIG_SCHEMA } from "#core/constants/idp-admin-config-schema.constant";
+import type { IdpAdmin } from "#contracts/ports/idp-admin.port";
 
 /**
  * The identity provider admin settings.
@@ -44,6 +48,12 @@ export class IdpAdminOptions extends Schema {
 
   /** The provider's base URL (`https://id.stackra.app`); empty until runway sets it. */
   url = "";
+
+  /**
+   * Which `IdpAdmin` driver runs: `zitadel` (the provider's admin APIs, the default) or `memory` (the local/mock
+   * driver, for dev, tests and a preview whose issuer is mocked). Selected by `config:identity.idp_admin.driver`.
+   */
+  driver: DriverName<IdpAdmin> = "zitadel";
 }
 
 registerSchemas([[IdpAdminOptions, IDP_ADMIN_CONFIG_SCHEMA]]);

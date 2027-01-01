@@ -17,6 +17,13 @@ import { IDP_ADMIN_CONFIG_SCHEMA } from "#core/constants/idp-admin-config-schema
 import { IdpAdminOptions } from "#core/schemas/idp-admin-options.schema";
 
 describe("IdpAdminOptions", () => {
+  it("selects the IdpAdmin driver: zitadel by default, memory for local/mock", () => {
+    expect(IDP_ADMIN_CONFIG_SCHEMA.parse({}).driver).toBe("zitadel");
+    expect(IDP_ADMIN_CONFIG_SCHEMA.parse({ driver: "memory" }).driver).toBe("memory");
+    expect(IDP_ADMIN_CONFIG_SCHEMA.safeParse({ driver: "local" }).success).toBe(false);
+    expect(new IdpAdminOptions().driver).toBe("zitadel");
+  });
+
   it("is a shape registered with the shipped schema, with equal defaults", () => {
     expect(new IdpAdminOptions()).toBeInstanceOf(Schema);
     expect(schemaOf(IdpAdminOptions)).toBe(IDP_ADMIN_CONFIG_SCHEMA);

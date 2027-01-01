@@ -13,8 +13,11 @@
 import { url } from "@stackra/validation";
 import { z } from "zod";
 
+import { IDP_ADMIN_DRIVERS } from "#core/constants/idp-admin-drivers.constant";
+
 /** The shipped `IdpAdminConfig$`. */
 export const IDP_ADMIN_CONFIG_SCHEMA = z.object({
+  driver: z.enum(IDP_ADMIN_DRIVERS).default("zitadel"),
   url: z.union([url(), z.literal("")]).default(""),
   token: z.string().default(""),
   timeoutSeconds: z.number().int().min(1).max(120).default(15),

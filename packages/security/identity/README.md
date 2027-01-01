@@ -831,3 +831,9 @@ const result = await runVerificationCase(new VendorVerificationDriver(api.connec
 });
 expect(result.mismatches).toEqual([]);
 ```
+
+## IdpAdmin driver
+
+`identity.idp_admin.driver` selects the `IdpAdmin` driver: `zitadel` (the default) or `memory` (the local/mock driver
+for dev, tests and a preview with mock auth). Set `config.idp_admin.driver` to `memory` instead of replacing the port
+with a local driver.

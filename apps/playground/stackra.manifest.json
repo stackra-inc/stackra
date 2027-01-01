@@ -2886,6 +2886,11 @@
           ]
         }
       },
+      "selectedBy": "config:identity.idp_admin.driver",
+      "config": {
+        "class": "IdpAdminConfig",
+        "from": "@stackra/identity"
+      },
       "from": "@stackra/identity"
     },
     {
