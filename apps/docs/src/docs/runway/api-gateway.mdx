@@ -1,9 +1,9 @@
 ---
 title: "The API gateway"
-description: "One public API host per product on Cloudflare Workers: the gateway Worker gen writes, the private services behind it, the runway.yaml block, what a deploy does, and how it compares with Encore's gateway on the Node target."
+description: "One public API host per product on Cloudflare Workers: the gateway Worker gen writes, the private services behind it, authentication once at the gateway, per-endpoint metrics, traces and logs, CORS, rate and body limits, the runway.yaml block, what a deploy does, and how it compares with Encore's gateway on the Node target."
 ---
 
-{/* Stackra file contract. Purpose: the page of the product API gateway on the Workers target (STA-3827; ADR 0542, amendment of 2026-12-09): the rule (one public host, services private), the `targets.cloudflare-workers.gateway` block, what the gateway answers, the `public: true` escape hatch, what a deploy does, the migration from per-service hosts, and the comparison with Encore's gateway on the Node target. Boundary: documentation; the code is the contract (`@stackra/runway`: `WORKER_GATEWAY_SETTINGS_SCHEMA`, `checkWorkersGateway`, `renderGatewayConfig`; `@stackra/gen`: `emitGatewayWorker`). Runtime: docs. Governing contract: ADR 0542 (amendment of 2026-12-09); STA-3827. */}
+{/* Stackra file contract. Purpose: the page of the product API gateway on the Workers target (STA-3827; ADR 0542, amendment of 2026-12-09): the rule (one public host, services private), the `targets.cloudflare-workers.gateway` block, what the gateway answers, the `public: true` escape hatch, authentication at the gateway, metrics, spans and logs, CORS, rate and body limits, what a deploy does, the migration from per-service hosts, and the comparison with Encore's gateway on the Node target. Boundary: documentation; the code is the contract (`@stackra/runway`: `WORKER_GATEWAY_SETTINGS_SCHEMA`, `checkWorkersGateway`, `gatewayPlanOf`, `gatewaySecretsOf`, `renderGatewayConfig`; `@stackra/gen`: `emitGatewayWorker`; `@stackra/app`: `answerGatewayAdmit`, `verifyGatewayMessage`). Runtime: docs. Governing contract: ADR 0542 (amendment of 2026-12-09); ADR 0209 (amendment of 2026-12-09); STA-3827. */}
 
 Every product on Cloudflare Workers has **one** public API host, such as `api.billing.staging.figentra.com` (in
 production, `api.billing.figentra.com`). A gateway Worker owns that host. It reaches each service Worker through a
@@ -25,9 +25,22 @@ targets:
       routes:
         usage: { mount: /metering } # another mount
         internal-jobs: false # left out: reached only through service bindings
+      # Authenticate once at the gateway (Encore's model); passthrough is the default.
+      auth: { mode: verify } # the first routed service verifies, unless auth.verifier names another
+      cors:
+        origins: [https://console.billing.figentra.com]
+        credentials: true
+      requestLimits:
+        bodyBytes: 1048576 # 1 MiB on every route
+        rateLimit: { requests: 600, windowSeconds: 60 } # per client address
       environments:
-        staging: { customDomains: [api.billing.staging.figentra.com] }
-        production: { customDomains: [api.billing.figentra.com] }
+        staging:
+          customDomains: [api.billing.staging.figentra.com]
+          cors: { origins: ["https://*.staging.figentra.com", "http://localhost:5173"] }
+          telemetry: { endpoint: https://otel.staging.figentra.com }
+        production:
+          customDomains: [api.billing.figentra.com]
+          telemetry: { endpoint: https://otel.figentra.com }
     members:
       billing:
         path: services/billing
@@ -40,6 +53,13 @@ targets:
 | `name`               | `gateway-{environment}` | The gateway Worker's name, a template over `{environment}`.                                                |
 | `routes.<key>`       | `{ mount: /<key> }`     | A service's mount, or `false` to leave it out. `/` puts its paths at the root of the host, as Encore does. |
 | `environments.<env>` | none                    | The gateway's operational settings for that environment, its `customDomains` (the API host) above all.     |
+| `auth`               | `{ mode: passthrough }` | How callers are authenticated: see [Authentication](#authentication).                                      |
+| `telemetry`          | all on, no collector    | Metrics, spans and request logs: see [Metrics, traces and logs](#metrics-traces-and-logs).                 |
+| `cors`               | no origins              | The CORS answer: see [CORS](#cors).                                                                        |
+| `requestLimits`      | none                    | The body cap and rate limit of every route: see [Limits](#limits).                                         |
+
+Every one of these keys keeps a gateway written before them working as it did: credentials pass through, CORS stays
+with the services, nothing is limited, and telemetry sends nothing until a collector is set.
 
 The gateway also takes the operational settings any Worker member takes, such as `observability`, `placement` and
 `rollout`.
@@ -68,15 +88,19 @@ service's routes. Each request goes through these steps in order:
      answers 2xx, otherwise 503, with each service's status.
    - `/-/version` answers the gateway's version.
    - `/openapi.json` is an index of each service's document under its mount.
-3. **Routing.** The gateway picks the service by mount, then the route by method and path. It tries the most specific
+3. **CORS preflight**, when the environment allows origins (see [CORS](#cors)).
+4. **Routing.** The gateway picks the service by mount, then the route by method and path. It tries the most specific
    route first: a literal segment, then `:param`, then a trailing `/*`. A mounted service's own probes answer under its
    mount (`/billing/healthz`).
-4. **The call.** The method, body and headers go to the service as the caller sent them. The caller's `Authorization`,
+5. **Limits.** The route's body cap and rate limit (see [Limits](#limits)).
+6. **Authentication**, with `auth.mode: verify` (see [Authentication](#authentication)).
+7. **The call.** The method, body and headers go to the service as the caller sent them. The caller's `Authorization`,
    cookies and `Stackra-On-Behalf-Of` pass untouched, and the gateway never adds a credential. It drops any caller-sent
    `x-stackra-gateway-*` or `x-stackra-internal-*` header, since only the gateway may set those. It adds
    `x-forwarded-host`, `-proto` and `-prefix`. A `Cloudflare-Workers-Version-Overrides` header is forwarded, so a
    deploy smoke reaches the service version under test. The service's answer, including its `x-stackra-version`, comes
-   back as it is.
+   back as it is. For a verified caller, the gateway adds the caller, signed.
+8. **The record.** Metrics, a span and a log line (see [Metrics, traces and logs](#metrics-traces-and-logs)).
 
 Every error the gateway writes uses the Stackra error envelope (`code`, `category`, `retryable`, `correlationId`, which
 is the request id), with `Cache-Control: no-store`:
@@ -86,6 +110,101 @@ is the request id), with `Cache-Control: no-store`:
 | `not_found`            | 404             | No service is mounted at the path, or no route of its service matches it. |
 | `method_not_allowed`   | 405             | A route matches the path but not the method; `Allow` lists the methods.   |
 | `upstream_unavailable` | 503 (retryable) | The service binding is missing or the call to it failed.                  |
+| `request_refused`      | 401 or 403      | A protected route has no credential, or the verifier refused it.          |
+| `origin_not_allowed`   | 403             | A preflight from an origin the environment does not allow.                |
+| `payload_too_large`    | 413             | The body is over the route's `bodyBytes`.                                 |
+| `rate_limited`         | 429 (retryable) | The route's bucket is spent; `Retry-After` and `RateLimit-*` say when.    |
+
+## Authentication
+
+With `auth.mode: verify`, the gateway authenticates every caller once, as Encore's gateway runs the app's auth handler:
+
+1. A route its service marks anonymous (public) is never authenticated at the gateway. The service handles it as
+   before, including a credential sent to it.
+2. A protected route with neither `Authorization` nor `Stackra-On-Behalf-Of` is answered 401 at the gateway. No
+   service is called.
+3. Otherwise the gateway sends the credential headers to the verifier service (`auth.verifier`, the first routed
+   service by default) at its internal `POST /-/gateway/admit`. The verifier checks them with its own
+   `CallAuthenticator`: the same identity config, JWKS, service principals, API keys and two-token rules every service
+   applies. Its 401 or 403 comes back as `request_refused`.
+4. The gateway forwards the call with the verified caller in `x-stackra-gateway-actor`, signed over the method, the
+   path and the caller. The service's edge guard checks the signature, and the service runs the call as that caller
+   without verifying the credential again. A signed host tenant that differs from the caller's is still refused (403).
+
+Both messages are signed with HMAC-SHA256 under the services' edge signing keys (`STACKRA_EDGE_SIGNING_KEYS`, two
+during a rotation), with a 60-second window and a one-time nonce. A caller's own `x-stackra-gateway-*` headers are
+dropped, so only the gateway can vouch for a caller, and a `public: true` service reached directly cannot be handed
+one. `Authorization` and `Stackra-On-Behalf-Of` still reach the service, so a service can still forward the user's
+token one hop, as [ADR 0209](/adr/0209-iam-enforcement-pipeline-gate-sql-predicate-embedded-pdp-and-service-calls)
+allows.
+
+The gateway needs the key as a secret: Runway uploads `STACKRA_EDGE_SIGNING_KEYS` with it, read from the job variable
+`auth.signingKeys` names (the same name by default), or from the first routed service's runway secrets. Every routed
+service needs the same key and `config.app.edge.keys` set to `env` or `secrets`. A deploy with no key is refused
+before anything ships.
+
+## Metrics, traces and logs
+
+The gateway records every request, after it answers:
+
+- **Metrics**, per endpoint: `stackra.gateway.requests` (a counter), `stackra.gateway.request.duration_ms` (a
+  histogram with the `@stackra/logger` buckets) and `stackra.gateway.errors` (a counter of 5xx answers). Each is
+  labelled with the service, the method, the route template (`/billing/invoices/:id`, never the raw path), the status
+  and the status class.
+- **A span** per request (`GET /billing/invoices/:id`, kind server). It continues the caller's W3C `traceparent`, and
+  its span id is the parent the service's `Tracer` continues, so the gateway and the service join in one trace.
+- **One JSON log line** per request (`gateway.request`), written to the console, which Workers Logs keeps. It holds the
+  request, trace and span ids, the method, route template, service, endpoint, status, duration, the refusal code and
+  the caller's kind. It never holds a credential, a cookie, a body or a query string. A 4xx or 5xx is always logged; a
+  success is logged at `telemetry.logSampleRate`.
+
+Metrics and spans go to an OpenTelemetry collector as OTLP/JSON (`/v1/metrics`, `/v1/traces`), the protocol the
+`@stackra/logger` drivers use, once `telemetry.endpoint` is set for the environment. A collector that needs headers
+reads them from the `OTEL_EXPORTER_OTLP_HEADERS` secret, from the job variable `telemetry.headersSecret` names. Each
+isolate sends at most every ten seconds, through `waitUntil`, with delta temporality; a send that fails loses that
+batch only and never fails a request. Turn each part off with `telemetry.metrics`, `traces` or `logs: false`.
+
+## CORS
+
+With `cors.origins` set (or `environments.<env>.cors.origins`, which replaces it for that environment), the gateway
+answers CORS itself:
+
+- A preflight from an allowed origin is answered 204 with `cors.methods`, `cors.headers` and `cors.maxAgeSeconds`. One
+  from any other origin is 403 `origin_not_allowed`. No service is called.
+- An answer to an allowed origin carries `Access-Control-Allow-Origin` (the origin itself when `credentials` is true),
+  `Vary: Origin` and `cors.exposeHeaders`. The service's own CORS headers are replaced, and dropped for any other
+  origin.
+
+An origin is written as it is (`https://app.figentra.com`), as `https://*.figentra.com` for every subdomain, or as
+`*`. With no origins, a preflight goes to the service and the service's CORS answers, as before.
+
+## Limits
+
+`requestLimits` applies to every route. `routes.<key>.requestLimits` replaces it for one service, and
+`routes.<key>.endpoints."<METHOD> <path>"` for one route of that service, field by field:
+
+```yaml
+gateway:
+  auth: { mode: verify }
+  requestLimits: { bodyBytes: 1048576, rateLimit: { requests: 600, windowSeconds: 60 } }
+  routes:
+    billing:
+      endpoints:
+        "POST /invoices":
+          { bodyBytes: 65536, rateLimit: { requests: 30, windowSeconds: 60, per: caller } }
+```
+
+- **`bodyBytes`**: a larger body is answered 413 before any service is called, by its `Content-Length` or by reading
+  it up to the cap.
+- **`rateLimit`**: a token bucket of `requests` per `windowSeconds`, counted per client address (`per: client`, the
+  default) or per verified caller (`per: caller`, which needs `auth.mode: verify`). The verifier takes the token from
+  its bound `RateLimitStore`, the port the action pipeline's limits use, so set `actions.stores.rateLimit` to a shared
+  driver (`postgres` on Workers) for one count across isolates. A spent bucket is 429 `rate_limited` with
+  `Retry-After` and `RateLimit-*`. A store that is missing or fails lets the call through, and the log line says
+  `degraded`. A rate limit needs the signing key, like `verify`.
+
+An endpoint key must name a route of its service's table, or the gateway is not written. The key is `requestLimits`
+because `limits` is the CPU limit every Worker setting block has (`limits.cpuMs`), the gateway's included.
 
 ## A service that must keep its own host
 
@@ -114,7 +233,13 @@ members:
    - the gateway's name;
    - one service binding per routed service, to that environment's Worker;
    - `CF_VERSION_METADATA`;
-   - the API host as a Custom Domain.
+   - the API host as a Custom Domain;
+   - the vars it reads: `STACKRA_ENVIRONMENT`, `OTEL_SERVICE_NAME`, and the environment's allowed origins and
+     collector when set.
+
+   It uploads the gateway with its secrets: `STACKRA_EDGE_SIGNING_KEYS` when it verifies callers or counts a rate
+   limit, and `OTEL_EXPORTER_OTLP_HEADERS` when `telemetry.headersSecret` is set.
+
 3. The gateway ships **first**, smoked at its `/healthz`, then the services. A service whose Worker does not exist yet
    ships before the gateway, because its binding needs the Worker. It is smoked through the gateway once the gateway
    serves.
@@ -136,18 +261,18 @@ A runway whose services carry `customDomains` fails `runway validate`, and the m
 
 ## Compared with Encore's gateway on the Node target
 
-|                                               | Encore (Node target)                                                                                                               | The Workers gateway                                                                                              |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Public hosts                                  | One API host; services are reached only through the gateway.                                                                       | One API host; services have no public hostname.                                                                  |
-| Routing                                       | By method and path from the services' declared endpoints.                                                                          | By mount, then method and path from each service's routes (gen's facts). Mount `/` gives Encore's paths exactly. |
-| Unknown path, wrong method                    | Encore's 404 and 405.                                                                                                              | 404 `not_found`, 405 `method_not_allowed` with `Allow`, in the Stackra envelope.                                 |
-| Authentication                                | In Stackra's code: raw endpoints (the default) run `CallAuthenticator` in the service; typed endpoints use the app's auth handler. | In Stackra's code, in the service, as on the Node target; the gateway passes credentials untouched.              |
-| CORS, `Cache-Control`, error envelope, guards | Stackra's code in the service.                                                                                                     | The same Stackra code in the service.                                                                            |
-| Tracing and request ids                       | Encore's tracing, plus Stackra's `traceparent` handling.                                                                           | The gateway continues `traceparent` and keeps or mints `x-request-id`; the service's `Tracer` joins the trace.   |
-| Health                                        | `/healthz` and `/readyz` served by one owning service.                                                                             | `/healthz` and `/readyz` aggregate every service; each service's own probes are under its mount.                 |
+|                                         | Encore (Node target)                                                                                                               | The Workers gateway                                                                                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public hosts                            | One API host; services are reached only through the gateway.                                                                       | One API host; services have no public hostname.                                                                                                                   |
+| Routing                                 | By method and path from the services' declared endpoints.                                                                          | By mount, then method and path from each service's routes (gen's facts). Mount `/` gives Encore's paths exactly.                                                  |
+| Unknown path, wrong method              | Encore's 404 and 405.                                                                                                              | 404 `not_found`, 405 `method_not_allowed` with `Allow`, in the Stackra envelope.                                                                                  |
+| Authentication                          | In Stackra's code: raw endpoints (the default) run `CallAuthenticator` in the service; typed endpoints use the app's auth handler. | With `auth.mode: verify`, once at the gateway through one service's `CallAuthenticator`; the caller is signed onto the call. With `passthrough`, in each service. |
+| CORS                                    | Stackra's code in the service.                                                                                                     | At the gateway once the environment lists origins; otherwise in the service.                                                                                      |
+| `Cache-Control`, error envelope, guards | Stackra's code in the service.                                                                                                     | The same Stackra code in the service; the gateway's own answers use the same envelope.                                                                            |
+| Rate and body limits                    | Stackra's action and HTTP limits in the service.                                                                                   | Per route at the gateway (the `RateLimitStore` port, through the verifier), and the service's own as before.                                                      |
+| Metrics                                 | Encore's per-endpoint request metrics.                                                                                             | Per-endpoint count, latency histogram and errors from the gateway, over OTLP.                                                                                     |
+| Tracing and request ids                 | Encore's tracing, plus Stackra's `traceparent` handling.                                                                           | A gateway span continues `traceparent` and keeps or mints `x-request-id`; the service's `Tracer` joins the trace.                                                 |
+| Request logs                            | Encore's request logs.                                                                                                             | One JSON line per request with no credential, body or query.                                                                                                      |
+| Health                                  | `/healthz` and `/readyz` served by one owning service.                                                                             | `/healthz` and `/readyz` aggregate every service; each service's own probes are under its mount.                                                                  |
 
-<Note>
-  Coming in the next steps of STA-3827: - authentication once at the gateway, with a signed context
-  to the services; - per-endpoint metrics and `/-/metrics`; - gateway spans and one structured log
-  line per request; - CORS, per-route and per-caller rate limits, and body limits, all from config.
-</Note>
+<Note>Not yet: an operator `/-/metrics` endpoint on the gateway. It is tracked on STA-3827.</Note>

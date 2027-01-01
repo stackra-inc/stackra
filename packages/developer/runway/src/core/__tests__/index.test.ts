@@ -196,6 +196,7 @@ describe("@stackra/runway", () => {
       "gatewayBindingOf",
       "gatewayPlanOf",
       "gatewayRoutesOf",
+      "gatewaySecretsOf",
       "gatewayWorkerNameOf",
       "generateSecret",
       "holdsEngineBlock",

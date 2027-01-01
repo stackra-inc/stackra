@@ -53,6 +53,12 @@ function merge(
   return out;
 }
 
+/** The operational keys of one layer (`WORKER_SETTINGS_SCHEMA`'s), every other key left out. */
+const operational = (layer: object): WorkerSettings =>
+  Object.fromEntries(
+    Object.entries(layer).filter(([key]) => key in WORKER_SETTINGS_SCHEMA.shape),
+  ) as WorkerSettings;
+
 /**
  * The merged settings of `memberKey`.
  *
@@ -67,10 +73,9 @@ export function workerSettingsOf(
   environment?: string,
 ): WorkerSettings {
   const own = target.members[memberKey] ?? {};
-  // The member also holds path, kind, ids and the like; only the operational keys are settings.
-  const member = Object.fromEntries(
-    Object.entries(own).filter(([key]) => key in WORKER_SETTINGS_SCHEMA.shape),
-  ) as WorkerSettings;
+  // The member also holds path, kind, ids and the like (and the gateway its auth, CORS and request limits, in its
+  // environment entries too); only the operational keys are settings.
+  const member = operational(own);
   const root = target.compatibilityDate ? { compatibilityDate: target.compatibilityDate } : {};
   return [
     root,
@@ -78,6 +83,6 @@ export function workerSettingsOf(
     own.preset ? WORKER_PRESETS[own.preset] : {},
     target.defaults ?? {},
     member,
-    (environment && own.environments?.[environment]) || {},
+    operational((environment && own.environments?.[environment]) || {}),
   ].reduce<WorkerSettings>((acc, layer) => merge(acc, layer) as WorkerSettings, {});
 }

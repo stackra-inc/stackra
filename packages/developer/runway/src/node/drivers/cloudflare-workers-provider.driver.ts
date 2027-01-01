@@ -42,7 +42,9 @@
  *          the environment (`queueNamePrefixOf`), so staging and production never share a queue or its consumer.
  *          Before it plans or applies, it refuses a runway that breaks the gateway rule (`checkWorkersGateway`,
  *          STA-3827: a private service with a public hostname, `public: true` with no reason); a private member is
- *          rendered with `workers.dev` and Preview URLs off. Rollback, current and verify skip that check.
+ *          rendered with `workers.dev` and Preview URLs off. Rollback, current and verify skip that check. The
+ *          gateway ships with its policy's secrets (`gatewaySecretsOf`: the signing key it verifies callers and counts
+ *          rate limits with, the collector's headers), read and refused when unset like a service's.
  * Boundary: runs `pnpm` (turbo and each member's own wrangler) through the given `CommandRunner`; wrangler logs in
  *           with the job's `CLOUDFLARE_API_TOKEN` (decrypted from sops in CI) or the owner's session. Ids, vars and
  *           secrets are read by name from `env`; a secret value goes to wrangler only in a 0600 file in a fresh temporary
@@ -87,6 +89,7 @@ import { diffWorkerSettings } from "#core/functions/diff-worker-settings.functio
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
 import { gatewayPlanOf } from "#core/functions/gateway-plan-of.function";
 import { gatewayRoutesOf } from "#core/functions/gateway-routes-of.function";
+import { gatewaySecretsOf } from "#core/functions/gateway-secrets-of.function";
 import { gatewayWorkerNameOf } from "#core/functions/gateway-worker-name-of.function";
 import { isPrivateWorkerMember } from "#core/functions/is-private-worker-member.function";
 import { maskSecrets } from "#core/functions/mask-secrets.function";
@@ -480,15 +483,24 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     // ships, naming the secrets, never a value.
     const unset: { path: string; message: string }[] = [];
     for (const [key, member] of members) {
-      if (member.service === undefined || this.runways === undefined) continue;
+      // The gateway's secrets (STA-3827) are refused the same way: a gateway that cannot sign answers every call 503.
+      if ((member.service === undefined && member.gateway !== true) || this.runways === undefined)
+        continue;
       const missing = Object.entries(this.secretsOf(key, member))
         .filter(([name, from]) => (secrets.get(key)?.get(name) ?? this.env[from] ?? "") === "")
         .map(([name]) => name);
       if (missing.length > 0)
-        unset.push({
-          path: `${SETTINGS_PATH}.members.${key}.service`,
-          message: `the service reads ${missing.join(", ")}, which neither its runway's secrets nor the deploy job's environment hold: declare them in ${member.path}/runway.yaml`,
-        });
+        unset.push(
+          member.gateway === true
+            ? {
+                path: `${SETTINGS_PATH}.gateway`,
+                message: `the API gateway needs ${missing.join(", ")} (gateway.auth.signingKeys, gateway.telemetry.headersSecret), which neither ${member.path}/runway.yaml's secrets nor the deploy job's environment hold`,
+              }
+            : {
+                path: `${SETTINGS_PATH}.members.${key}.service`,
+                message: `the service reads ${missing.join(", ")}, which neither its runway's secrets nor the deploy job's environment hold: declare them in ${member.path}/runway.yaml`,
+              },
+        );
     }
     if (unset.length > 0) throw new RunwayInvalidError("deploy environment", unset);
     // Every value that could reach a line printed below is masked there.
@@ -1416,8 +1428,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * The product's API gateway as a member of the services kind (STA-3827), or `undefined` when there is none to ship:
    * the gateway is off, it routes no service, or in this environment it has no API host and every routed service is
    * public (each answers on its own host, so a gateway would serve nothing new). Its wrangler commands run in the
-   * first routed service's folder, whose `wrangler` dev dependency every generated service has; it has no vars, no
-   * secrets and no build.
+   * first routed service's folder, whose `wrangler` dev dependency every generated service has; it has no build and
+   * no runway vars (Runway renders its own into its config), and its secrets are `gatewaySecretsOf`'s: the signing key
+   * when it verifies callers or counts rate limits, the collector's headers when they are set.
    */
   private gatewayMember(
     target: DeployTarget,
@@ -1437,7 +1450,9 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     const parsed = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.shape.members.parse({
       [WORKER_GATEWAY.key]: { path: first.path, kind: DeployKind.Services },
     })[WORKER_GATEWAY.key];
-    return parsed === undefined ? undefined : { ...parsed, public: true, gateway: true };
+    return parsed === undefined
+      ? undefined
+      : { ...parsed, public: true, gateway: true, secrets: gatewaySecretsOf(settings) };
   }
 
   /**

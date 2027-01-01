@@ -253,6 +253,19 @@ Callers move from `https://<service>.<product>.<zone>` to `https://api.<product>
 metrics, gateway spans, request logs, CORS, rate limits and body limits at the gateway are the next steps of the same
 issue.
 
+**Phase 2 (2026-12-09, same issue).** The gateway now does what Encore's does on the Node target, each part set in
+`targets.cloudflare-workers.gateway` with a default that keeps a phase-1 gateway as it was:
+
+- `auth.mode: verify` verifies the caller once through one service's `CallAuthenticator` and signs the caller onto the
+  call; the services trust it ([0209](/adr/0209-iam-enforcement-pipeline-gate-sql-predicate-embedded-pdp-and-service-calls),
+  amendment of 2026-12-09). This replaces point 4 when it is on; `passthrough` stays the default.
+- `telemetry`: per-endpoint request count, latency histogram and error count, one span per request continuing the W3C
+  trace, both over OTLP once a collector is set, and one structured log line per request with no credential, body or
+  query.
+- `cors`: per-environment allowed origins, the preflight answered at the gateway.
+- `requestLimits`: a body cap (413) and a rate limit (429 with `Retry-After`) per gateway, service or route, counted by the
+  verifier's `RateLimitStore`.
+
 ## Amendment 2026-12-09: a Workers driver's whole import closure stays inside `nodejs_compat` (STA-3921)
 
 **Context.** Decision 5 and the amendment of 2026-12-07 say a driver that lists `worker` in `runtimes` imports no

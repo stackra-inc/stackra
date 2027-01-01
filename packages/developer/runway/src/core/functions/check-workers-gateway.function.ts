@@ -6,14 +6,16 @@
  *          environment's), no `workersDev: true`, no `previewUrls: true`, and the target's `defaults` may not give it
  *          one either. `public: true` needs a `publicReason`, and a `publicReason` needs `public: true`. The gateway's
  *          routes must name generated service members, no two may share a mount, no mount may take one of the
- *          gateway's own paths (`WORKER_GATEWAY.reserved`), and no member may be keyed `gateway` while it routes. Each
+ *          gateway's own paths (`WORKER_GATEWAY.reserved`), and no member may be keyed `gateway` while it routes. The
+ *          auth verifier must be a routed service, and a per-caller rate limit needs `auth.mode: verify`. Each
  *          refusal says what to change, so a runway written before the gateway is told how to move to it.
  * Boundary: pure; returns every issue (paths from the root runway, `targets.cloudflare-workers.…`) instead of throwing.
  *           A block that does not parse reports only the schema issues of these keys (`gateway`, `public`,
  *           `publicReason`): the rest is the provider's. `runway validate` prints them; the Workers provider refuses
  *           them before it plans or applies, never before a rollback, current or verify, so a rollback is never blocked.
  * Runtime: isomorphic
- * Governing contract: ADR 0542 (amendment of 2026-12-09); ADR 0352 (decision 1); STA-3827.
+ * Governing contract: ADR 0542 (amendment of 2026-12-09); ADR 0209 (amendment of 2026-12-09: the verifier); ADR 0352
+ *                     (decision 1); STA-3827.
  */
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
 import { WORKER_GATEWAY } from "#core/constants/worker-gateway.constant";
@@ -154,5 +156,38 @@ export function checkWorkersGateway(block: unknown): RunwayIssue[] {
       });
     seen.set(mount, member);
   }
+  // The verifier verifies callers (and counts rate limits) for every route, so it must be a routed service.
+  const verifier = settings.gateway.auth.verifier;
+  if (verifier !== undefined && !mountOf.has(verifier))
+    issues.push({
+      path: `${AT}.gateway.auth.verifier`,
+      message: `${verifier} is not a routed service: name one of ${routes.map((route) => route.member).join(", ") || "the generated services"}`,
+    });
+  // A per-caller limit counts by the caller the gateway verified; without `verify` every call counts by client address.
+  const perCaller = [
+    ...(settings.gateway.requestLimits.rateLimit?.per === "caller"
+      ? [`${AT}.gateway.requestLimits.rateLimit.per`]
+      : []),
+    ...Object.entries(settings.gateway.routes).flatMap(([key, route]) =>
+      route === false
+        ? []
+        : [
+            ...(route.requestLimits?.rateLimit?.per === "caller"
+              ? [`${AT}.gateway.routes.${key}.requestLimits.rateLimit.per`]
+              : []),
+            ...Object.entries(route.endpoints ?? {})
+              .filter(([, limits]) => limits.rateLimit?.per === "caller")
+              .map(
+                ([endpoint]) => `${AT}.gateway.routes.${key}.endpoints.${endpoint}.rateLimit.per`,
+              ),
+          ],
+    ),
+  ];
+  if (settings.gateway.auth.mode !== "verify")
+    for (const path of perCaller)
+      issues.push({
+        path,
+        message: `a per-caller rate limit needs gateway.auth.mode: verify, so the gateway knows the caller: set it, or count per client`,
+      });
   return issues;
 }
