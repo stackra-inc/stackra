@@ -12,12 +12,15 @@ import * as licensing from "#core/index";
 import type {
   InstallKey,
   Licence,
+  LicenceClockStore,
   LicenceDraft,
   LicenceFileOptions,
   LicenceKeyCheck,
   LicenceKeyCheckOptions,
   LicenceStanding,
   SignedUsageReport,
+  TrustedLicenceTime,
+  TrustedLicenceTimeOptions,
   UsageReportPayload,
 } from "#core/index";
 
@@ -45,6 +48,8 @@ describe("@stackra/licensing", () => {
       "installSigner",
       "licenceStanding",
       "signUsageReport",
+      "trustedLicenceStanding",
+      "trustedLicenceTime",
       "usageReportMessage",
       "verifyLicenceFile",
     ]);
@@ -63,5 +68,8 @@ describe("@stackra/licensing", () => {
     expectTypeOf<SignedUsageReport>().toHaveProperty("licenceId").toEqualTypeOf<string>();
     expectTypeOf<InstallKey>().toHaveProperty("privateKey").toEqualTypeOf<string>();
     expectTypeOf<LicenceStanding>().toEqualTypeOf<"active" | "grace" | "read_only">();
+    expectTypeOf<TrustedLicenceTime>().toHaveProperty("rolledBack").toEqualTypeOf<boolean>();
+    expectTypeOf<TrustedLicenceTimeOptions>().toHaveProperty("now").toEqualTypeOf<Date>();
+    expectTypeOf<LicenceClockStore>().toHaveProperty("write");
   });
 });

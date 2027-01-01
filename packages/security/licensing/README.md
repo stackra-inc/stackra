@@ -17,9 +17,10 @@ API). Depends on `@stackra/contracts`,
 | Symbol                                                                                                   | Use                                                                                                                                |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `LicenceVerifier`, `KeygenLicenceVerifierDriver`                                                         | the port an install verifies through, and its Keygen driver over the config                                                        |
-| `LicensingConfig`, `LicensingConfig$`, `LicensingOptions`                                                | key `licensing`: `apiUrl` (Keygen hosted by default), `account`, `publicKey`                                                       |
+| `LicensingConfig`, `LicensingConfig$`, `LicensingOptions`                                                | key `licensing`: `apiUrl` (Keygen hosted by default), `account`, `publicKey`, `clockToleranceSeconds`                              |
 | `verifyLicenceFile`                                                                                      | checks the Ed25519 signature, decrypts an encrypted file, returns the `Licence`                                                    |
 | `licenceStanding`                                                                                        | `active`, `grace` or `read_only` at a given time, after a grace period                                                             |
+| `trustedLicenceTime`, `trustedLicenceStanding`, `LicenceClockStore`                                      | the standing on a trusted time: a persisted high-water mark, so a clock set back keeps no expired licence `active`                |
 | `checkLicenceKey`                                                                                        | Keygen `validate-key`, only for an install that opted in                                                                           |
 | `LicenceStanding`                                                                                        | the three standings                                                                                                                |
 | `LicenceFileInvalidError`                                                                                | a file that cannot be trusted; `reason` says why                                                                                   |
@@ -62,7 +63,35 @@ licence.entitlements; // ["SSO", "AUDIT_LOG"]: what an on-prem install is entitl
 ```
 
 The standing counts from the earlier of the licence's expiry and the file's own expiry (Keygen's check-out TTL). A
-licence the file marks `SUSPENDED` or `BANNED` is read-only at once.
+licence the file marks `SUSPENDED` or `BANNED` is read-only at once. A time earlier than the file's signed `issued`
+counts as `issued`.
+
+## A trusted time for the offline standing
+
+The local clock can be set back to keep an expired licence `active`. Keep a high-water mark of the latest time the
+install has seen, in any store that survives a restart, and judge the standing at that trusted time (ADR 0178,
+amendment 2026-12-09):
+
+```ts
+import { Duration } from "@stackra/contracts";
+import { trustedLicenceStanding, trustedLicenceTime, type LicenceClockStore } from "@stackra/licensing";
+
+const store: LicenceClockStore = {
+  read: async () => {
+    const saved = await db.get("licence_clock"); // an ISO string, or null before the first write
+    return saved === null ? undefined : new Date(saved);
+  },
+  write: (at) => db.set("licence_clock", at.toISOString()),
+};
+
+const trusted = await trustedLicenceTime(store, {
+  now: clock.now(),
+  tolerance: Duration.seconds(config.clockToleranceSeconds), // 300 by default
+  licence, // its signed `issued` is a floor
+  verifiedAt, // optional: a time an online check vouched for; it resets the mark
+});
+trustedLicenceStanding(licence, Duration.days(14), trusted); // at most `grace` while `trusted.rolledBack`
+```
 
 ## The opt-in online check
 

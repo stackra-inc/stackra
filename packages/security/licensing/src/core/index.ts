@@ -24,6 +24,8 @@ export { generateInstallKey } from "#core/functions/generate-install-key.functio
 export { installSigner } from "#core/functions/install-signer.function";
 export { licenceStanding } from "#core/functions/licence-standing.function";
 export { signUsageReport } from "#core/functions/sign-usage-report.function";
+export { trustedLicenceStanding } from "#core/functions/trusted-licence-standing.function";
+export { trustedLicenceTime } from "#core/functions/trusted-licence-time.function";
 export { usageReportMessage } from "#core/functions/usage-report-message.function";
 export { verifyLicenceFile } from "#core/functions/verify-licence-file.function";
 export { LicenceIssuer } from "#core/ports/licence-issuer.port";
@@ -35,6 +37,9 @@ export type { Licence } from "#core/types/licence.type";
 export type { LicenceDraft } from "#core/types/licence-draft.type";
 export type { LicenceFileOptions } from "#core/types/licence-file-options.type";
 export type { LicenceKeyCheck } from "#core/types/licence-key-check.type";
+export type { LicenceClockStore } from "#core/types/licence-clock-store.type";
 export type { LicenceKeyCheckOptions } from "#core/types/licence-key-check-options.type";
 export type { SignedUsageReport } from "#core/types/signed-usage-report.type";
+export type { TrustedLicenceTime } from "#core/types/trusted-licence-time.type";
+export type { TrustedLicenceTimeOptions } from "#core/types/trusted-licence-time-options.type";
 export type { UsageReportPayload } from "#core/types/usage-report-payload.type";

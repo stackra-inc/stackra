@@ -43,7 +43,24 @@ chose Keygen for the licence store and a small verifier that we write ourselves.
 
 planned — `@stackra/licensing` verifies signatures and expiry in its tests; the billing webhook is covered by a contract test.
 
-## Alternatives
+## Amendment 2026-12-09 (STA-3976): the offline standing runs on a trusted time
+
+The security audit of 9 December 2026 (registry lane, F9) found that the offline standing of decision 4 trusted the
+install's local clock: setting it back kept an expired licence `active` for ever. Decisions 4 and 5 stay (soft
+enforcement, no phone-home); the standing now runs on a trusted time:
+
+- `licenceStanding` treats a time earlier than the licence file's signed `issued` as `issued`. A clock set before the
+  file existed is behind for sure, and needs no state to detect.
+- `trustedLicenceTime(store, { now, tolerance, licence, verifiedAt })` keeps a **high-water mark**, the latest trusted
+  time the install has seen, in a `LicenceClockStore` the host implements over storage that survives a restart. The
+  standing runs at the latest of the local clock, the mark, `issued` and a time a server vouched for (an opt-in online
+  check); the result is written back. A verified time replaces the mark, even backwards, so a mark pushed forward by a
+  clock set too far ahead heals at the next online check.
+- A local clock behind that floor by more than `LicensingConfig.clockToleranceSeconds` (300 by default, a dashboard
+  setting) is reported as `rolledBack`. `trustedLicenceStanding` then holds the standing at `grace` at most, so the
+  admin sees the warning; it never deletes or hides data (decision 4).
+- A host that cannot persist a mark keeps the `issued` floor only; a store that loses the mark loses the protection,
+  never the licence.
 
 - Our own licence store: rejected; Keygen covers it.
 - Phone-home checks: rejected by PK15.
