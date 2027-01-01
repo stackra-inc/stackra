@@ -297,6 +297,85 @@
                   }
                 }
               }
+            },
+            "tunnels": {
+              "type": "object",
+              "description": "Remotely managed Cloudflare Tunnels by name, and the public hostnames each serves (STA-3856). For every hostname of an environment, `runway dns apply` keeps a proxied CNAME `<hostname>` -> `<id>.cfargotunnel.com` (marked `managed-by: runway <project>/<environment>` in its comment) and an ingress rule before the tunnel's catch-all; it adopts an identical record it did not create, and never changes or removes a record without its mark.",
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "hostnames"],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "description": "The tunnel's id, a lower-case UUID: every hostname's CNAME points at `<id>.cfargotunnel.com`."
+                  },
+                  "hostnames": {
+                    "type": "array",
+                    "minItems": 1,
+                    "description": "The public hostnames the tunnel routes, each one ingress rule.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["hostname", "service"],
+                      "properties": {
+                        "hostname": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9-]+\\.)+[a-z]{2,}$",
+                          "description": "The full host name, lower case, under a `zones` entry (`id.staging.figentra.com`)."
+                        },
+                        "service": {
+                          "type": "string",
+                          "pattern": "^(?:https?|tcp|ssh|rdp):\\/\\/\\S+$",
+                          "description": "The origin cloudflared forwards to on the tunnel's host (`http://zitadel:8080`)."
+                        },
+                        "environments": {
+                          "type": "array",
+                          "minItems": 1,
+                          "description": "The environments the hostname exists in; absent, every environment.",
+                          "items": {
+                            "enum": ["dev", "preview", "staging", "production"]
+                          }
+                        },
+                        "originRequest": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "The origin connection settings Runway writes into the rule, cloudflared's names.",
+                          "properties": {
+                            "http2Origin": {
+                              "type": "boolean",
+                              "description": "Speak HTTP/2 to the origin (ZITADEL needs it)."
+                            },
+                            "noTLSVerify": {
+                              "type": "boolean",
+                              "description": "Accept the origin's certificate without checking it."
+                            },
+                            "originServerName": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The server name the origin's certificate is checked against."
+                            },
+                            "httpHostHeader": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "The Host header sent to the origin."
+                            },
+                            "connectTimeout": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "Seconds to wait for the TCP connection to the origin."
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },

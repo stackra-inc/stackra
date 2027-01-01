@@ -25,6 +25,8 @@
  *           built-in defaults, before this schema checks the file (`resolveRootRunway`), so it is only typed here.
  *           The engine block under `providers` is removed in 0.34.0 (owner: "hard remove now"): not typed here, and
  *           `parseRunway` refuses a root that holds it with one specific issue (`ENGINE_BLOCK_REMOVED`).
+ *           `providers.cloudflare.tunnels` (STA-3856) declares remotely managed tunnels and their hostnames; each
+ *           hostname must sit under a declared zone and belong to one tunnel only (`runway dns` reads them).
  *           A `service_principal` resource names its `key`, `id` and `caller` once across the resources (STA-3586).
  *           `probes.service` is a member key in snake case (as gen's `folderKey` writes it), closed and optional: it
  *           names the member of a host app that serves that app's health probes. `stackra gen` reads it (with its
@@ -36,11 +38,14 @@
  *                     (decisions 4 and 5: the cloud dimension and GCP), ADR 0401 (GCP projects as `{ id, number }`), ADR 0441 (decision 3: `surfaces` and `mobile`),
  *                     ADR 0453 (decision 6: `providers.npm.registry`, the Stackra registry the release workflow publishes to);
  *                     ADR 0091 (amendment of 2026-12-05: `probes.service`, STA-3274); ADR 0209 (decision 3: service
- *                     principals, STA-3586); ADR 0525 (amendment of 2026-12-09: the `vault` section, STA-3858).
+ *                     principals, STA-3586); ADR 0525 (amendment of 2026-12-09: the `vault` section, STA-3858);
+ *                     STA-3856 (`providers.cloudflare.tunnels`, the tunnel hostnames whose DNS record and ingress
+ *                     rule `runway dns` owns).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
+import { CLOUDFLARE_TUNNEL_SCHEMA } from "#core/constants/cloudflare-tunnel-schema.constant";
 import { EDGE_SECTION_SCHEMA } from "#core/constants/edge-section-schema.constant";
 import { GITHUB_SECTION_SCHEMA } from "#core/constants/github-section-schema.constant";
 import { MOBILE_APP_SCHEMA } from "#core/constants/mobile-app-schema.constant";
@@ -173,6 +178,13 @@ export const ROOT_RUNWAY_SCHEMA = z
             zones: z.record(z.string(), ZONE_SCHEMA).optional(),
             // Non-Worker DNS only: Worker hosts stay in wrangler and Runway (ADR 0519).
             records: z.array(DNS_RECORD_SCHEMA).optional(),
+            // Tunnel hostnames whose CNAME and ingress rule `runway dns` owns (STA-3856).
+            tunnels: z
+              .record(
+                z.string().regex(/^[a-z][a-z0-9-]*$/, "Expected a lower-case tunnel name"),
+                CLOUDFLARE_TUNNEL_SCHEMA,
+              )
+              .optional(),
           })
           .optional(),
         github: GITHUB_SECTION_SCHEMA.optional(),
@@ -244,6 +256,27 @@ export const ROOT_RUNWAY_SCHEMA = z
           path: ["providers", "cloudflare", "records", index, "name"],
           message: `${record.name} is under no zone in providers.cloudflare.zones`,
         });
+    // A tunnel hostname lives in a declared zone too, and is routed by one tunnel only: two rules for one name would
+    // leave which origin answers to the order `runway dns` happened to write them in (STA-3856).
+    const routed = new Map<string, string>();
+    for (const [name, tunnel] of Object.entries(root.providers?.cloudflare?.tunnels ?? {}))
+      for (const [index, entry] of tunnel.hostnames.entries()) {
+        const path = ["providers", "cloudflare", "tunnels", name, "hostnames", index, "hostname"];
+        if (!zones.some((zone) => entry.hostname.endsWith(`.${zone}`)))
+          context.addIssue({
+            code: "custom",
+            path,
+            message: `${entry.hostname} is under no zone in providers.cloudflare.zones`,
+          });
+        const first = routed.get(entry.hostname);
+        if (first === undefined) routed.set(entry.hostname, name);
+        else
+          context.addIssue({
+            code: "custom",
+            path,
+            message: `${entry.hostname} is already a hostname of the tunnel ${first}`,
+          });
+      }
     // One PDF engine per runway: its consumers read it under DocumentsConfig's fixed names, which two would share.
     const engines = Object.entries(root.resources ?? {}).filter(
       ([, resource]) => resource.kind === ResourceKind.Gotenberg,

@@ -266,6 +266,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/identity",
             "runway/data",
             "runway/resources",
+            "runway/dns",
             "runway/env-check",
             "runway/env-orphans",
             "runway/evidence",

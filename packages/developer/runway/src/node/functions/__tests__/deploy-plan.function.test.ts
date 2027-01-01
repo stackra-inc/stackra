@@ -1,18 +1,21 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `deployPlan` and `readRunways`: the build-order targets with their workflows, the CI names and
- *          the names to sync, never a value; and the repository's own runway, whose caller workflows all exist.
+ *          the names to sync, never a value; and the repository's own runway, whose caller workflows all exist; the
+ *          record and rule of each tunnel hostname when the root declares tunnels, and no `dns` key when it does not.
  * Boundary: test only; reads this repository's runways, writes nothing.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0170; STA-268.
+ * Governing contract: ADR 0022 (test placement); ADR 0170; STA-268; STA-3856.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "@stackra/testing";
 
+import { tunnelRunway } from "#core/functions/__tests__/fixtures/tunnel-runway.fixture";
 import { deployPlan } from "#node/functions/deploy-plan.function";
 import { readRunways } from "#node/functions/read-runways.function";
+import type { DeployRunways } from "#node/types/deploy-runways.type";
 import { repositoryRoot } from "#node/functions/repository-root.function";
 
 import { MEMBERS, ROOT_RUNWAY } from "./fixtures/deploy-runways.fixture";
@@ -96,5 +99,20 @@ describe("deployPlan", () => {
         "turbo-cache",
       ]),
     );
+  });
+
+  it("shows the record and rule of each tunnel hostname, and no dns key without tunnels (STA-3856)", () => {
+    const root = tunnelRunway() as DeployRunways["root"];
+    expect(deployPlan("staging", { root, members: [] }).dns).toEqual([
+      {
+        record:
+          "CNAME id.staging.figentra.com → 61de042f-686a-45b6-a33d-eff2722803ab.cfargotunnel.com (proxied)",
+        ingress:
+          "id.staging.figentra.com → http://zitadel:8080 (http2Origin) on tunnel ops-figentra",
+        mark: "managed-by: runway figentra/staging",
+      },
+    ]);
+    expect(deployPlan("production", { root, members: [] }).dns).toEqual([]);
+    expect("dns" in deployPlan("production", { root: ROOT_RUNWAY, members: MEMBERS })).toBe(false);
   });
 });
