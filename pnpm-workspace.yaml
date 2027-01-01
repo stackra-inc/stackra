@@ -308,9 +308,9 @@ catalogs:
     react-native-svg: 15.15.4
     "@gorhom/bottom-sheet": 5.2.14
     heroui-native: 1.0.10
-    # Dates and numbers for @stackra/ui, panel and the apps, pinned to what @heroui/react resolves. HeroUI Native Pro
-    # and its optional peers left core with @stackra-pro/ui (ADR 0461 decision 3, stackra-189).
-    "@internationalized/date": 3.12.4
+    # Numbers for @stackra/ui, panel and the apps, pinned to what @heroui/react resolves (dates are the frontend
+    # catalog's one `@internationalized/date` entry, STA-3936). HeroUI Native Pro and its optional peers left core with
+    # @stackra-pro/ui (ADR 0461 decision 3, stackra-189).
     "@internationalized/number": 3.6.9
     # Free native charts of @stackra/ui/native (a dev dependency there) and the mobile showcase (STA-1371, c6). Skia
     # at Expo SDK 57's bundled version. MIT.

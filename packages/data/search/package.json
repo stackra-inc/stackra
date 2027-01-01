@@ -114,11 +114,11 @@
     "@stackra/model": "workspace:*",
     "@stackra/outbox": "workspace:*",
     "@stackra/settings": "workspace:*",
-    "@stackra/tenancy": "workspace:*",
     "@stackra/validation": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@stackra/tenancy": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",

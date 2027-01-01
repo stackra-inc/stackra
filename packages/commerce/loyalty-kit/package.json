@@ -145,7 +145,6 @@
     "@stackra/panel": "workspace:*",
     "@stackra/queue": "workspace:*",
     "@stackra/scheduler": "workspace:*",
-    "@stackra/search": "workspace:*",
     "@stackra/settings": "workspace:*",
     "@stackra/tenancy": "workspace:*",
     "@stackra/ui": "workspace:*",
@@ -157,6 +156,7 @@
   "devDependencies": {
     "@stackra/integrations": "workspace:*",
     "@stackra/locking": "workspace:*",
+    "@stackra/search": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",

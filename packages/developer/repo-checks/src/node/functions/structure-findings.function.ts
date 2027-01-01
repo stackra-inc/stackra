@@ -5,7 +5,8 @@
  *          the runway schemas and files, member imports, raw SQL reasons, no platform actor made as a fallback in
  *          the runtime packages (ADR 0495, STA-3981), the Expo form factor and window sizing, the
  *          native module packages (ADR 0478), the Workers driver import closure (ADR 0542 amendment of 2026-12-09), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
- *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
+ *          per member its manifest, required files and service shape, no `@stackra/*` dependency of a published
+ *          package that only its tests import (`test-only-dependency`, STA-3936), a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), memory and ephemeral config defaults (`dev-only-defaults`,
  *          ADR 0541 amendment of 2026-12-09), and in the Stackra repository its npm and
  *          `stackra` metadata; each member's threat model, required of the security-relevant ones in the Stackra
@@ -37,6 +38,7 @@ import { checkThreatModel } from "#node/functions/check-threat-model.function";
 import { checkThreatModelIndex } from "#node/functions/check-threat-model-index.function";
 import { needsThreatModel } from "#node/functions/needs-threat-model.function";
 import { checkImports } from "#node/functions/check-imports.function";
+import { checkTestOnlyDependencies } from "#node/functions/check-test-only-dependencies.function";
 import { checkIosFormFactor } from "#node/functions/check-ios-form-factor.function";
 import { checkIsolationTier } from "#node/functions/check-isolation-tier.function";
 import { checkDevOnlyDefaults } from "#node/functions/check-dev-only-defaults.function";
@@ -257,6 +259,33 @@ export async function structureFindings(
       );
   }
   for (const p of files.filter(isMemberSource)) report("imports", "", checkImports(p, text(p)));
+  // STA-3936: a published package lists no @stackra dependency in `dependencies` that only its tests import. gen's
+  // output is read too when gen has run, since generated wiring may import a package `src/` never does.
+  for (const { dir } of members.filter((member) => member.dir.startsWith("packages/"))) {
+    const manifest = maybe(`${dir}/package.json`);
+    if (manifest === undefined) continue;
+    const { dependencies } = JSON.parse(manifest) as { dependencies?: Record<string, string> };
+    const own = files.filter(
+      (f) => f.startsWith(`${dir}/`) && /\.[cm]?[jt]sx?$/.test(f) && !f.includes("/node_modules/"),
+    );
+    const genDir = join(root, dir, ".stackra");
+    const generated = existsSync(genDir)
+      ? readdirSync(genDir, { recursive: true, encoding: "utf8" }).map(
+          (f) => `${dir}/.stackra/${f}`,
+        )
+      : [];
+    report(
+      "test-only-dependency",
+      dir,
+      checkTestOnlyDependencies(
+        { dir, ...(dependencies === undefined ? {} : { dependencies }) },
+        [...own, ...generated.filter((f) => /\.[cm]?[jt]sx?$/.test(f))].map((path) => ({
+          path,
+          text: text(path),
+        })),
+      ),
+    );
+  }
   // ADR 0542 Enforcement: a `./worker` entry reaches no Node-only module and no `./node` entry.
   for (const p of files.filter(isMemberSource))
     report("worker-imports", "", checkWorkerImports(p, text(p)));
