@@ -31,6 +31,20 @@
     },
   ],
   "kv_namespaces": [{ "binding": "CACHE", "id": "00000000000000000000000000000000" }],
+  // Rate limits per client address (CF-Connecting-IP, an IPv6 address by its /64), per data centre (STA-3976 F5, the
+  // 9 December security audit). Configuration, not code: src/http/serve-registry.ts refuses to start without all three
+  // (503 registry_misconfigured), so the limits never silently disappear. `namespace_id` is any account-unique integer.
+  "ratelimits": [
+    // Every GET and HEAD. A full `pnpm install` of the framework is a few hundred packuments and tarballs; 6000 a
+    // minute leaves room for a build box running several installs at once behind one address.
+    { "name": "READ_LIMIT", "namespace_id": "3976001", "simple": { "limit": 6000, "period": 60 } },
+    // Every write (OIDC exchange, publish, dist-tags, the licence API). A release publishes each package with two
+    // writes (exchange, PUT), so 600 a minute covers a whole release train from one runner.
+    { "name": "WRITE_LIMIT", "namespace_id": "3976002", "simple": { "limit": 600, "period": 60 } },
+    // A tarball unpacked for an anonymous browser read (README or cover, cache misses only). Each one is a gunzip of
+    // up to REGISTRY_MAX_BROWSE_UNPACKED_BYTES, so it gets its own small budget.
+    { "name": "UNPACK_LIMIT", "namespace_id": "3976003", "simple": { "limit": 60, "period": 60 } },
+  ],
   // Every limit and TTL is a setting (ADR 0453 decision 19); src/settings/read-settings.ts refuses a missing one.
   "vars": {
     // The main host: what a URL in an answer names when the request came in on no listed host (ADR 0025).
@@ -44,19 +58,30 @@
     "REGISTRY_MAX_TARBALL_BYTES": 52428800,
     // The unpacked size a tarball may reach while the publish checks read it (a gzip bomb guard).
     "REGISTRY_MAX_UNPACKED_BYTES": 104857600,
+    // The unpacked size an anonymous browser read (README, declared cover) may reach: 32 MiB. A bigger archive shows
+    // no README and its generated cover, so no visitor can make the Worker unpack 100 MiB (STA-3976 F5).
+    "REGISTRY_MAX_BROWSE_UNPACKED_BYTES": 33554432,
     // The largest cover or icon a package may declare for its browser card (`stackra.cover`, `stackra.icon`); a
     // bigger one is not served and the card keeps its generated cover (STA-3826). 1 MiB.
     "REGISTRY_MAX_COVER_BYTES": 1048576,
     // registry.publishTokenSeconds: the OIDC-exchanged publish token lives 15 minutes.
     "REGISTRY_PUBLISH_TOKEN_SECONDS": 900,
-    // registry.tokenCacheSeconds: a licence check is cached this long per data centre (the revocation bound).
-    "REGISTRY_TOKEN_CACHE_SECONDS": 60,
-    // registry.licence.graceDays and registry.licence.maxTokens.
-    "REGISTRY_LICENCE_GRACE_DAYS": 14,
+    // registry.tokenCacheSeconds: a licence check is cached this long per data centre, in the registry's own named
+    // cache (the revocation bound). A licence API change also drops the entries in the data centre that served it.
+    // 15 s since the 9 December security audit (was 60 s, STA-3976 F4).
+    "REGISTRY_TOKEN_CACHE_SECONDS": 15,
+    // registry.licence.graceDays: how long an expired licence still installs. 3 days since the 9 December security
+    // audit (was 14, STA-3976 F4): long enough for a renewal webhook to arrive, short enough that a lapsed
+    // subscription stops. Suspended and revoked licences get no grace at all.
+    "REGISTRY_LICENCE_GRACE_DAYS": 3,
+    // registry.licence.maxTokens.
     "REGISTRY_LICENCE_MAX_TOKENS": 20,
     "REGISTRY_OIDC_ISSUER": "https://token.actions.githubusercontent.com",
     // The GitHub OIDC key set stays in KV this long.
     "REGISTRY_OIDC_KEYS_SECONDS": 3600,
+    // An unknown key id refetches the key set at most once in this many seconds (at least 60, KV's shortest expiry),
+    // so tokens with made-up key ids cannot make the Worker hammer GitHub (STA-3976 F5).
+    "REGISTRY_OIDC_REFETCH_SECONDS": 60,
     // Cache-Control max-age of an open packument.
     "REGISTRY_OPEN_PACKUMENT_MAX_AGE": 60,
     "REGISTRY_CATALOGUE_MAX_LIMIT": 100,

@@ -65,7 +65,7 @@ describe("licenceRefusal", () => {
   });
 
   it("keeps access inside the grace days", () => {
-    expect(refuse({ expiresAt: "2026-10-14T00:00:00.000Z" })).toBeNull();
+    expect(refuse({ expiresAt: "2026-10-25T00:00:00.000Z" })).toBeNull();
   });
 });
 

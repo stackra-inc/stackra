@@ -3,7 +3,7 @@
  * Purpose: `PublisherRow`: A `publishers` row: the trusted publisher of a scope.
  * Boundary: types only.
  * Runtime: worker
- * Governing contract: ADR 0453 (decision 3).
+ * Governing contract: ADR 0453 (decisions 3 and 6, as amended 2026-12-09: names per publisher, STA-3976).
  */
 
 /** A `publishers` row: the trusted publisher of a scope. */
@@ -22,4 +22,9 @@ export interface PublisherRow {
   readonly ref: string;
   /** The GitHub deployment environment the job must use. */
   readonly environment: string;
+  /**
+   * The names this publisher may publish: a JSON array of exact names or `*`-ended prefixes (migration 0022). Read
+   * only through `publisherCovers`, which fails closed on a missing, empty or malformed list.
+   */
+  readonly names: string;
 }

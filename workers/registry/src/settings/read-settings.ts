@@ -93,6 +93,7 @@ export function readSettings(env: RegistryEnv): RegistrySettings {
     readOnly: env.REGISTRY_READ_ONLY === "true",
     maxTarballBytes: count(env, "MAX_TARBALL_BYTES"),
     maxUnpackedBytes: count(env, "MAX_UNPACKED_BYTES"),
+    maxBrowseUnpackedBytes: count(env, "MAX_BROWSE_UNPACKED_BYTES"),
     maxCoverBytes: count(env, "MAX_COVER_BYTES"),
     publishTokenSeconds: count(env, "PUBLISH_TOKEN_SECONDS"),
     tokenCacheSeconds: count(env, "TOKEN_CACHE_SECONDS"),
@@ -100,6 +101,8 @@ export function readSettings(env: RegistryEnv): RegistrySettings {
     licenceMaxTokens: count(env, "LICENCE_MAX_TOKENS"),
     oidcIssuer: text(env, "OIDC_ISSUER"),
     oidcKeysSeconds: count(env, "OIDC_KEYS_SECONDS"),
+    // KV refuses an expiry under 60 seconds, so the refetch marker needs at least that.
+    oidcRefetchSeconds: count(env, "OIDC_REFETCH_SECONDS", 60),
     openPackumentMaxAge: count(env, "OPEN_PACKUMENT_MAX_AGE"),
     catalogueMaxLimit: count(env, "CATALOGUE_MAX_LIMIT"),
     licenceDocsUrl: text(env, "LICENCE_DOCS_URL"),

@@ -19,6 +19,7 @@ const PUBLISHER: PublisherRow = {
   workflow: ".github/workflows/release.yml",
   ref: "refs/heads/main",
   environment: "release",
+  names: '["@stackra/*"]',
 };
 
 const DIGESTS = { sha256: "a256", sha512: "a512" };

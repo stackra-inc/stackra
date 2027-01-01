@@ -194,6 +194,18 @@ export class LicenceStore {
       .bind(now, action, licenceId, actor, key);
   }
 
+  /**
+   * The SHA-256 hashes of every token of a licence, revoked ones included: the keys under which the edge cache may
+   * still hold an answer for them (STA-3976 F4).
+   */
+  async tokenHashes(licenceId: string): Promise<string[]> {
+    const { results } = await this.db
+      .prepare("SELECT hash FROM licence_tokens WHERE licence_id = ?1")
+      .bind(licenceId)
+      .all<{ hash: string }>();
+    return results.map((row) => row.hash);
+  }
+
   /** Runs one call's statements in one transaction. */
   async commit(statements: D1Statement[]): Promise<void> {
     await this.db.batch(statements);

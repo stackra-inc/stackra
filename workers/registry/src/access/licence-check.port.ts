@@ -12,4 +12,10 @@ import type { LicenceView } from "#src/interfaces/licence-view.interface";
 export interface LicenceCheck {
   /** The licence of a token, or null when the token is unknown or revoked. */
   check: (token: string) => Promise<LicenceView | null>;
+  /**
+   * Drops any cached answer for these token hashes (SHA-256 hex), so a licence change reaches reads at once in this
+   * data centre; other data centres follow within REGISTRY_TOKEN_CACHE_SECONDS (STA-3976 F4). A check with no cache
+   * leaves it out.
+   */
+  forget?: (tokenHashes: readonly string[]) => Promise<void>;
 }

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the signer: signatures over `<name>@<version>:<integrity>` verify with node:crypto against
  *          the listed SPKI key, the keyid is npm's `SHA256:` form, rotated keys stay listed with their expiry, and
- *          `p1363ToDer` encodes high-bit and zero-led integers.
+ *          `p1363ToDer` encodes high-bit and zero-led integers; the signing key is imported non-extractable and its
+ *          public point is read from the PKCS#8 itself (STA-3976 F7).
  * Boundary: pure Web Crypto; keys generated per test.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decision 9).
@@ -11,6 +12,7 @@ import { createHash, createPublicKey, generateKeyPairSync, verify } from "node:c
 
 import { createSigner } from "#src/signing/create-signer";
 import { p1363ToDer } from "#src/signing/p1363-to-der";
+import { publicPointOfPkcs8 } from "#src/signing/public-point-of-pkcs8";
 
 const newPem = () =>
   generateKeyPairSync("ec", { namedCurve: "P-256" })
@@ -63,5 +65,34 @@ describe("p1363ToDer", () => {
     const der = p1363ToDer(raw);
     expect([...der.subarray(0, 5)]).toEqual([0x30, 0x26, 0x02, 0x21, 0x00]);
     expect([...der.subarray(-3)]).toEqual([0x02, 0x01, 0x01]);
+  });
+});
+
+describe("the signing key is non-extractable (STA-3976 F7)", () => {
+  it("imports the PKCS#8 key with extractable false and lists the same public key node derives", async () => {
+    const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const pem = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const imports = vi.spyOn(crypto.subtle, "importKey");
+    const signer = await createSigner(pem, null, []);
+    const pkcs8Imports = imports.mock.calls.filter(([format]) => format === "pkcs8");
+    // The PKCS#8 node writes carries its public point, so the private key is imported once, non-extractable.
+    expect(pkcs8Imports).toHaveLength(1);
+    expect(pkcs8Imports[0]?.[3]).toBe(false);
+    imports.mockRestore();
+    const spki = pair.publicKey.export({ type: "spki", format: "der" });
+    expect(signer.keys()[0]?.key).toBe(Buffer.from(spki).toString("base64"));
+  });
+
+  it("reads the public point from a PKCS#8 key, and none from bytes that are not one", () => {
+    const pair = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const der = new Uint8Array(pair.privateKey.export({ type: "pkcs8", format: "der" }));
+    const jwk = pair.publicKey.export({ format: "jwk" });
+    const point = publicPointOfPkcs8(der);
+    expect(point?.[0]).toBe(4);
+    expect(Buffer.from(point?.slice(1, 33) ?? []).toString("base64url")).toBe(jwk.x);
+    expect(Buffer.from(point?.slice(33) ?? []).toString("base64url")).toBe(jwk.y);
+    expect(publicPointOfPkcs8(new Uint8Array([0x30, 0x03, 0x02, 0x01, 0x00]))).toBeNull();
+    expect(publicPointOfPkcs8(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(publicPointOfPkcs8(der.slice(0, 20))).toBeNull();
   });
 });

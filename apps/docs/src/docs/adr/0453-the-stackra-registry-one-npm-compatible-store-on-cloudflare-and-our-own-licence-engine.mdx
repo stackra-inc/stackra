@@ -1,9 +1,16 @@
 ---
 title: "0453 — The Stackra registry: one npm-compatible store on Cloudflare for packages, skills, agents, MCP servers and plugins, with our own licence engine"
-description: "Accepted, amended by 0461, 0514, 0522, 0527 · 2026-10-27 · amended 2026-11-26 (registry.figentra.com, packs)"
+description: "Accepted, amended by 0461, 0514, 0522, 0527 · 2026-10-27 · amended 2026-11-26 (registry.figentra.com, packs) · amended 2026-12-09 (security audit hardening)"
 ---
 
 {/* Stackra file contract. Purpose: ADR 0453, the Stackra registry: its host, the workers/registry member, the R2, D1 and KV split, the npm protocol surface, CI-only publish through GitHub OIDC, integrity and registry signatures, the read rules of the @stackra and @stackra-pro scopes, the `stackra.kind` values and the catalogue API, the licence model and the OS billing hook, the optional npmjs mirror and the retirement of npm.figentra.com. Boundary: decision text only; the Worker is built by stackra-182, the licence engine by stackra-183, the CLI kinds by stackra-184, the release and template switch by stackra-185. Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0024, 0077, 0173, 0177, 0178, 0284, 0316, 0349; STA-1333. Amendment note from ADR 0461 added by stackra-90 (2026-10-28). */}
+
+<Note>
+  Amended 2026-12-09 (STA-3976, the 9 December security audit): decision 6 now matches a publisher
+  **per package name** as well as per scope; dist-tags may not look like semver ranges; the licence
+  cache, grace days, rate limits, the signing key and the audit log are hardened. See the amendment
+  of 2026-12-09 below.
+</Note>
 
 <Note>
   Amended 2026-11-06 by [0527](/adr/0527-operated-workers-and-namespaces-as-data) (repo standards):
@@ -445,6 +452,44 @@ Cloudflare account. He put the naming and the order to the CTO, who ruled the sa
 
 - **Removal.** Deleting any `stackra-*` Worker, or retiring any `*.stackra.figentra.com` host other than the
   permanent registry and static aliases, needs **the owner's explicit go, recorded on STA-2824**.
+
+## Amendment 2026-12-09 (security audit, STA-3976): registry hardening
+
+The 9 December security and SOC 2 audit (platform `reports/stackra/standards/security-soc2-audit-2026-12-09.md`,
+registry lane) found that the registry's controls were sound but several were wider than they needed to be. The owner
+approved fixing every finding. This amendment records the decisions; the provenance verification (F2) has its own
+amendment, and the Turbo cache (F1, STA-3969) is ADR 0026's.
+
+- **Decision 6, as amended: publishers per name (F3).** A `publishers` row now carries `names`, a JSON array of exact
+  package names or `*`-ended prefixes inside its scope (migration `0022_publisher_names.sql`). The OIDC exchange and
+  the publish both require the name to be covered (`publisherCovers`), and a row with no names (the column default)
+  publishes nothing. The repository that owns a scope keeps it whole (`@stackra/*`, `@stackra-pro/*`); the template
+  publishes only `@stackra/starter`; each product repository publishes only `@figentra/<product>-*` (or its one
+  name). Adding a package outside a row's list is a new migration that widens that row, reviewed like any other.
+- **Decision 6: dist-tags.** A dist-tag starts with a letter, uses letters, digits, `.`, `_` and `-`, and may not look
+  like a semver range (`1.x`, `v2`, `x`), on the dist-tag route and in a publish body. npm resolves a spec as a tag
+  first, so a range-shaped tag would hijack that range. Removing such a tag stays allowed. A "newer only" rule for
+  `latest` was considered and not adopted: the release workflows already move `latest` only forward.
+- **Decision 13: the licence cache (F4).** The cache is the registry's own named cache, never the zone-wide
+  `caches.default`; `REGISTRY_TOKEN_CACHE_SECONDS` is 15 (was 60) and `REGISTRY_LICENCE_GRACE_DAYS` is 3 (was 14).
+  A licence API change drops that licence's cached tokens in the data centre that served it, so a revocation is seen
+  there at once and everywhere within 15 seconds.
+- **Decision 19: limits (F5).** Three Workers rate limiting bindings, per client address (an IPv6 address by its
+  /64) and data centre, are configuration in wrangler.jsonc: reads, writes and anonymous unpacks. A missing binding
+  is `registry_misconfigured`, so the limits fail closed. An unknown OIDC `kid` refetches GitHub's key set at most once
+  per `REGISTRY_OIDC_REFETCH_SECONDS`. An anonymous README or cover read unpacks at most
+  `REGISTRY_MAX_BROWSE_UNPACKED_BYTES` (32 MiB), is counted before the gunzip, and every outcome is cached so a version
+  is unpacked once. The publish body is read as a capped stream; `Content-Length` is only a hint.
+- **Decision 7: atomic storage (F6).** The tarball and its bundle are written with an R2 conditional put
+  (`If-None-Match: *`): of two racing publishes only one writes, and the other compares the stored SHA-256.
+- **Decision 9: the signing key (F7).** `REGISTRY_SIGNING_KEY` is imported non-extractable; its public half is read
+  from the PKCS#8's own `publicKey` field.
+- **Decision 3: the audit log (F8).** `audit_events` is append-only: triggers refuse UPDATE and DELETE (migration
+  `0023_audit_events_append_only.sql`). Exporting the log off the platform, with signed anchors, is the audit-trail work
+  of STA-3977.
+
+Enforcement: the Worker's tests (`publisher-names`, `publish-hardening`, `rate-limits`, `licence-cache` and the signer
+tests) and the migrations run in every test through node:sqlite.
 
 ## Supersedes and sources
 

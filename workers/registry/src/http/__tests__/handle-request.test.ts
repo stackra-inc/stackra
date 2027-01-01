@@ -481,7 +481,7 @@ describe("handleRequest", () => {
       );
       registry.licences.licences.set(
         "stkl_g",
-        activeLicence({ expiresAt: "2026-10-20T00:00:00.000Z" }),
+        activeLicence({ expiresAt: "2026-10-25T00:00:00.000Z" }),
       );
       expect((await registry.request("/@stackra-pro/sync", { token: "stkl_s" })).status).toBe(403);
       expect((await registry.request("/@stackra-pro/sync", { token: "stkl_e" })).status).toBe(403);
