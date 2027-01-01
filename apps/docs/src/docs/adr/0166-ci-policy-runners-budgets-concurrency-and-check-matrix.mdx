@@ -41,6 +41,25 @@ queue, and `.github/rulesets/main.json` holds the `main` ruleset with its `merge
 (rule `workflow-triggers`, `checkWorkflowTriggers` in `@stackra/repo-checks`, STA-256) refuses a macOS, Windows or larger
 runner, an EAS build or a device farm run on a branch push, pull request or merge queue trigger.
 
+## Amendment 2026-12-09: one gate definition, run locally by `pnpm verify:ci` (STA-3938)
+
+The standards audit of 2026-12-09 (dimension 8.2) found that `pnpm verify` and the Quality Gate ran different checks:
+`verify` ran the unit tests, which the gate does not, and none of the gate's OSV scan, workflow lint, commitlint, gen
+drift, HTTP contract, Squawk, env-name or secrets-scan steps. A branch green on `verify` could fail the gate.
+
+1. **ci.yml is the one gate definition.** `pnpm verify:ci` runs `tools/scripts/gate-run.mjs`, which reads the
+   `dependency-scan` and `gate` jobs of `.github/workflows/ci.yml` and runs each `run:` step in order, with its `env:`
+   and `if:`, as a manual run (`workflow_dispatch`) on the whole tree, inside `mise exec` with the job's own toolchain
+   list. No list of steps is copied anywhere else.
+2. **Skips are named.** Action steps (checkout, mise, the sops decrypts) and steps whose `if:` is false on a manual
+   run (the merge-queue guard, the Linear key check with commitlint, the changeset check) are skipped; each is listed
+   with its reason in `tools/scripts/__tests__/gate-run.test.mjs`.
+3. **Guard.** That test, in `pnpm validate`, plans ci.yml against package.json: a new gate step that would be skipped
+   without a listed reason, an expression the runner cannot read, a `pnpm <script>` a gate step calls that package.json
+   lacks, or one of the gate-only checks above missing from the local run fails it.
+4. `pnpm verify` stays the developer loop (format, changesets, lint, typecheck, unit tests, build, validate,
+   boundaries, knip) and `pnpm verify:box` adds the integration tier and the coverage floors.
+
 ## Alternatives
 
 - Self-hosted runners now: rejected by CI1 until spend justifies them.
