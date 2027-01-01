@@ -4,14 +4,18 @@
  *          OTLP/JSON (resource `service.name`, ids, parent, kind, nanosecond times, attributes, status, an exception
  *          event on failure); a nested span is the child of the current one; `continueTrace` joins an inbound
  *          `traceparent` (round-trip through `traceparent()`) and stamps the request id; sampling follows the ratio
- *          for a new trace and the caller's flag for a continued one; a failing collector never reaches the work.
+ *          for a new trace and the caller's flag for a continued one; a failing collector never reaches the work; the
+ *          span's ids and the call's correlation id ride in the telemetry context while its work runs (`current()`),
+ *          and a span outside every carrier takes the context's correlation id as its `requestId`.
  * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The ids are the W3C example.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1); ADR 0147 (decision 3); W3C Trace Context.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 1); ADR 0147 (decision 3; amendment of 2026-12-09: one
+ *                     correlation id); W3C Trace Context.
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import { Tracer } from "@stackra/contracts";
+import { currentTelemetryContext, Tracer, withTelemetryContext } from "@stackra/contracts";
+import type { TelemetryContext, TraceIds } from "@stackra/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -230,5 +234,33 @@ describe(OtlpTracerDriver, () => {
     await driver.span("x", {}, async () => undefined);
     await driver.flush();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("lays the span's ids and the call's correlation id into the telemetry context while its work runs", async () => {
+    const driver = tracer();
+    let inside: TelemetryContext | undefined;
+    let ids: TraceIds | undefined;
+    await driver.continueTrace(
+      { traceparent: `00-${TRACE}-${PARENT}-01`, requestId: "req-9" },
+      () =>
+        driver.span("action", {}, async () => {
+          inside = currentTelemetryContext();
+          ids = driver.current();
+        }),
+    );
+    await driver.flush();
+    const [root] = spans(fetch);
+    expect(inside).toEqual({ correlationId: "req-9", traceId: TRACE, spanId: root?.spanId });
+    expect(ids).toEqual({ traceId: TRACE, spanId: root?.spanId });
+    expect(driver.current()).toBeUndefined();
+  });
+
+  it("takes the context's correlation id as requestId for a span outside every carrier", async () => {
+    const driver = tracer();
+    await withTelemetryContext({ correlationId: "req-queue" }, () =>
+      driver.span("job", {}, async () => undefined),
+    );
+    await driver.flush();
+    expect(attributesOf(spans(fetch)[0])).toEqual({ requestId: "req-queue" });
   });
 });

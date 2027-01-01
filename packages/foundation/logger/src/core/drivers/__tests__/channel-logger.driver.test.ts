@@ -3,16 +3,18 @@
  * Purpose: unit tests of the channel `Logger` driver: a driver of the contracts port that derives the channel from the
  *          event, applies the global and per-channel levels and the sample rate (never to warnings and errors),
  *          redacts with the configured extra fields, stamps the clock's time, survives a reporter that throws
- *          without leaking the record, and hands `flush()` on to a reporter that buffers (and to none that does not).
+ *          without leaking the record, hands `flush()` on to a reporter that buffers (and to none that does not), and
+ *          stamps every record with the ids of the telemetry context it was written in (none outside one).
  * Boundary: test only; builds `LoggingConfig` through `buildConfig` as the runtime does, with a fixed clock and an
  *           in-memory reporter.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0147 (decision 1).
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0147 (decision 1;
+ *                     amendment of 2026-12-09: one correlation id).
  */
 import { buildConfig } from "@stackra/config";
 import type { ConfigValues } from "@stackra/config";
 import { kindOf } from "@stackra/container";
-import { Clock, Logger } from "@stackra/contracts";
+import { Clock, Logger, withTelemetryContext } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -205,5 +207,38 @@ describe("ChannelLoggerDriver", () => {
       new FixedClock(),
     );
     await expect(failing.flush()).resolves.toBeUndefined();
+  });
+
+  it("stamps each record with the request, trace, span, tenant and actor of its context", async () => {
+    const { logger, reporter } = setup();
+    const ids = {
+      correlationId: "req_1",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      spanId: "00f067aa0ba902b7",
+      scopeId: "scp_a",
+      actorId: "usr_1",
+    };
+    await withTelemetryContext(ids, async () => {
+      await Promise.resolve();
+      logger.warn("orders.draft_priced", { lines: 3 });
+    });
+    logger.warn("orders.outside");
+    const [inside, outside] = reporter.records;
+    expect(inside).toMatchObject({
+      event: "orders.draft_priced",
+      fields: { lines: 3 },
+      requestId: "req_1",
+      traceId: ids.traceId,
+      spanId: ids.spanId,
+      scopeId: "scp_a",
+      actorId: "usr_1",
+    });
+    expect(outside).toEqual({
+      time: NOW,
+      level: "warn",
+      event: "orders.outside",
+      channel: "orders",
+      fields: {},
+    });
   });
 });

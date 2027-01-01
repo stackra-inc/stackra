@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `sentryEnvelope(error, report)`, the body of one Sentry envelope carrying one error event: the envelope
  *          header, the item header and the event with the error's type, message and stack frames, the refusal code and
- *          the call's correlation id as tags (`code`, `correlation_id`), and the environment and release.
+ *          the call's correlation id and tenant as tags (`code`, `correlation_id`, `scope_id`), the trace context
+ *          (`contexts.trace`: the trace and span the failure happened in, so Sentry links the trace), and the
+ *          environment and release.
  * Boundary: pure. It sends no request context, user, input or breadcrumbs (ADR 0184: telemetry carries no personal
  *           data); a non-Error value is reported by its type only, never its contents. The message passes
  *           `@stackra/logger`'s `redact` first, so a secret shape in it (bearer token, JWT, API key, URL credentials)
@@ -10,7 +12,8 @@
  *           Firefox stack lines, innermost last, as Sentry expects; an unparsable stack sends no frames.
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decisions 5 and 6); ADR 0147 (decision 1: secret detection); ADR 0140 (decision 1:
- *                     `correlationId`); the Sentry envelope protocol.
+ *                     `correlationId`); ADR 0147 (amendment of 2026-12-09: one correlation id); the Sentry envelope
+ *                     protocol.
  */
 import { redact } from "@stackra/logger";
 
@@ -26,6 +29,12 @@ interface Report {
   readonly release: string;
   /** The envelope's `correlationId` the failed call answered with, sent as the `correlation_id` tag. */
   readonly correlationId?: string;
+  /** The trace id of the span the failure happened in, 32 hex; sent with `spanId` as `contexts.trace`. */
+  readonly traceId?: string;
+  /** The span id of the span the failure happened in, 16 hex. */
+  readonly spanId?: string;
+  /** The tenant's scope id, sent as the `scope_id` tag. */
+  readonly scopeId?: string;
 }
 
 /** A stack frame as Sentry reads it. */
@@ -68,7 +77,12 @@ export function sentryEnvelope(error: unknown, report: Report): string {
   const tags = {
     ...(isRefusal(error) ? { code: error.code } : {}),
     ...(report.correlationId === undefined ? {} : { correlation_id: report.correlationId }),
+    ...(report.scopeId === undefined ? {} : { scope_id: report.scopeId }),
   };
+  const trace =
+    report.traceId === undefined || report.spanId === undefined
+      ? undefined
+      : { trace_id: report.traceId, span_id: report.spanId };
   const event = {
     event_id: report.eventId,
     timestamp: report.at.getTime() / 1000,
@@ -77,6 +91,7 @@ export function sentryEnvelope(error: unknown, report: Report): string {
     ...(report.environment === "" ? {} : { environment: report.environment }),
     ...(report.release === "" ? {} : { release: report.release }),
     ...(Object.keys(tags).length === 0 ? {} : { tags }),
+    ...(trace === undefined ? {} : { contexts: { trace } }),
     exception: {
       values: [
         {

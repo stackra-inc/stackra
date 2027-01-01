@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `otlpMetricsBody(points, serviceName)`, the OTLP/JSON `ExportMetricsServiceRequest` for a batch of collected
- *          points: one resource, one scope (`@stackra/logger`), one metric per name and kind with a data point per
+ * Purpose: `otlpMetricsBody(points, serviceName, serviceVersion?, environment?)`, the OTLP/JSON
+ *          `ExportMetricsServiceRequest` for a batch of collected points: one resource (`otlpResource`), one scope (`@stackra/logger`), one metric per name and kind with a data point per
  *          attribute set: cumulative monotonic sums, gauges, and cumulative explicit-bucket histograms, a histogram
  *          with the `unit` its points carry (a Prometheus backend appends it: `_seconds`).
  * Boundary: pure. Counts are strings (64-bit in OTLP/JSON); values are doubles.
@@ -46,7 +46,12 @@ function dataPoint(point: MetricPoint): object {
  * @example
  * await fetch(`${endpoint}/v1/metrics`, { method: "POST", body: JSON.stringify(otlpMetricsBody(points, "orders")) });
  */
-export function otlpMetricsBody(points: readonly MetricPoint[], serviceName: string): object {
+export function otlpMetricsBody(
+  points: readonly MetricPoint[],
+  serviceName: string,
+  serviceVersion = "",
+  environment = "",
+): object {
   const metrics = new Map<
     string,
     { kind: MetricPoint["kind"]; name: string; unit: string | undefined; points: object[] }
@@ -65,7 +70,7 @@ export function otlpMetricsBody(points: readonly MetricPoint[], serviceName: str
   return {
     resourceMetrics: [
       {
-        resource: otlpResource(serviceName),
+        resource: otlpResource(serviceName, serviceVersion, environment),
         scopeMetrics: [
           {
             scope: { name: "@stackra/logger" },

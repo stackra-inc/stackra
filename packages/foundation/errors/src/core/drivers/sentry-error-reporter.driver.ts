@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: the Sentry driver of the `ErrorReporter` port (driver name `sentry`): each reported error becomes one
  *          Sentry envelope POSTed to the project of the DSN secret, sampled by `SentryConfig.sampleRate`, tagged with
- *          the correlation id its call answered with (`correlation_id`), when the caller gave one.
+ *          the correlation id its call answered with (`correlation_id`) and the tenant (`scope_id`), and carrying
+ *          the trace and span it happened in (`contexts.trace`): each from the caller's context, else from the
+ *          `TelemetryContext` of the work that reported.
  * Boundary: no vendor SDK (ADR 0147 decision 1): web-standard `fetch` and `crypto` only, so it runs in a service, a
  *           Worker and a browser. The DSN is read once through the `SecretStore` port by the name `dsnSecret`; with
  *           no value, or a malformed one, nothing is sent. `report` never throws and never awaits: a failed send is
@@ -10,10 +12,12 @@
  *           a process exits).
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decision 6: Sentry handles crash reports, no personal data); ADR 0147 (decision 1: no
- *                     vendor SDK in packages); ADR 0173 (secrets by name); ADR 0294 (decision 16).
+ *                     vendor SDK in packages; amendment of 2026-12-09: one correlation id); ADR 0173 (secrets by
+ *                     name); ADR 0294 (decision 16).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
+import { currentTelemetryContext } from "@stackra/contracts";
 import type { Clock } from "@stackra/contracts";
 
 import type { SentryConfig } from "#config/sentry.config";
@@ -64,13 +68,24 @@ export class SentryErrorReporterDriver extends Driver(ErrorReporter) {
       const target = this.resolve();
       if (target === null || Math.random() >= this.config.sampleRate) return;
       const eventId = globalThis.crypto.randomUUID().replaceAll("-", "");
+      // the caller's ids first, then the ids of the work that reported (ADR 0147 amendment of 2026-12-09)
+      const ambient = currentTelemetryContext();
+      const ids = {
+        correlationId: context?.correlationId ?? ambient.correlationId,
+        traceId: context?.traceId ?? ambient.traceId,
+        spanId: context?.spanId ?? ambient.spanId,
+        scopeId: context?.scopeId ?? ambient.scopeId,
+      };
       const body = sentryEnvelope(error, {
         eventId,
         at: this.clock.now(),
         dsn: target.dsn,
         environment: this.config.environment,
         release: this.config.release,
-        ...(context?.correlationId === undefined ? {} : { correlationId: context.correlationId }),
+        ...(ids.correlationId === undefined ? {} : { correlationId: ids.correlationId }),
+        ...(ids.traceId === undefined ? {} : { traceId: ids.traceId }),
+        ...(ids.spanId === undefined ? {} : { spanId: ids.spanId }),
+        ...(ids.scopeId === undefined ? {} : { scopeId: ids.scopeId }),
       });
       const sent = globalThis
         .fetch(target.endpoint, {

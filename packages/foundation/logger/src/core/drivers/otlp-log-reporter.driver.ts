@@ -40,7 +40,7 @@ export class OtlpLogReporterDriver extends Driver(LogReporter) {
   constructor(config: OtlpConfig, secrets: SecretStore) {
     super();
     this.exporter = otlpExporter(config, secrets, "logs", (batch) =>
-      otlpLogsBody(batch, config.serviceName),
+      otlpLogsBody(batch, config.serviceName, config.serviceVersion, config.environment),
     );
   }
 

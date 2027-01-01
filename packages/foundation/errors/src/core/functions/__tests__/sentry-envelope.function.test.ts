@@ -3,7 +3,8 @@
  * Purpose: unit tests of `sentryEnvelope`: three newline-separated JSON lines (envelope header, item header, event);
  *          the event carries the error's name, message and frames innermost last, the tags, environment and release
  *          only when set, a refusal's code, the call's correlation id as `correlation_id`, only the type of a thrown
- *          non-Error, and a message with its secret shapes masked (STA-1588).
+ *          non-Error, a message with its secret shapes masked (STA-1588), and the tenant tag and the trace context
+ *          (STA-3949).
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decisions 5 and 6); ADR 0147 (decision 1).
@@ -92,6 +93,24 @@ describe("sentryEnvelope", () => {
       sentryEnvelope(ForbiddenError.create(), { ...REPORT, correlationId: "req-7f3a" }),
     );
     expect(refusal).toMatchObject({ tags: { code: "forbidden", correlation_id: "req-7f3a" } });
+  });
+
+  it("carries the tenant as a tag and the trace and span as the trace context", () => {
+    const traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+    const [, , event] = lines(
+      sentryEnvelope(new Error("boom"), {
+        ...REPORT,
+        traceId,
+        spanId: "00f067aa0ba902b7",
+        scopeId: "scp_a",
+      }),
+    );
+    expect(event).toMatchObject({
+      tags: { scope_id: "scp_a" },
+      contexts: { trace: { trace_id: traceId, span_id: "00f067aa0ba902b7" } },
+    });
+    const [, , bare] = lines(sentryEnvelope(new Error("boom"), { ...REPORT, traceId }));
+    expect(bare).not.toHaveProperty("contexts");
   });
 
   it("masks secret shapes in the message before it leaves", () => {

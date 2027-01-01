@@ -2,15 +2,16 @@
  * Stackra file contract:
  * Purpose: unit tests of `SentryErrorReporterDriver`: it is the `ErrorReporter` port; with the DSN secret set it POSTs
  *          one envelope to the project's endpoint with the auth header, tagged with the context's correlation id when
- *          given; with no secret, a malformed one or a zero
+ *          given, else with the ids of the telemetry context it reported in; with no secret, a malformed one or a zero
  *          sample it sends nothing; a failed send and a throwing fetch never reach the caller; `flush` waits for sends.
  * Boundary: test only; `fetch` is stubbed, so nothing leaves the process. The DSN is made up.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 6); ADR 0173.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0184 (decision 6); ADR 0173; ADR 0147 (amendment of 2026-12-09: one
+ *                     correlation id).
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
-import { Clock } from "@stackra/contracts";
+import { Clock, withTelemetryContext } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -78,6 +79,31 @@ describe(SentryErrorReporterDriver, () => {
     );
     expect(bodies[0]).toContain('"tags":{"correlation_id":"req-7f3a"}');
     expect(bodies[1]).not.toContain("correlation_id");
+  });
+
+  it("fills the ids the caller left out from the telemetry context of the work that reported", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const driver = reporter(DSN);
+    const ids = {
+      correlationId: "req-ambient",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      spanId: "00f067aa0ba902b7",
+      scopeId: "scp_a",
+    };
+    withTelemetryContext(ids, () => {
+      driver.report(new Error("boom"));
+      driver.report(new Error("given"), { correlationId: "req-given" });
+    });
+    await driver.flush();
+    const [ambient, given] = fetch.mock.calls.map((call) =>
+      String((call as unknown as [string, RequestInit])[1].body),
+    );
+    expect(ambient).toContain('"tags":{"correlation_id":"req-ambient","scope_id":"scp_a"}');
+    expect(ambient).toContain(
+      `"contexts":{"trace":{"trace_id":"${ids.traceId}","span_id":"${ids.spanId}"}}`,
+    );
+    expect(given).toContain('"correlation_id":"req-given"');
   });
 
   it("sends nothing without a DSN, with a malformed one, or at a zero sample", async () => {
